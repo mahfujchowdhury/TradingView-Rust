@@ -16,6 +16,7 @@
 import { commands } from "../../bindings";
 import type { SymbolSearchResult } from "../../bindings";
 import type { SymbolRow, TypeFilter } from "../symbol-search";
+import { crypto } from "./crypto";
 import { gateway } from "./gateway";
 
 /** The vendor-specific presentation an adapter must provide. */
@@ -41,7 +42,14 @@ export interface FrontendProvider {
 
 /** Frontend adapters keyed by provider name. Add a sibling adapter + entry here
  *  when the backend gains a new provider. */
-const REGISTRY: Record<string, FrontendProvider> = { gateway };
+const REGISTRY: Record<string, FrontendProvider> = {
+  gateway,
+  crypto,
+  // The two sources the crypto provider serves, accepted as DATA_PROVIDER
+  // aliases so either name keeps the same presentation.
+  binance: crypto,
+  hyperliquid: crypto,
+};
 
 /** Currently active adapter — the bundled default until `syncProvider()` runs. */
 let active: FrontendProvider = gateway;

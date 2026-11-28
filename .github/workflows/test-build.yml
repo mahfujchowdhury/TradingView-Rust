@@ -7,6 +7,16 @@ name: Test build (Windows)
 # download the "CandleCraft-windows-test" artifact.
 on:
   workflow_dispatch:
+  # Build the installer on every push to main too, so the test app is always
+  # one download away; docs-only pushes skip it.
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'src-tauri/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/test-build.yml'
 
 jobs:
   windows:

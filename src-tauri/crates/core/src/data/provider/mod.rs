@@ -16,8 +16,11 @@
  * is intentionally just ranged fetches and reference lookups.
  */
 pub mod capabilities;
+mod crypto;
+mod crypto_rest;
 pub mod entitlements;
 mod gateway;
+pub use crypto::{CryptoProvider, CRYPTO_PROVIDER};
 pub use gateway::GatewayProvider;
 
 use capabilities::{DataStatus, HistoryProbe, ProviderCapabilities, StreamCaps};
@@ -201,16 +204,34 @@ pub type Provider = Arc<dyn DataProvider>;
 pub const DEFAULT_PROVIDER: &str = "gateway";
 
 /// Build the provider selected by the `DATA_PROVIDER` env var (default
-/// "gateway"). Add a new arm here when a second provider lands. Any other
-/// value — a provider name from an earlier version included — runs the
-/// gateway, so an old `.env` keeps working.
+/// "gateway"). Any other value — a provider name from an earlier version
+/// included — runs the gateway, so an old `.env` keeps working.
+///
+/// A build with no gateway token has no gateway data, so it falls back to the
+/// public crypto provider (Binance / Hyperliquid): a source build or a
+/// secretless CI build then opens on real charts instead of empty ones.
 pub fn build() -> Provider {
     let name = std::env::var("DATA_PROVIDER").unwrap_or_default();
     match name.trim() {
-        "" | DEFAULT_PROVIDER => Arc::new(GatewayProvider),
+        "" | DEFAULT_PROVIDER => {
+            if crate::data::gateway::shared_token().is_some() {
+                Arc::new(GatewayProvider)
+            } else {
+                eprintln!("[provider] no gateway token: using the public crypto data source (Binance / Hyperliquid)");
+                Arc::new(CryptoProvider)
+            }
+        }
+        CRYPTO_PROVIDER | "binance" | "hyperliquid" => Arc::new(CryptoProvider),
         other => {
-            eprintln!("[provider] DATA_PROVIDER={other:?} is not a provider of this version; using {DEFAULT_PROVIDER}");
-            Arc::new(GatewayProvider)
+            eprintln!(
+                "[provider] DATA_PROVIDER={other:?} is not a provider of this version; using {}",
+                if crate::data::gateway::shared_token().is_some() { DEFAULT_PROVIDER } else { CRYPTO_PROVIDER }
+            );
+            if crate::data::gateway::shared_token().is_some() {
+                Arc::new(GatewayProvider)
+            } else {
+                Arc::new(CryptoProvider)
+            }
         }
     }
 }
