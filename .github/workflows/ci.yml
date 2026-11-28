@@ -65,8 +65,22 @@ jobs:
       # Builds the crates (desktop app, core, web server) and runs their unit
       # tests; export_bindings writes src/bindings.ts for the type check below.
       - name: Rust tests
+        shell: bash
         working-directory: candlecraft/src-tauri
-        run: cargo test --workspace --lib
+        run: cargo test --workspace --lib 2>&1 | tee rust-tests.log
+
+      # The log itself needs a sign-in; failed test names as annotations show
+      # on the run page and make the failure readable without one.
+      - name: Report failed Rust tests
+        if: failure()
+        shell: bash
+        working-directory: candlecraft/src-tauri
+        run: |
+          if [ -f rust-tests.log ]; then
+            grep -E '^test .* FAILED$|^---- .* stdout ----$|^error(\[|:)' rust-tests.log | head -n 40 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
 
       - name: Type check
         working-directory: candlecraft
