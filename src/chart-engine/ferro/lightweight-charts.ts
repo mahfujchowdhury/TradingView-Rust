@@ -715,6 +715,7 @@ function extendSeries<T extends base.SeriesType>(
   host: ChartHost,
   pane: number,
   paneCount: () => number,
+  hidden = false,
 ): ISeriesApi<T> {
   const internals = series as unknown as {
     setData: (data: unknown) => void;
@@ -729,19 +730,28 @@ function extendSeries<T extends base.SeriesType>(
   const data: unknown[] = [];
   const listeners = new Set<() => void>();
 
+  // FerroChart has no `visible` series flag: a hidden series still draws and
+  // still scales the pane. The app keeps helper series hidden (its own time
+  // axis, compare helpers), so their values are sent as gaps (NaN) instead.
+  const whitespace = (bars: unknown) =>
+    Array.isArray(bars) ? bars.map((bar) => ({ time: (bar as { time: base.Time }).time })) : bars;
+  const send = () => setData(hidden ? whitespace(data) : data);
+
   internals.setData = (bars: unknown) => {
     data.length = 0;
     if (Array.isArray(bars)) data.push(...bars);
-    setData(bars);
+    send();
     for (const l of listeners) l();
     host.invalidate();
   };
   internals.update = (bar: unknown) => {
     if (bar && typeof bar === "object" && "time" in bar) data.push(bar);
-    update(bar);
+    if (hidden) send();
+    else update(bar);
     for (const l of listeners) l();
     host.invalidate();
   };
+  const baseApplyOptions = (internals as unknown as { applyOptions: (o: unknown) => void }).applyOptions.bind(series);
 
   const api = Object.assign(series as unknown as ISeriesApi<T>, {
     attachPrimitive(primitive: ISeriesPrimitive<any>) {
@@ -755,6 +765,14 @@ function extendSeries<T extends base.SeriesType>(
     detachPrimitive(primitive: ISeriesPrimitive<any>) {
       primitive.detached?.();
       host.remove(primitive);
+    },
+    applyOptions(options: SeriesOptions) {
+      if (options.visible !== undefined) {
+        hidden = !options.visible;
+        send();
+      }
+      baseApplyOptions(options);
+      host.invalidate();
     },
     getPane() {
       return {
@@ -965,7 +983,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       if (fc && id !== undefined) fc.removePane(id);
     },
     addSeries: (def: base.SeriesDefinition<base.SeriesType>, o?: SeriesOptions, pane?: number) => {
-      const extended = extendSeries(baseAddSeries(def, o, pane), chart, host, pane ?? 0, () => series.length);
+      const extended = extendSeries(baseAddSeries(def, o, pane), chart, host, pane ?? 0, () => series.length, o?.visible === false);
       series.push(extended);
       seriesPane.set(extended, pane ?? 0);
       return extended;
