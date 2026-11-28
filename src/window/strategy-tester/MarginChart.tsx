@@ -37,7 +37,7 @@ import {
   type Time,
   type TickMarkType,
   type UTCTimestamp,
-} from "lightweight-charts";
+} from "../../chart-engine/ferro/lightweight-charts";
 import { formatTick } from "../chart/view/helpers";
 import type { BacktestReport, MarginPoint } from "../../backtester/types";
 import { Icon } from "../../components/Icon";

@@ -6,7 +6,9 @@
  * alone.
  */
 import { For, Show, createEffect, createResource, createSignal, onCleanup, onMount } from "solid-js";
-import type { IChartApi, ISeriesApi } from "lightweight-charts";
+import type { IChartApi, ISeriesApi } from "@ferrochart/core/lightweight-charts";
+import { loadFerroChart } from "../chart-engine/ferro/loader";
+import { hideAttribution } from "../chart-engine/ferro/lightweight-charts";
 import { GENERAL, api, type Bar, type Post, type PostType, type TickerView } from "../data/community/api";
 import { me, refreshMe } from "../data/community/session";
 import { errorText } from "../community-shared/parts";
@@ -39,7 +41,11 @@ function LevelsChart(props: { bars: Bar[]; levels: Level[] }) {
     chart.timeScale().fitContent();
   };
   onMount(async () => {
-    const lc = await import("lightweight-charts");
+    const lc = await import("@ferrochart/core/lightweight-charts");
+    // The compatibility layer loads the wasm from its own package path, which
+    // Vite does not serve: load it from the bundled URL first (the module keeps
+    // one instance, so the layer's own load then returns at once).
+    await loadFerroChart();
     if (!el.isConnected) return;
     chart = lc.createChart(el, {
       autoSize: true,
@@ -54,6 +60,7 @@ function LevelsChart(props: { bars: Bar[]; levels: Level[] }) {
       localization: { locale: "en-US" },
     });
     series = chart.addSeries(lc.CandlestickSeries, { upColor: UP, downColor: DOWN, wickUpColor: UP, wickDownColor: DOWN, borderVisible: false, priceLineVisible: false, lastValueVisible: true });
+    void hideAttribution(chart);
     draw();
   });
   onCleanup(() => chart?.remove());

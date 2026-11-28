@@ -1666,6 +1666,8 @@ html.theme-light .scr-table-scroll.is-scrolled-x .scr-th-symbol::before {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
+  /* The time labels (createAxisLabels) sit in this band, below the plot. */
+  padding-bottom: 20px;
 }
 .scr-chart-empty {
   position: absolute;

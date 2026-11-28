@@ -34,7 +34,7 @@ import {
   type SeriesAttachedParameter,
   type SeriesType,
   type Time,
-} from "lightweight-charts";
+} from "../../chart-engine/ferro/lightweight-charts";
 import { uiTheme, type StdTheme } from "../header/chart-settings";
 import { MINUS, NNBSP, money } from "./format";
 

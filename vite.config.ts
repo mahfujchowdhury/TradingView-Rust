@@ -117,6 +117,9 @@ export default defineConfig(async ({ mode }: { mode: string }) => ({
   optimizeDeps: { include: ["lightweight-charts-indicators/helpers", "lightweight-charts-indicators/sources", "lightweight-charts-indicators/loader"] },
   resolve: {
     alias: [
+      // The chart engine: every `lightweight-charts` import is the adapter over
+      // FerroChart (docs/ferro-migration.md). One line flips the whole app.
+      { find: /^lightweight-charts$/, replacement: fileURLToPath(new URL("./src/chart-engine/ferro/lightweight-charts.ts", import.meta.url)) },
       { find: /^lightweight-charts-drawing\/core/, replacement: drawingCore },
       { find: /^lightweight-charts-drawing\/runtime/, replacement: drawingRuntime },
       ...(mode === "web" ? webShims : []),

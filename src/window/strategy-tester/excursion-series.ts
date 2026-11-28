@@ -20,7 +20,7 @@ import {
   type PaneRendererCustomData,
   type PriceToCoordinateConverter,
   type Time,
-} from "lightweight-charts";
+} from "../../chart-engine/ferro/lightweight-charts";
 
 export interface ExcursionData extends CustomData<Time> {
   values: [number, number, number, number];

@@ -31,7 +31,7 @@ import {
   type MouseEventParams,
   type SeriesMarker,
   type Time,
-} from "lightweight-charts";
+} from "../../chart-engine/ferro/lightweight-charts";
 import type { BacktestReport } from "../../backtester/types";
 import { Icon } from "../../components/Icon";
 import { Tooltip } from "../../components/Tooltip";

@@ -22,7 +22,7 @@ import {
   type PaneRendererCustomData,
   type PriceToCoordinateConverter,
   type Time,
-} from "lightweight-charts";
+} from "../../chart-engine/ferro/lightweight-charts";
 import { fillRoundRect, positionsBox, type DrawTarget } from "./report-chart-kit";
 
 type Renderer<D extends CustomData<Time>, O> = {

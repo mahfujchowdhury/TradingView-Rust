@@ -37,7 +37,7 @@ import {
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
   type Time,
-} from "lightweight-charts";
+} from "../../chart-engine/ferro/lightweight-charts";
 import type { ChartContext } from "oakscriptjs/script";
 import type { ChartTokens } from "./chart-tokens";
 import * as kv from "../../data/kv";
@@ -192,9 +192,13 @@ export type { OHLC } from "lightweight-charts-drawing/core/coords";
 import type { OHLC } from "lightweight-charts-drawing/core/coords";
 import type { SymbolSessions } from "../../data/session";
 
-export type AnySeries = ISeriesApi<
-  "Candlestick" | "Bar" | "Line" | "Area" | "Baseline" | "Histogram" | "Custom"
->;
+/**
+ * A series of the chart-type layer. Loose on purpose: during the migration
+ * `ChartView` still runs the old library while this layer builds on FerroChart
+ * (see docs/ferro-migration.md); tighten to the adapter's series when the main
+ * chart moves.
+ */
+export type AnySeries = any;
 
 /** TRUE when the top-left legend collapses to a single value instead of the
  *  full O/H/L/C row. The line/area/baseline/column family is built
@@ -243,8 +247,15 @@ export function isTransformType(type: ChartTypeId): boolean {
   return type === "renko" || type === "pb" || type === "kagi" || type === "pnf" || type === "range";
 }
 
+/** The chart a type's series is built on: the adapter, or the old library while
+ *  `ChartView` still draws with it (both have these two methods). */
+export type SeriesHost = {
+  addSeries(definition: any, options?: any, paneIndex?: number): any;
+  addCustomSeries(view: any, options?: any, paneIndex?: number): any;
+};
+
 export function createSeriesForType(
-  chart: IChartApi,
+  chart: SeriesHost,
   type: ChartTypeId,
   tokens: ChartTokens,
   /** Pane of the series (compared symbols in their own pane); default 0. */

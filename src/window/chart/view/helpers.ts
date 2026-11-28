@@ -68,7 +68,7 @@ export const barTimeZone = (timeZone: string, intraday: boolean, sec: number, ex
 /** Crosshair time-axis label, in the chosen IANA timezone: the chart
  *  date-time text ("Wed 23 Sep '26   14:00"; date only on daily+ bars). */
 export function formatAxisTime(
-  time: UTCTimestamp,
+  time: number,
   timeZone: string,
   intraday: boolean,
   seconds: boolean,
@@ -81,7 +81,7 @@ export function formatAxisTime(
 
 /** Time-axis tick label in the chosen IANA timezone (tick-mark text). */
 export function formatTick(
-  time: UTCTimestamp,
+  time: number,
   type: TickMarkType,
   timeZone: string,
   fmt: AxisFmt = {},

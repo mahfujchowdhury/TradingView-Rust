@@ -6,7 +6,9 @@
  * the server, loaded when shown. Also the Backtests page: the list.
  */
 import { For, type JSX, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount } from "solid-js";
-import type { IChartApi, ISeriesApi, SeriesMarker, Time } from "lightweight-charts";
+import type { IChartApi, ISeriesApi, SeriesMarker, Time } from "@ferrochart/core/lightweight-charts";
+import { loadFerroChart } from "../chart-engine/ferro/loader";
+import { hideAttribution } from "../chart-engine/ferro/lightweight-charts";
 import {
   BACKTESTS, api, type Backtest, type BacktestPeriod, type BacktestStats, type BacktestStock, type BacktestStockRow, type BacktestSummary, type BacktestTrade, type Post,
 } from "../data/community/api";
@@ -234,11 +236,14 @@ function TradesChart(props: { stock: BacktestStock; setting: Setting; focus: Bac
   let el!: HTMLDivElement;
   let chart: IChartApi | null = null;
   let series: ISeriesApi<"Candlestick"> | null = null;
-  let markers: { setMarkers(m: SeriesMarker<Time>[]): void } | null = null;
+  let markers: { setMarkers(m: SeriesMarker[]): void } | null = null;
   const [ready, setReady] = createSignal(false);
   onMount(async () => {
     // The chart library loads with the first chart, not with the site.
-    const lc = await import("lightweight-charts");
+    const lc = await import("@ferrochart/core/lightweight-charts");
+    // Loaded from the bundled URL first: the compatibility layer's own wasm
+    // path is not one Vite serves (see src/chart-engine/ferro/loader.ts).
+    await loadFerroChart();
     if (!el.isConnected) return;
     chart = lc.createChart(el, {
       autoSize: true,
@@ -250,6 +255,7 @@ function TradesChart(props: { stock: BacktestStock; setting: Setting; focus: Bac
       localization: { locale: "en-GB", dateFormat: "dd/MM/yyyy" },
     });
     series = chart.addSeries(lc.CandlestickSeries, { upColor: UP, downColor: DOWN, wickUpColor: UP, wickDownColor: DOWN, borderVisible: false, priceLineVisible: false });
+    void hideAttribution(chart);
     markers = lc.createSeriesMarkers(series, []);
     setReady(true);
   });
@@ -258,7 +264,7 @@ function TradesChart(props: { stock: BacktestStock; setting: Setting; focus: Bac
     if (!ready() || !series || !chart) return;
     const b = props.stock.bars;
     series.setData(b.t.map((t, i) => ({ time: nyChartTime(t), open: b.o[i], high: b.h[i], low: b.l[i], close: b.c[i] })));
-    const m: SeriesMarker<Time>[] = [];
+    const m: SeriesMarker[] = [];
     for (const t of props.stock[props.setting].trades) {
       const long = t.side === "long";
       m.push({ time: nyChartTime(t.entry_time), position: long ? "belowBar" : "aboveBar", shape: long ? "arrowUp" : "arrowDown", color: long ? UP : DOWN, text: long ? "Long" : "Short" });

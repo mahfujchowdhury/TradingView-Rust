@@ -7,7 +7,7 @@
  * slots under 960 / 720 px containers), at most 80 px; integer levels.
  */
 import { Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
-import { LineStyle, createChart, type IChartApi, type IPriceLine, type ISeriesApi, type MouseEventParams, type Time } from "lightweight-charts";
+import { LineStyle, createChart, type IChartApi, type IPriceLine, type ISeriesApi, type MouseEventParams, type Time } from "../../chart-engine/ferro/lightweight-charts";
 import { count } from "./format";
 import type { EntryBuckets, TimeUnit } from "./metrics";
 import { HoverBar, PALETTE as P, PrettyPriceScale, chartBase, reportTheme, themed, withAlpha } from "./report-chart-kit";

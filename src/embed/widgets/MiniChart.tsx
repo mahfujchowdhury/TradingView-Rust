@@ -6,11 +6,12 @@
  * page.
  */
 import { createEffect, onCleanup, onMount } from "solid-js";
-import { AreaSeries, createChart, TickMarkType, type IChartApi, type ISeriesApi, type Time, type UTCTimestamp } from "lightweight-charts";
 import type { EmbedConfig, EmbedRange } from "../config";
 import { getBars, tickerOf } from "../../data/datafeed";
-import { displayTimeZone } from "../../data/session";
+import { displayTimeZone, zoneOffsetFinder } from "../../data/session";
 import { dateText } from "../../i18n/format";
+import type { AreaChartColors, AreaChartHandle } from "../../chart-engine/ferro/embed-chart";
+import type { TickUnit } from "../../chart-engine/ferro/time-ticks";
 import { createWidgetQuotes } from "./widget-quotes";
 import { moveClass, percentText, pickSymbol, priceText, SymbolLogo } from "./parts";
 
@@ -45,14 +46,14 @@ function fromLastDays(times: number[], n: number): number {
 }
 
 /** Axis labels in the app's language, at the symbol's exchange time (the bars are in UTC). */
-function tickLabel(time: Time, type: TickMarkType, zone: string): string {
-  const d = new Date((time as number) * 1000);
-  switch (type) {
-    case TickMarkType.Year:
+function tickLabel(sec: number, unit: TickUnit, zone: string): string {
+  const d = new Date(sec * 1000);
+  switch (unit) {
+    case "year":
       return dateText(d, { year: "numeric" }, zone);
-    case TickMarkType.Month:
+    case "month":
       return dateText(d, { month: "short" }, zone);
-    case TickMarkType.DayOfMonth:
+    case "day":
       return dateText(d, { day: "numeric", month: "short" }, zone);
     default:
       return dateText(d, { hour: "2-digit", minute: "2-digit" }, zone);
@@ -76,70 +77,72 @@ export function MiniChart(props: { config: EmbedConfig; theme: () => string }) {
   const info = () => data.infos[s];
 
   let box: HTMLDivElement | undefined;
-  let chart: IChartApi | undefined;
-  let series: ISeriesApi<"Area"> | undefined;
+  let handle: AreaChartHandle | undefined;
   let rising = true;
+  let dead = false;
 
-  const paint = () => {
-    if (!chart || !series) return;
+  const colors = (): AreaChartColors => {
     const line = rising ? cssVar("--ot-chart-up", "#089981") : cssVar("--ot-chart-down", "#f23645");
-    chart.applyOptions({
-      layout: { background: { color: "transparent" }, textColor: cssVar("--ot-chart-text", "#787b86"), attributionLogo: false },
-    });
-    series.applyOptions({ lineColor: line, topColor: faded(line, 0.28), bottomColor: faded(line, 0) });
+    return {
+      line,
+      topFill: faded(line, 0.28),
+      bottomFill: faded(line, 0),
+      text: cssVar("--ot-chart-text", "#787b86"),
+      background: "transparent",
+    };
   };
 
   onMount(() => {
     if (!box) return;
+    const host = box;
     const zone = displayTimeZone("Exchange", "America/New_York", s);
     const intraday = range === "1D" || range === "5D";
-    chart = createChart(box, {
-      autoSize: true,
-      localization: {
-        timeFormatter: (t: Time) => dateText(new Date((t as number) * 1000), intraday ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" }, intraday ? zone : "UTC"),
-      },
-      handleScroll: false,
-      handleScale: false,
-      grid: { vertLines: { visible: false }, horzLines: { visible: false } },
-      rightPriceScale: { visible: false },
-      leftPriceScale: { visible: false },
-      timeScale: {
-        borderVisible: false,
-        fixLeftEdge: true,
-        fixRightEdge: true,
-        timeVisible: intraday,
-        // Daily bars are stamped at midnight UTC: their dates read in UTC.
-        tickMarkFormatter: (t: Time, type: TickMarkType) => tickLabel(t, type, intraday ? zone : "UTC"),
-      },
-      crosshair: { horzLine: { visible: false, labelVisible: false }, vertLine: { labelVisible: false } },
-    });
-    series = chart.addSeries(AreaSeries, { lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerRadius: 3 });
-    paint();
-    let alive = true;
-    const plan = RANGE_BARS[range];
-    getBars(s, plan.interval, "RTH", () => alive)
-      .then((r) => {
-        if (!alive || !series || !r.bars.length) return;
+    // Daily bars are stamped at midnight UTC: their dates read in UTC.
+    const axisZone = intraday ? zone : "UTC";
+    const offset = zoneOffsetFinder(axisZone);
+    void (async () => {
+      try {
+        // The FerroChart engine (and its WebAssembly module) load with the
+        // first mini chart, not with the page.
+        const { createEmbedAreaChart } = await import("../../chart-engine/ferro/embed-chart");
+        const chart = await createEmbedAreaChart(host, {
+          colors: colors(),
+          theme: props.theme() === "dark" ? "dark" : "light",
+          localMs: (sec) => (sec + offset(sec)) * 1000,
+          label: (sec, unit) => tickLabel(sec, unit, axisZone),
+        });
+        if (dead) {
+          chart.destroy();
+          return;
+        }
+        handle = chart;
+        const plan = RANGE_BARS[range];
+        const r = await getBars(s, plan.interval, "RTH", () => !dead);
+        if (dead || !r.bars.length) return;
         const times = r.bars.map((b) => b.time as number);
         const from = plan.keep(times);
-        const shown: { time: UTCTimestamp; value: number }[] = [];
-        for (const b of r.bars) if ((b.time as number) >= from && b.close != null) shown.push({ time: b.time as UTCTimestamp, value: b.close });
+        const shown: { time: number; value: number }[] = [];
+        for (const b of r.bars) {
+          if ((b.time as number) >= from && b.close != null) shown.push({ time: b.time as number, value: b.close });
+        }
         rising = shown.length < 2 || shown[shown.length - 1].value >= shown[0].value;
-        series.setData(shown);
-        paint();
-        chart?.timeScale().fitContent();
-      })
-      .catch((e) => console.warn(`[embed] ${s} bars: ${e}`));
+        chart.setData(shown);
+        chart.setColors(colors());
+        chart.fitContent();
+      } catch (e) {
+        console.warn(`[embed] ${s} bars: ${e}`);
+      }
+    })();
     onCleanup(() => {
-      alive = false;
-      chart?.remove();
-      chart = undefined;
+      dead = true;
+      handle?.destroy();
+      handle = undefined;
     });
   });
   // A theme change repaints with the new colours.
   createEffect(() => {
     props.theme();
-    paint();
+    handle?.setColors(colors());
   });
 
   return (

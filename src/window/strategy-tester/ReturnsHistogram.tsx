@@ -20,7 +20,7 @@ import {
   type MouseEventParams,
   type SeriesAttachedParameter,
   type Time,
-} from "lightweight-charts";
+} from "../../chart-engine/ferro/lightweight-charts";
 import type { BacktestReport } from "../../backtester/types";
 import { Icon } from "../../components/Icon";
 import { DASH, percent } from "./format";

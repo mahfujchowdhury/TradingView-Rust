@@ -5,8 +5,7 @@
  * crosshair marker colours stay the library's) and this primitive strokes the
  * line twice, clipped above and below the base level.
  */
-import { LineStyle, type IChartApi, type IPrimitivePaneRenderer, type IPrimitivePaneView, type ISeriesApi, type ISeriesPrimitive, type SeriesAttachedParameter, type SeriesType, type Time } from "lightweight-charts";
-import type { CanvasRenderingTarget2D } from "fancy-canvas";
+import { LineStyle, type DrawTarget, type IChartApi, type IPrimitivePaneRenderer, type IPrimitivePaneView, type ISeriesApi, type ISeriesPrimitive, type SeriesAttachedParameter, type SeriesType, type Time } from "../../chart-engine/ferro/lightweight-charts";
 
 export type BaselineLineSpec = { color: string; width: number; style: LineStyle };
 
@@ -45,7 +44,7 @@ export class BaselineLines implements ISeriesPrimitive<Time> {
     return this.views;
   }
 
-  private draw(target: CanvasRenderingTarget2D): void {
+  private draw(target: DrawTarget): void {
     const chart = this.chart;
     const series = this.series;
     if (!chart || !series || !series.options().visible) return;

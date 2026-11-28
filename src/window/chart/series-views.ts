@@ -18,8 +18,8 @@ import type {
   PaneRendererCustomData,
   PriceToCoordinateConverter,
   Time,
-} from "lightweight-charts";
-import { customSeriesDefaultOptions, type CustomSeriesOptions } from "lightweight-charts";
+} from "../../chart-engine/ferro/lightweight-charts";
+import { customSeriesDefaultOptions, type CustomSeriesOptions } from "../../chart-engine/ferro/lightweight-charts";
 import { dashFor, visibleBars } from "./custom-series";
 
 type DrawTarget = Parameters<ICustomSeriesPaneRenderer["draw"]>[0];

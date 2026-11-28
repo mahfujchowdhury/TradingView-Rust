@@ -26,10 +26,8 @@ import {
   LineSeries,
   createChart,
   type IChartApi,
-  type Time,
-  type TickMarkType,
   type UTCTimestamp,
-} from "lightweight-charts";
+} from "@ferrochart/core/lightweight-charts";
 import { Icon } from "../../components/Icon";
 import { CheckMarkBox } from "../../components/form";
 import { LoadingWheel } from "../../components/LoadingWheel";
@@ -50,6 +48,11 @@ import {
   type ChartType,
 } from "../../data/screener-settings";
 import { formatAxisTime, formatTick } from "../chart/view/helpers";
+import { createAxisLabels, type AxisLabelsHandle } from "../../chart-engine/ferro/axis-labels";
+import { hideAttribution } from "../../chart-engine/ferro/lightweight-charts";
+import { loadFerroChart } from "../../chart-engine/ferro/loader";
+import type { TickUnit } from "../../chart-engine/ferro/time-ticks";
+import { zoneOffsetFinder } from "../../data/session";
 import { PopDivider, PopItem, PopSectionTitle, Popover } from "./Popover";
 import type { ScanController } from "./scan-controller";
 
@@ -57,6 +60,8 @@ const UP = "#22AB94";
 const DOWN = "#F23645";
 const GAP = 8;
 const FONT = '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
+// TickMarkType's numbers (year 0, month 1, day 2, time 3), which formatTick reads.
+const TICK_TYPE: Record<TickUnit, number> = { year: 0, month: 1, day: 2, hour: 3, minute: 3 };
 const TYPES: { id: ChartType; label: string; icon: string }[] = [
   { id: "bars", label: "Bars", icon: "menu-candles-bars" },
   { id: "candles", label: "Candles", icon: "menu-candles-candles" },
@@ -124,6 +129,10 @@ const RELOAD_MS = 60_000;
 function MiniChart(props: { ticker: string; name: string | null; flag: FlagColor | null; refreshTick: number; onPick: () => void }) {
   let host!: HTMLDivElement;
   let chart: IChartApi | null = null;
+  let axis: AxisLabelsHandle | null = null;
+  // Times of the bars on screen, for the axis labels.
+  let shownTimes: number[] = [];
+  const [ready, setReady] = createSignal(false);
   const [bars, setBars] = createSignal<Bar[] | null>(null);
   const [failed, setFailed] = createSignal(false);
   const [tip, setTip] = createSignal<{ x: number; y: number; lines: { label: string; value: string; color?: string }[]; time: string } | null>(null);
@@ -132,6 +141,8 @@ function MiniChart(props: { ticker: string; name: string | null; flag: FlagColor
   let hover: (index: number, x: number, y: number) => void = () => {};
   onCleanup(() => {
     alive = false;
+    axis?.destroy();
+    axis = null;
     chart?.remove();
     chart = null;
   });
@@ -158,18 +169,42 @@ function MiniChart(props: { ticker: string; name: string | null; flag: FlagColor
   createEffect(on(resolution, () => void load(false)));
   createEffect(on(() => props.refreshTick, () => void load(true), { defer: true }));
 
-  onMount(() => {
-    chart = createChart(host, {
+  onMount(async () => {
+    await loadFerroChart();
+    if (!host.isConnected) return;
+    const c = createChart(host, {
       autoSize: true,
       layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: "#B8B8B8", fontSize: 12, fontFamily: FONT, attributionLogo: false },
       grid: { vertLines: { visible: false }, horzLines: { visible: false } },
       crosshair: { mode: CrosshairMode.Magnet, horzLine: { labelVisible: false }, vertLine: { labelVisible: false } },
       rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.1, bottom: 0.08 } },
-      timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true },
+      // FerroChart's own time labels are replaced by createAxisLabels below.
+      timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true, visible: false },
       handleScroll: false,
       handleScale: false,
     });
-    chart.subscribeClick(() => props.onPick());
+    chart = c;
+    void hideAttribution(c);
+    // The compat layer ignores `rightPriceScale.scaleMargins` at creation.
+    c.priceScale().applyOptions({ scaleMargins: { top: 0.1, bottom: 0.08 } });
+    host.addEventListener("click", () => props.onPick());
+    c.subscribeCrosshairMove((p) => {
+      if (!p.point || p.logical === undefined) return setTip(null);
+      hover(Math.round(p.logical), p.point.x, p.point.y);
+    });
+    axis = createAxisLabels(host, c, {
+      times: () => shownTimes,
+      localMs: (sec) => (sec + zoneOffsetFinder(chartZone())(sec)) * 1000,
+      label: (sec, unit) =>
+        formatTick(sec as UTCTimestamp, TICK_TYPE[unit] as never, chartZone(), {}, !["1D", "1W", "1M"].includes(resolution())),
+      color: "#B8B8B8",
+      // The chart's own type: 12 px, the app's font (the library's labels cannot be set).
+      font: `12px ${FONT}`,
+      height: 20,
+      // The price scale keeps its labels there.
+      rightInset: 56,
+    });
+    setReady(true);
   });
 
   // Draw: series, moving averages, volume; rebuilt when the bars or the settings change.
@@ -177,22 +212,21 @@ function MiniChart(props: { ticker: string; name: string | null; flag: FlagColor
     const all = bars();
     const st = screenerSettings();
     const c = chart;
-    if (!c || !all) return;
+    if (!ready() || !c || !all) return;
     for (const s of [...seriesList]) c.removeSeries(s);
     seriesList.length = 0;
     const shown = rangeBars(all, st.chartRange);
     if (!shown.length) return;
+    shownTimes = shown.map((b) => b.time);
     const from = all.length - shown.length;
     const up = shown[shown.length - 1].close >= shown[0].close;
     const color = up ? UP : DOWN;
     const t = (b: Bar) => b.time as UTCTimestamp;
     const intraday = !["1D", "1W", "1M"].includes(resolution());
-    c.applyOptions({
-      timeScale: { tickMarkFormatter: (time: Time, tt: TickMarkType) => formatTick(time as UTCTimestamp, tt, chartZone(), {}, intraday) },
-    });
     if (st.chartIndicators.includes("volume")) {
-      const vol = c.addSeries(HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false });
-      c.priceScale("vol").applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+      // Pane 1: FerroChart has no overlay price scales, so the volume gets a pane
+      // of its own; naming the index (not a priceScaleId) reuses it on redraws.
+      const vol = c.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false }, 1);
       vol.setData(shown.map((b) => ({ time: t(b), value: b.volume, color: b.close >= b.open ? "rgba(34,171,148,0.5)" : "rgba(242,54,69,0.5)" })));
       seriesList.push(vol);
     }
@@ -218,6 +252,7 @@ function MiniChart(props: { ticker: string; name: string | null; flag: FlagColor
       lines.push({ label: ind.label, color: ind.color, values });
     }
     c.timeScale().fitContent();
+    axis?.redraw();
     hover = (index, x, y) => {
       if (index < 0 || index >= shown.length) return setTip(null);
       const b = shown[index];
@@ -230,13 +265,6 @@ function MiniChart(props: { ticker: string; name: string | null; flag: FlagColor
       setTip({ x, y, lines: out, time: formatAxisTime(b.time as UTCTimestamp, chartZone(), intraday, false) });
     };
   });
-  onMount(() => {
-    chart?.subscribeCrosshairMove((p) => {
-      if (!p.point || p.logical === undefined) return setTip(null);
-      hover(Math.round(p.logical), p.point.x, p.point.y);
-    });
-  });
-
   return (
     <div class="scr-chart-cell" onClick={(e) => e.target === e.currentTarget && props.onPick()}>
       <div class="scr-chart-head" onClick={() => props.onPick()}>

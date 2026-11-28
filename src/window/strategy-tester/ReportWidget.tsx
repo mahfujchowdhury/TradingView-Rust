@@ -7,7 +7,7 @@
  */
 import { For, Show, createEffect, createSignal, on, onCleanup, type JSX } from "solid-js";
 import { Portal } from "solid-js/web";
-import type { IChartApi } from "lightweight-charts";
+import type { IChartApi } from "../../chart-engine/ferro/lightweight-charts";
 import { Icon } from "../../components/Icon";
 import { ChartPager, type PagerParams } from "./report-chart-kit";
 

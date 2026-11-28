@@ -20,7 +20,7 @@ import type {
   SeriesAttachedParameter,
   SeriesType,
   Time,
-} from "lightweight-charts";
+} from "../../chart-engine/ferro/lightweight-charts";
 import type { EquityPeriod } from "./equity-data";
 
 const WIDTH = 4;

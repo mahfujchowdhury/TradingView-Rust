@@ -30,8 +30,8 @@ import type {
   PaneRendererCustomData,
   PriceToCoordinateConverter,
   Time,
-} from "lightweight-charts";
-import { customSeriesDefaultOptions, type CustomSeriesOptions } from "lightweight-charts";
+} from "../../chart-engine/ferro/lightweight-charts";
+import { customSeriesDefaultOptions, type CustomSeriesOptions } from "../../chart-engine/ferro/lightweight-charts";
 import type { ChartTokens } from "./chart-tokens";
 import { applyOpacity, parseColor } from "lightweight-charts-drawing/core/color";
 import type { OHLC } from "./chart-types";
