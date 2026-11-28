@@ -28,7 +28,6 @@ vi.mock("../../data/trade-journal", () => ({
 }));
 
 import { createJournalTools } from "../journal-tools";
-import { attach } from "../../data/assistant/attachments";
 
 journal.value = {
   id: "j1",
@@ -105,22 +104,20 @@ describe("trade files", () => {
     "ZZ;B;;;;;1;1;1",
   ].join(String.fromCharCode(10));
 
-  it("reads the columns, first rows and the guessed mapping of an attached file", async () => {
-    const f = attach("broker.csv", broker);
-    const r = await run("read_trade_file", { file: f.id });
-    expect(r).toMatchObject({ name: "broker.csv", rows: 3, columns: ["Underlying", "Dir", "T open", "Hr1", "T close", "Hr2", "Lots", "In", "Out"], decimalComma: true });
+  it("reads the columns, first rows and the guessed mapping of pasted CSV text", async () => {
+    const r = await run("read_trade_file", { csv: broker });
+    expect(r).toMatchObject({ name: "pasted text", rows: 3, columns: ["Underlying", "Dir", "T open", "Hr1", "T close", "Hr2", "Lots", "In", "Out"], decimalComma: true });
     expect(r.firstRows[0]).toMatchObject({ Underlying: "AAPL", In: "180,50" });
     expect(r.mapping).toEqual({ symbol: "Underlying", side: "Dir", qty: "Lots" });
     expect(r.missing).toEqual(["entry", "exit"]);
   });
 
-  it("imports with the mapping the model gives: dates day first (detected), clocks, side, decimal commas", async () => {
-    const f = attach("broker.csv", broker);
+  it("imports CSV text with the mapping the model gives: dates day first (detected), clocks, side, decimal commas", async () => {
     const mapping = { entry: "t open", entryClock: "Hr1", exit: "T close", exitClock: "Hr2", entryPrice: "In", exitPrice: "Out" };
-    const r = await run("import_trades", { file: f.id, mapping });
+    const r = await run("import_trades", { csv: broker, mapping });
     expect(r).toMatchObject({ journal: "November", added: 2, unreadRows: 1 });
     const { parsed, opts } = journal.imported[journal.imported.length - 1];
-    expect(opts.name).toBe("broker");
+    expect(opts.name).toBe("Imported trades");
     expect(parsed[0]).toMatchObject({ symbol: "AAPL", side: "long", qty: 10, entryPrice: 180.5, exitPrice: 185.25, entry: { kind: "wall", y: 2026, m: 10, d: 5, h: 9, mi: 35 } });
     expect(parsed[1]).toMatchObject({ symbol: "MSFT", side: "short", entry: { d: 13, h: 10 } });
   });
@@ -133,11 +130,9 @@ describe("trade files", () => {
   });
 
   it("says what is missing or wrong", async () => {
-    const f = attach("broker.csv", broker);
-    await expect(run("import_trades", { file: f.id })).rejects.toThrow(/No column for entry, exit/);
-    await expect(run("import_trades", { file: f.id, mapping: { symbol: "Ticker" } })).rejects.toThrow(/no column "Ticker"; columns: Underlying, Dir/);
-    await expect(run("import_trades", { file: f.id, mapping: { price: "In" } })).rejects.toThrow(/unknown field "price"/);
-    await expect(run("read_trade_file", { file: "fzzzz" })).rejects.toThrow(/attaches it again/);
-    await expect(run("import_trades", { file: f.id, trades: [] })).rejects.toThrow(/not both/);
+    await expect(run("import_trades", { csv: broker })).rejects.toThrow(/No column for entry, exit/);
+    await expect(run("import_trades", { csv: broker, mapping: { symbol: "Ticker" } })).rejects.toThrow(/no column "Ticker"; columns: Underlying, Dir/);
+    await expect(run("import_trades", { csv: broker, mapping: { price: "In" } })).rejects.toThrow(/unknown field "price"/);
+    await expect(run("import_trades", { csv: broker, trades: [] })).rejects.toThrow(/not both/);
   });
 });

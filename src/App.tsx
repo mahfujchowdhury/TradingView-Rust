@@ -53,8 +53,6 @@ import { StrategyTesterPanel } from "./window/strategy-tester/StrategyTesterPane
 import { intervalSeconds } from "./window/strategy-tester/equity-data";
 import { PROPERTIES_INPUT, isStrategyId } from "./window/chart/indicators/strategy-entries";
 import { ScreenerPanel } from "./window/screener/ScreenerPanel";
-import { AssistantPanel } from "./window/assistant/AssistantPanel";
-import { assistantPanel } from "./data/assistant/panel";
 import { screenerPanel, type ScreenerPlacement } from "./data/screener-store";
 import { SCREENER_PLACE_EVENT } from "./window/screener/ScreenerPanel";
 import { SCREENER_PICK_EVENT } from "./window/screener/ScreenerWindow";
@@ -726,7 +724,7 @@ function App() {
     if (!isTauri()) return;
     let stop: (() => void) | null = null;
     let gone = false;
-    void Promise.all([import("./agent/bridge"), import("./data/assistant/session")]).then(([{ createAgentServer, installAgentBridge }, { setAssistantHost }]) => {
+    void import("./agent/bridge").then(({ createAgentServer, installAgentBridge }) => {
       if (gone) return;
       const server = createAgentServer({
         tabs: appTabs,
@@ -739,8 +737,6 @@ function App() {
         setInterval,
         layouts,
       });
-      // The AI assistant panel runs the same tools in this window.
-      setAssistantHost(server);
       stop = installAgentBridge(server);
     });
     onCleanup(() => {
@@ -1228,10 +1224,9 @@ function App() {
           cloneDrawing={cloneDrawing}
           pressedTab={(id) =>
             (id === "screener-dialog-button" && screenerPanel.open()) ||
-            (id === "trade-journal-button" && tradeJournal.open()) ||
-            (id === "assistant-button" && assistantPanel.open())
+            (id === "trade-journal-button" && tradeJournal.open())
           }
-          collapsedTab={(id) => (id === "screener-dialog-button" && screenerPanel.collapsed()) || (id === "assistant-button" && assistantPanel.collapsed())}
+          collapsedTab={(id) => id === "screener-dialog-button" && screenerPanel.collapsed()}
           onOpenAlertSettings={() => setAppSettingsTab("alerts")}
         />
         </Show>
@@ -1239,10 +1234,6 @@ function App() {
       </div>
       <Show when={screenerPanel.open() && screenerPanel.placement() === "right"}>
         <ScreenerPanel windowLabel={windowLabel} onSymbolPicked={onSymbolPicked} />
-      </Show>
-      {/* AI assistant (desktop: its requests go through Rust). */}
-      <Show when={assistantPanel.open() && isTauri()}>
-        <AssistantPanel ticker={tickerOf(symbol())} />
       </Show>
       </div>
       <Show when={openMenu() && currentMenuDef() && anchorRect()}>

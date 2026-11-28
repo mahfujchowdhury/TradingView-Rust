@@ -20,7 +20,6 @@ import {
   type Mapping,
   type ParsedTrade,
 } from "../data/trade-journal-csv";
-import { attachment } from "../data/assistant/attachments";
 import { AgentError, type AgentTool } from "./mcp";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -72,12 +71,8 @@ type TradeFile = { name: string; delimiter: string; headers: string[]; body: str
 function tradeFile(args: Record<string, unknown>): TradeFile {
   let name = "pasted text";
   let text: string;
-  if (typeof args.file === "string" && args.file.trim()) {
-    const a = attachment(args.file);
-    if (!a) throw new AgentError(`No attached file "${args.file}": the user attaches it again (files are kept until the app closes).`);
-    ({ name, text } = a);
-  } else if (typeof args.csv === "string" && args.csv.trim()) text = args.csv;
-  else throw new AgentError('"file" (the id of an attached file) or "csv" (the text of the file) is required.');
+  if (typeof args.csv === "string" && args.csv.trim()) text = args.csv;
+  else throw new AgentError('"csv" (the text of the file) is required.');
   const delimiter = detectDelimiter(text);
   const [headers = [], ...body] = parseCsv(text, delimiter);
   if (!headers.length || !body.length) throw new AgentError(`${name}: no rows under a header line.`);
@@ -242,7 +237,6 @@ export function createJournalTools(): AgentTool[] {
               required: ["symbol", "entry", "exit"],
             },
           },
-          file: { type: "string", description: "Id of a file attached to the chat (instead of trades)." },
           csv: { type: "string", description: "The text of a CSV file of trades (instead of trades)." },
           mapping: {
             type: "object",
@@ -254,10 +248,10 @@ export function createJournalTools(): AgentTool[] {
         },
       },
       run: async (args) => {
-        const fromFile = args.file !== undefined || args.csv !== undefined;
-        if (fromFile && args.trades !== undefined) throw new AgentError("Give trades, or a file (file / csv), not both.");
-        if (!fromFile && (!Array.isArray(args.trades) || args.trades.length === 0)) throw new AgentError("trades: a non-empty array (or file / csv).");
-        const read = fromFile ? fileTrades(args) : null;
+        const fromCsv = typeof args.csv === "string" && args.csv.trim();
+        if (fromCsv && args.trades !== undefined) throw new AgentError("Give trades, or csv text, not both.");
+        if (!fromCsv && (!Array.isArray(args.trades) || args.trades.length === 0)) throw new AgentError("trades: a non-empty array (or csv text).");
+        const read = fromCsv ? fileTrades(args) : null;
         const parsed = read ? read.parsed : (args.trades as unknown[]).map(parseTrade);
         if (read && parsed.length === 0)
           throw new AgentError(`No trade read in ${read.name}: ${read.unread.slice(0, 5).map((e) => `row ${e.row}: ${e.message}`).join("; ")}.`);
@@ -294,7 +288,6 @@ export function createJournalTools(): AgentTool[] {
       inputSchema: {
         type: "object",
         properties: {
-          file: { type: "string", description: "Id of a file attached to the chat." },
           csv: { type: "string", description: "The text of a CSV file." },
         },
       },
