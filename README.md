@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="OpenTrader" width="520">
+  <img src="docs/assets/logo.png" alt="TradingView-Rust" width="520">
 </p>
 
 # OpenTrader
@@ -81,9 +81,9 @@ The agent acts on the chart tab you focused last; every change is an undo step. 
 The drawing core is read from a sibling folder, so clone both repositories side by side:
 
 ```bash
-git clone https://github.com/deepentropy/opentrader.git
+git clone https://github.com/mahfujchowdhury/TradingView-Rust.git
 git clone https://github.com/deepentropy/lightweight-charts-drawing.git
-cd opentrader
+cd TradingView-Rust
 npm ci
 ```
 
