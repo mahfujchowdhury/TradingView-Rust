@@ -701,10 +701,20 @@ function extendPriceScale(scale: base.IPriceScaleApi, chart: IChartApi, host: Ch
   }) as unknown as IPriceScaleApi;
 }
 
+/** The price text of a series (the app localizes it through its prototype). */
+class PriceFormatter {
+  constructor(private readonly precision: number) {}
+  format(price: number): string {
+    return price.toFixed(this.precision);
+  }
+}
+
 function extendSeries<T extends base.SeriesType>(
   series: base.ISeriesApi<T>,
   chart: IChartApi,
   host: ChartHost,
+  pane: number,
+  paneCount: () => number,
 ): ISeriesApi<T> {
   const internals = series as unknown as {
     setData: (data: unknown) => void;
@@ -747,7 +757,12 @@ function extendSeries<T extends base.SeriesType>(
       host.remove(primitive);
     },
     getPane() {
-      return { getHeight: () => host.paneSize().height };
+      return {
+        paneIndex: () => pane,
+        getHeight: () => Math.max(1, Math.round(host.paneSize().height / Math.max(1, paneCount()))),
+        preserveEmptyPane: () => false,
+        setPreserveEmptyPane: () => {},
+      };
     },
     data() {
       return data;
@@ -769,24 +784,26 @@ function extendSeries<T extends base.SeriesType>(
     // gutter: FerroChart cannot hide the text alone, so its axis goes and its
     // canvas is narrowed by the gutter width instead.
     priceScale() {
-      const scale = extendPriceScale(basePriceScale(), chart, host, 0);
-      return Object.assign(scale, {
+      const scale = basePriceScale();
+      const extended = extendPriceScale(scale, chart, host, pane);
+      // FerroChart cannot hide the axis text alone: the app's own price labels
+      // (PrettyPriceScale) ask for that, so its axis goes and its canvas is
+      // narrowed by the gutter width instead.
+      const applyOptions = extended.applyOptions.bind(extended);
+      return Object.assign(extended, {
         applyOptions(options: Record<string, any>) {
           if (options.textColor === "transparent" || options.ticksVisible === false) {
             chart.ferrochart?.applyOptions({ priceAxis: false });
             host.setGutter(PRICE_GUTTER);
           }
-          scale.applyOptions(options);
+          applyOptions(options);
         },
       }) as unknown as IPriceScaleApi;
     },
     setSeriesOrder: () => {},
     priceFormatter() {
-      const format = (price: number) => {
-        const precision = ((api.options() as Record<string, any>)?.priceFormat?.precision ?? 2) as number;
-        return price.toFixed(precision);
-      };
-      return { format };
+      const precision = ((api.options() as Record<string, any>)?.priceFormat?.precision ?? 2) as number;
+      return new PriceFormatter(precision);
     },
   });
   return api;
@@ -828,6 +845,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
   ) => base.ISeriesApi<base.SeriesType>;
   const clicks = new Set<(param: MouseEventParams<base.Time>) => void>();
   const dblClicks = new Set<(param: MouseEventParams<base.Time>) => void>();
+  const sizeHandlers = new Set<(size: { width: number; height: number }) => void>();
   const series: ISeriesApi[] = [];
   const seriesPane = new Map<ISeriesApi, number>();
 
@@ -858,6 +876,13 @@ export function createChart(container: HTMLElement | string, options?: base.Char
   const baseOptions = chart.options.bind(chart);
   const baseRemoveSeries = chart.removeSeries.bind(chart);
   const baseRemove = chart.remove.bind(chart);
+  const sizeObserver =
+    typeof ResizeObserver === "undefined"
+      ? null
+      : new ResizeObserver(() => {
+          const size = { width: el.clientWidth, height: el.clientHeight };
+          for (const handler of sizeHandlers) handler(size);
+        });
   const timeScale = chart.timeScale() as ITimeScaleApi;
   const timeScaleOptions = timeScale.options.bind(timeScale);
   const baseTimeToCoordinate = timeScale.timeToCoordinate.bind(timeScale);
@@ -881,6 +906,14 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       const fc = chart.ferrochart;
       const index = fc?.indexOfTime(toSeconds(time) * 1000);
       return index === null || index === undefined ? null : index;
+    },
+    subscribeSizeChange: (handler: (size: { width: number; height: number }) => void) => {
+      if (!sizeHandlers.size) sizeObserver?.observe(el);
+      sizeHandlers.add(handler);
+    },
+    unsubscribeSizeChange: (handler: (size: { width: number; height: number }) => void) => {
+      sizeHandlers.delete(handler);
+      if (!sizeHandlers.size) sizeObserver?.disconnect();
     },
   });
 
@@ -932,7 +965,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       if (fc && id !== undefined) fc.removePane(id);
     },
     addSeries: (def: base.SeriesDefinition<base.SeriesType>, o?: SeriesOptions, pane?: number) => {
-      const extended = extendSeries(baseAddSeries(def, o, pane), chart, host);
+      const extended = extendSeries(baseAddSeries(def, o, pane), chart, host, pane ?? 0, () => series.length);
       series.push(extended);
       seriesPane.set(extended, pane ?? 0);
       return extended;
@@ -1065,6 +1098,9 @@ export function createChart(container: HTMLElement | string, options?: base.Char
     },
     remove: () => {
       clicks.clear();
+      dblClicks.clear();
+      sizeHandlers.clear();
+      sizeObserver?.disconnect();
       host.destroy();
       baseRemove();
     },
