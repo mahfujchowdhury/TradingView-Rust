@@ -15,7 +15,7 @@ import { BOT } from "./bot";
 import { utcDate } from "../../../src/community-shared/dates";
 import { BACKTESTS, SUGGESTIONS, THEME_RE, TICKER_RE, escapeHtml } from "./util";
 
-const SITE = "OpenTrader Community";
+const SITE = "CandleCraft Community";
 const DEFAULT_DESCRIPTION = "Discussions per ticker and per theme: stocks, options, penny stocks, crypto. Free and open source.";
 const LIST_MAX = 50;
 const COMMENTS_MAX = 200;
@@ -253,7 +253,7 @@ async function suggestions(env: Env): Promise<Page> {
   const { results } = await env.DB.prepare(`${LIST_SELECT} WHERE p.community_id = ? AND p.removed = 0 AND p.deleted = 0 ORDER BY p.useful_count DESC, p.created_at DESC LIMIT ?`)
     .bind(SUGGESTIONS, LIST_MAX)
     .all<ListRow>();
-  const description = "Features members ask for in OpenTrader, with their status.";
+  const description = "Features members ask for in CandleCraft, with their status.";
   return { title: `Suggestions · ${SITE}`, description, content: `${nav()}<h1>Suggestions</h1><p>${h(description)}</p>${postList(results, "No suggestions yet.")}` };
 }
 

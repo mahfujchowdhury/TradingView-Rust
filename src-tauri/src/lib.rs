@@ -13,10 +13,10 @@ mod plugins;
 mod window_session;
 
 // The data side lives in the core crate, shared with the web server.
-pub(crate) use opentrader_core::{data, screener};
+pub(crate) use candlecraft_core::{data, screener};
 
 use data::provider;
-use opentrader_core::host::HostRef;
+use candlecraft_core::host::HostRef;
 use std::sync::Arc;
 use tauri::Manager;
 use tauri_specta::{collect_commands, collect_events, Builder};
@@ -227,7 +227,7 @@ pub fn run() {
         )
         .expect("Failed to export typescript bindings");
 
-    // One app at a time, and `opentrader://` links (deep_link): the single-instance plugin comes first.
+    // One app at a time, and `candlecraft://` links (deep_link): the single-instance plugin comes first.
     deep_link::plugins(tauri::Builder::default())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -275,7 +275,7 @@ pub fn run() {
             builder.mount_events(app);
             // The core's background tasks start from here, outside any
             // ambient Tokio context: give them Tauri's runtime.
-            opentrader_core::rt::set_handle(tauri::async_runtime::handle().inner().clone());
+            candlecraft_core::rt::set_handle(tauri::async_runtime::handle().inner().clone());
             // The proxy first: the data side connects.
             network::init(app.handle());
             let host: HostRef = Arc::new(host::DesktopHost(app.handle().clone()));
@@ -283,16 +283,16 @@ pub fn run() {
             // Restore the saved windows (main's bounds, then the others) and
             // show them; the config creates main hidden for this.
             window_session::init(app.handle());
-            // `opentrader://` links: the ones the app started with wait for main's page.
+            // `candlecraft://` links: the ones the app started with wait for main's page.
             deep_link::init(app.handle());
             alerts::init(app.handle());
-            // The data side, started as in the web server (`opentrader_core::start`):
+            // The data side, started as in the web server (`candlecraft_core::start`):
             // this install's own gateway token, the live-data task, the
             // entitlements and the symbol catalogs. Its subscription handle
             // (`WsHandle`) goes to app state for the realtime commands, then
             // the provider itself for the data commands.
             let token_file = app.path().app_local_data_dir().unwrap_or_else(|_| data::cache_root()).join("gateway-install.json");
-            app.manage(opentrader_core::start(&host, &provider, token_file));
+            app.manage(candlecraft_core::start(&host, &provider, token_file));
             app.manage(provider);
             let screener = screener::Screener::default();
             screener.start_prefetch();
@@ -354,16 +354,16 @@ mod tests {
             .expect("export bindings");
     }
 
-    /// Every command the web server answers (`opentrader_core::commands::SERVED`)
+    /// Every command the web server answers (`candlecraft_core::commands::SERVED`)
     /// is a desktop command of the bindings, so both builds call the same names.
     #[test]
     fn served_commands_are_desktop_commands() {
-        let path = std::env::temp_dir().join(format!("opentrader-bindings-{}.ts", std::process::id()));
+        let path = std::env::temp_dir().join(format!("candlecraft-bindings-{}.ts", std::process::id()));
         specta_builder().export(specta_typescript::Typescript::default(), &path).expect("export bindings");
         let bindings = std::fs::read_to_string(&path).expect("read bindings");
         let _ = std::fs::remove_file(&path);
         let missing: Vec<&str> =
-            opentrader_core::commands::SERVED.iter().copied().filter(|name| !bindings.contains(&format!("(\"{name}\""))).collect();
+            candlecraft_core::commands::SERVED.iter().copied().filter(|name| !bindings.contains(&format!("(\"{name}\""))).collect();
         assert!(missing.is_empty(), "served but not desktop commands: {missing:?}");
     }
 

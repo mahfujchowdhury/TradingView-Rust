@@ -34,16 +34,16 @@ jobs:
   frontend:
     runs-on: windows-latest
     steps:
-      - name: Checkout OpenTrader
+      - name: Checkout CandleCraft
         uses: actions/checkout@v7
         with:
-          path: opentrader
+          path: candlecraft
           ref: ${{ inputs.ref }}
 
       - name: Read drawing core ref
         id: refs
         shell: bash
-        working-directory: opentrader
+        working-directory: candlecraft
         run: echo "drawing=$(node -p "require('./package.json').config.drawingRef")" >> "$GITHUB_OUTPUT"
 
       - name: Checkout drawing core
@@ -59,25 +59,25 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: 'opentrader/src-tauri -> target'
+          workspaces: 'candlecraft/src-tauri -> target'
 
       - name: Install Node
         uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: 'npm'
-          cache-dependency-path: opentrader/package-lock.json
+          cache-dependency-path: candlecraft/package-lock.json
 
       - name: Install npm dependencies
-        working-directory: opentrader
+        working-directory: candlecraft
         run: npm ci
 
       - name: Generate bindings
-        working-directory: opentrader/src-tauri
+        working-directory: candlecraft/src-tauri
         run: cargo test --lib export_bindings
 
       - name: Build the web frontend
-        working-directory: opentrader
+        working-directory: candlecraft
         run: npm run build:web
         env:
           # Anonymous usage statistics (src/data/analytics.ts); off without it.
@@ -89,7 +89,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: dist-web
-          path: opentrader/dist-web
+          path: candlecraft/dist-web
 
   image:
     needs: frontend
@@ -191,9 +191,9 @@ jobs:
       # Before the deploy, so the container's first start already has it.
       - name: Gateway token
         working-directory: deploy/cloudflare
-        run: printf '%s' "$TOKEN" | npx wrangler secret put OPENTRADER_GATEWAY_TOKEN
+        run: printf '%s' "$TOKEN" | npx wrangler secret put CANDLECRAFT_GATEWAY_TOKEN
         env:
-          TOKEN: ${{ secrets.OPENTRADER_GATEWAY_TOKEN }}
+          TOKEN: ${{ secrets.CANDLECRAFT_GATEWAY_TOKEN }}
 
       - name: Deploy
         working-directory: deploy/cloudflare

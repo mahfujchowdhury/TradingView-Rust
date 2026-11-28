@@ -24,8 +24,8 @@
  * the `storage` event (see window/shell/closed-stack.ts).
  */
 
-/** Backing file under the app's config dir (e.g. %APPDATA%\<id>\opentrader.json). */
-const STORE_FILE = "opentrader.json";
+/** Backing file under the app's config dir (e.g. %APPDATA%\<id>\candlecraft.json). */
+const STORE_FILE = "candlecraft.json";
 /** Set once the first localStorage→store import has run, so it never repeats. */
 const MIGRATED_SENTINEL = "ot:_migrated:v1";
 /** Keys that intentionally stay on raw localStorage (window coordination). */

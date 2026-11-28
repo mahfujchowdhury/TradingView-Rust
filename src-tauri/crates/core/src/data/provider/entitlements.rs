@@ -3,7 +3,7 @@
  *
  * Latency / non-blocking rules:
  *   • startup never waits on the network: the last probe result is read from
- *     `<cache_dir>/opentrader/provider_caps.json` and published at once;
+ *     `<cache_dir>/candlecraft/provider_caps.json` and published at once;
  *   • a new probe runs in the background when the cache is missing, from an
  *     earlier UTC day, or for another key/provider, and when the key changes;
  *   • the probe publishes in two steps: history (REST, ~0.4 s) first, then the

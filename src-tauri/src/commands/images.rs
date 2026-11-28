@@ -2,9 +2,9 @@
  * Images kept in the app data folder, named by their content
  * (`<content hash>.<ext>`): the drawing images of the Image tool
  * (`drawing-images/`) and the chart snapshots of symbol notes (`note-images/`);
- * see `opentrader_core::images`.
+ * see `candlecraft_core::images`.
  */
-use opentrader_core::images;
+use candlecraft_core::images;
 use tauri::Manager as _;
 
 fn images_dir(app: &tauri::AppHandle, folder: &str) -> Result<std::path::PathBuf, String> {

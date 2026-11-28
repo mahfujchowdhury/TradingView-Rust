@@ -1,10 +1,10 @@
 [package]
-name = "opentrader"
+name = "candlecraft"
 version = "0.5.2"
-description = "OpenTrader: desktop charting app"
-authors = ["OpenTrader contributors"]
+description = "CandleCraft: desktop charting app"
+authors = ["CandleCraft contributors"]
 license = "MIT"
-repository = "https://github.com/deepentropy/opentrader"
+repository = "https://github.com/mahfujchowdhury/TradingView-Rust"
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -18,14 +18,14 @@ members = ["crates/core", "crates/server"]
 # The `_lib` suffix may seem redundant but it is necessary
 # to make the lib name unique and wouldn't conflict with the bin name.
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
-name = "opentrader_lib"
+name = "candlecraft_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-opentrader-core = { path = "crates/core", features = ["tauri"] }
+candlecraft-core = { path = "crates/core", features = ["tauri"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 # Durable, file-backed persistence for UI prefs + user data (drawings, layouts,
@@ -38,7 +38,7 @@ tauri-plugin-dialog = "2"
 arboard = { version = "3", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# The AI assistant's requests (assistant.rs); features come with opentrader-core's.
+# The AI assistant's requests (assistant.rs); features come with candlecraft-core's.
 reqwest = { version = "0.12", default-features = false }
 # The updater plugin's own HTTP client: without `socks` a SOCKS5 proxy (Settings > Network) fails every update check (#399).
 reqwest_updater = { package = "reqwest", version = "0.13", default-features = false, features = ["socks"] }
@@ -57,7 +57,7 @@ tokio = { version = "1.52.3", features = ["full"] }
 base64 = "0.22"
 minisign-verify = "0.2"
 tauri-plugin-updater = "2"
-# `opentrader://` links from the Community website, delivered to the running app (deep_link.rs).
+# `candlecraft://` links from the Community website, delivered to the running app (deep_link.rs).
 tauri-plugin-deep-link = "2"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 # Settings > Coding agents: the local MCP endpoint (agent.rs) and its token.

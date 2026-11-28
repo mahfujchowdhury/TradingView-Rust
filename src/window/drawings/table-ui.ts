@@ -1,7 +1,7 @@
 /*
  * Table UI state (the in-place editable cell + the text edit mode): the
  * active cell of the selected table, whether its editor is open, the hovered
- * resize edge. OpenTrader-only (SolidJS signal); the table geometry is in
+ * resize edge. CandleCraft-only (SolidJS signal); the table geometry is in
  * the shared core (lightweight-charts-drawing/core/kinds/table).
  */
 import { createSignal } from "solid-js";

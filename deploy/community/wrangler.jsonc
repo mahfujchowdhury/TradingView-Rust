@@ -1,4 +1,4 @@
-// OpenTrader Community: API Worker + D1 database.
+// CandleCraft Community: API Worker + D1 database.
 // Local run: `npm run dev` (test sign-in on, local database: `npm run db:local`).
 // Deploy: `npm run db:remote` once per new migration, then `npm run deploy`.
 // Secrets (`wrangler secret put`): GITHUB_CLIENT_SECRET, GOOGLE_CLIENT_SECRET,
@@ -12,11 +12,11 @@
 // account ids = those only); webhook URL <PUBLIC_URL>/billing/webhook.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "opentrader-community",
+  "name": "candlecraft-community",
   "main": "src/index.ts",
   "compatibility_date": "2026-10-01",
   "workers_dev": true,
-  "routes": [{ "pattern": "community.opentrader.markets", "custom_domain": true }],
+  "routes": [{ "pattern": "community.candlecraft.markets", "custom_domain": true }],
   // The website: `npm run build:community` at the repository root writes ./site.
   // Every request reaches the Worker first (HTTPS redirect, API, page titles),
   // which hands the rest to the website's files.
@@ -29,12 +29,12 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "opentrader-community",
+      "database_name": "candlecraft-community",
       "database_id": "ec05e71e-d435-48d5-90db-865be4f6f4f8",
       "migrations_dir": "migrations"
     }
   ],
-  "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "opentrader-community" }],
+  "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "candlecraft-community" }],
   // E-mail sign-in codes (src/auth.ts), sent from EMAIL_FROM: its domain onboarded in Email Service (Email Sending).
   "send_email": [{ "name": "EMAIL" }],
   // Live comments: one room per post (src/live.ts).
@@ -46,10 +46,10 @@
     { "name": "WRITE_LIMITER", "namespace_id": "2102", "simple": { "limit": 30, "period": 60 } }
   ],
   "vars": {
-    "PUBLIC_URL": "https://community.opentrader.markets",
+    "PUBLIC_URL": "https://community.candlecraft.markets",
     // The app's dev builds (Vite) too: the session is a bearer token, never a cookie, so another local page gains nothing.
-    "ALLOWED_ORIGINS": "https://demo.opentrader.markets,http://localhost:1420,http://localhost:1430,http://localhost:1440,http://localhost:1450",
-    "WEB_REDIRECTS": "https://demo.opentrader.markets/community-auth.html,https://community.opentrader.markets/community-auth.html",
+    "ALLOWED_ORIGINS": "https://demo.candlecraft.markets,http://localhost:1420,http://localhost:1430,http://localhost:1440,http://localhost:1450",
+    "WEB_REDIRECTS": "https://demo.candlecraft.markets/community-auth.html,https://community.candlecraft.markets/community-auth.html",
     // provider:provider_id, comma-separated.
     "ADMINS": "google:112079201386783875064",
     "GITHUB_CLIENT_ID": "Ov23lijxOPdc4uYuL0ya",
@@ -58,10 +58,10 @@
     // Bot check at sign-in; its secret is TURNSTILE_SECRET.
     "TURNSTILE_SITE_KEY": "0x4AAAAAAFx6K_eX2hXdUuKw",
     // The sender of the e-mail sign-in codes.
-    "EMAIL_FROM": "no-reply@opentrader.markets",
+    "EMAIL_FROM": "no-reply@candlecraft.markets",
     // Ticker communities only for known symbols; its token is GATEWAY_TOKEN.
-    "GATEWAY_URL": "https://api.opentrader.markets",
-    // The accounts the posting API (scripts/bot.mjs) may write as, besides OpenTrader-bot: deepentropy.
+    "GATEWAY_URL": "https://api.candlecraft.markets",
+    // The accounts the posting API (scripts/bot.mjs) may write as, besides CandleCraft-bot: deepentropy.
     "API_AUTHORS": "yvu24j8k8275",
     // Live data beta: every signed-in account gets real-time data until the end of this day (src/billing.ts).
     "LIVE_BETA_UNTIL": "2026-12-31"
@@ -80,7 +80,7 @@
         "GOOGLE_CLIENT_ID": "",
         "DISCORD_CLIENT_ID": "",
         // Not sent in a local run: wrangler logs each e-mail (the code) instead.
-        "EMAIL_FROM": "no-reply@opentrader.markets",
+        "EMAIL_FROM": "no-reply@candlecraft.markets",
         // Turnstile's test keys: the check always passes.
         "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
         "TURNSTILE_SECRET": "1x0000000000000000000000000000000AA"
@@ -89,13 +89,13 @@
         { "name": "AUTH_LIMITER", "namespace_id": "2101", "simple": { "limit": 20, "period": 60 } },
         { "name": "WRITE_LIMITER", "namespace_id": "2102", "simple": { "limit": 30, "period": 60 } }
       ],
-      "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "opentrader-community" }],
+      "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "candlecraft-community" }],
       "send_email": [{ "name": "EMAIL" }],
       "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "PostRoom" }] },
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "opentrader-community",
+          "database_name": "candlecraft-community",
           "database_id": "00000000-0000-0000-0000-000000000000",
           "migrations_dir": "migrations"
         }

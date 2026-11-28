@@ -11,7 +11,7 @@ CREATE INDEX sentiment_day ON sentiment(community_id, day);
 
 -- The account of the automatic threads (no sign-in: provider 'system').
 INSERT OR IGNORE INTO users (id, name, name_key, provider, provider_id, role, created_at, post_checked)
-VALUES ('bot', 'OpenTrader-bot', 'opentrader-bot', 'system', 'bot', 'bot', unixepoch(), 1);
+VALUES ('bot', 'CandleCraft-bot', 'candlecraft-bot', 'system', 'bot', 'bot', unixepoch(), 1);
 
 -- The threads the bot made, one per kind and key (a day, a week).
 CREATE TABLE bot_threads (

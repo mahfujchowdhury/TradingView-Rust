@@ -1,27 +1,27 @@
 //+------------------------------------------------------------------+
-//| OpenTraderBridge.mq5: the MetaTrader 5 plugin of OpenTrader.      |
+//| CandleCraftBridge.mq5: the MetaTrader 5 plugin of CandleCraft.      |
 //|                                                                  |
-//| Attached to any one chart, it connects to OpenTrader's Plugin API |
+//| Attached to any one chart, it connects to CandleCraft's Plugin API |
 //| on this computer (plugins/PROTOCOL.md) and serves it:            |
 //|  - data: the broker's symbols, their bars and live quotes;        |
 //|  - broker: the account, positions, orders, deals, and the orders |
-//|    OpenTrader sends.                                              |
-//| The address and token come from the file OpenTrader writes in the |
-//| terminals' common folder (Common\Files\OpenTrader\mt5.json).      |
+//|    CandleCraft sends.                                              |
+//| The address and token come from the file CandleCraft writes in the |
+//| terminals' common folder (Common\Files\CandleCraft\mt5.json).      |
 //|                                                                  |
-//| Times: MetaTrader gives server wall times; OpenTrader takes UTC.  |
+//| Times: MetaTrader gives server wall times; CandleCraft takes UTC.  |
 //| The server's clock is told by the "serverTime" setting (auto:     |
 //| guessed from the server's current offset).                        |
 //+------------------------------------------------------------------+
-#property copyright "OpenTrader contributors"
-#property link      "https://github.com/deepentropy/opentrader"
-#property description "Connects this terminal to OpenTrader: data and trading."
+#property copyright "CandleCraft contributors"
+#property link      "https://github.com/mahfujchowdhury/TradingView-Rust"
+#property description "Connects this terminal to CandleCraft: data and trading."
 #property strict
 
 #include <Trade/Trade.mqh>
-#include "OpenTraderJson.mqh"
+#include "CandleCraftJson.mqh"
 
-input string InpConnectionFile = "OpenTrader\\mt5.json"; // Connection file (terminals' common folder)
+input string InpConnectionFile = "CandleCraft\\mt5.json"; // Connection file (terminals' common folder)
 
 #define API_VERSION 1
 #define PLUGIN_VERSION "0.4.1"
@@ -57,7 +57,7 @@ ulong    g_placed[];               // pending orders already announced (their ne
 ulong    g_lastState = 0;
 CTrade   g_trade;
 
-#include "OpenTraderLevels.mqh"
+#include "CandleCraftLevels.mqh"
 
 //--- A long text built in parts: appending to one string copies it whole each time.
 class CText
@@ -274,7 +274,7 @@ bool SendLine(const string line)
       int k = SocketSend(g_sock, part, n - sent);
       if(k <= 0)
         {
-         Print("OpenTrader: send failed (", GetLastError(), "), connecting again");
+         Print("CandleCraft: send failed (", GetLastError(), "), connecting again");
          Disconnect();
          return false;
         }
@@ -353,7 +353,7 @@ void TryConnect(void)
       SocketClose(g_sock);
       g_sock = INVALID_HANDLE;
       if(err == 4014)
-         Print("OpenTrader: add ", host, " to Tools > Options > Expert Advisors > Allow WebRequest for listed URL");
+         Print("CandleCraft: add ", host, " to Tools > Options > Expert Advisors > Allow WebRequest for listed URL");
       return;
      }
    g_plugin = plugin;
@@ -368,7 +368,7 @@ void ReadSocket(void)
       return;
    if(!SocketIsConnected(g_sock))
      {
-      Print("OpenTrader: disconnected");
+      Print("CandleCraft: disconnected");
       Disconnect();
       return;
      }
@@ -437,7 +437,7 @@ void OnMessage(const string line)
          CJ *err = m.Get("error");
          if(err != NULL)
            {
-            Print("OpenTrader refused the connection: ", JStr(err, "message"));
+            Print("CandleCraft refused the connection: ", JStr(err, "message"));
             Disconnect();
            }
          else
@@ -459,7 +459,7 @@ void OnMessage(const string line)
                   g_placed[n] = ticket;
                  }
               }
-            Print("OpenTrader: connected");
+            Print("CandleCraft: connected");
             Log("info", "MetaTrader 5 " + AccountInfoString(ACCOUNT_COMPANY) + ", server " + AccountInfoString(ACCOUNT_SERVER) + ", clock " + Clock());
            }
         }
@@ -1510,7 +1510,7 @@ bool TradeAllowed(string &error)
      }
    if(!MQLInfoInteger(MQL_TRADE_ALLOWED))
      {
-      error = "The OpenTrader Expert Advisor may not trade: tick Allow Algo Trading in its settings";
+      error = "The CandleCraft Expert Advisor may not trade: tick Allow Algo Trading in its settings";
       return false;
      }
    return true;
@@ -1869,7 +1869,7 @@ void OnDeinit(const int reason)
 
 void OnTimer(void)
   {
-   // Before the connection: the netting levels are kept while OpenTrader is closed too.
+   // Before the connection: the netting levels are kept while CandleCraft is closed too.
    KeepLevels();
    if(g_sock == INVALID_HANDLE)
      {

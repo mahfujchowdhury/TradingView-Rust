@@ -1,13 +1,13 @@
 /*
  * Ticker reference + snapshot commands — back the WatchlistDetail panel and
  * the symbol search. The bodies are shared with the web server
- * (`opentrader_core::commands`); the returned shapes are vendor-neutral.
+ * (`candlecraft_core::commands`); the returned shapes are vendor-neutral.
  */
 use crate::data::provider::Provider;
 use crate::data::session::SymbolSession;
 use crate::data::types::{Snapshot, SymbolSearchResult, TickerInfo};
 use crate::plugins::data as plugin;
-use opentrader_core::commands as core;
+use candlecraft_core::commands as core;
 use tauri::{AppHandle, State};
 
 #[tauri::command]
@@ -85,7 +85,7 @@ pub async fn search_economic(
 /// The economies of the economic series catalog (the country panel).
 #[tauri::command]
 #[specta::specta]
-pub async fn economic_countries() -> Result<Vec<opentrader_core::data::market_rest::economics::EconomicCountry>, String> {
+pub async fn economic_countries() -> Result<Vec<candlecraft_core::data::market_rest::economics::EconomicCountry>, String> {
     Ok(core::economic_countries())
 }
 

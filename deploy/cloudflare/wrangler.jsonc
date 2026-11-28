@@ -1,14 +1,14 @@
 // The web version on Cloudflare: static frontend + one server container.
 // Deployed by .github/workflows/web-image.yml (needs Docker to build the image).
-// Secret: OPENTRADER_GATEWAY_TOKEN (`wrangler secret put`).
+// Secret: CANDLECRAFT_GATEWAY_TOKEN (`wrangler secret put`).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "opentrader-web",
+  "name": "candlecraft-web",
   "main": "src/index.ts",
   "compatibility_date": "2026-10-01",
   "workers_dev": true,
   // The public address (Cloudflare creates its DNS record and certificate).
-  "routes": [{ "pattern": "demo.opentrader.markets", "custom_domain": true }],
+  "routes": [{ "pattern": "demo.candlecraft.markets", "custom_domain": true }],
   "assets": {
     "directory": "../../dist-web",
     "binding": "ASSETS",
@@ -18,7 +18,7 @@
   },
   "containers": [
     {
-      "class_name": "OpenTraderServer",
+      "class_name": "CandleCraftServer",
       "image": "../../src-tauri/crates/server/Dockerfile",
       "image_build_context": "../..",
       "instance_type": "basic",
@@ -27,13 +27,13 @@
     }
   ],
   "durable_objects": {
-    "bindings": [{ "name": "SERVER", "class_name": "OpenTraderServer" }]
+    "bindings": [{ "name": "SERVER", "class_name": "CandleCraftServer" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OpenTraderServer"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CandleCraftServer"] }],
   // No keep-awake ping: the container stops when idle (#251). Empty, so a deploy removes the old one.
   "triggers": { "crons": [] },
   "vars": {
-    "PUBLIC_ORIGIN": "https://demo.opentrader.markets,https://opentrader-web.cloudflare-breeder165.workers.dev",
+    "PUBLIC_ORIGIN": "https://demo.candlecraft.markets,https://candlecraft-web.cloudflare-breeder165.workers.dev",
     // The gateway's BLOCKED_ASNS: those networks get no API and their usage statistics are dropped.
     "BLOCKED_ASNS": "31898,32934,45102,3258"
   },

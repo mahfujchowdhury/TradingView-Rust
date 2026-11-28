@@ -1,8 +1,8 @@
 /*
  * Imported bar series (`LOCAL:<NAME>` symbols), kept in the app data folder
- * (`<app data>/local-series/`); see `opentrader_core::local_series`.
+ * (`<app data>/local-series/`); see `candlecraft_core::local_series`.
  */
-use opentrader_core::local_series::{self, FolderFile, LocalSeries};
+use candlecraft_core::local_series::{self, FolderFile, LocalSeries};
 use tauri::Manager as _;
 
 fn series_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {

@@ -17,7 +17,7 @@ const drawingCore = fileURLToPath(new URL("../lightweight-charts-drawing/src/cor
 const drawingRuntime = fileURLToPath(new URL("../lightweight-charts-drawing/src/runtime", import.meta.url));
 
 // Web build (`--mode web`): the desktop bridge modules are replaced by src/web,
-// which talks to the OpenTrader server (src-tauri/crates/server) instead.
+// which talks to the CandleCraft server (src-tauri/crates/server) instead.
 const webShims = [
   { find: /^@tauri-apps\/api\/core$/, replacement: fileURLToPath(new URL("./src/web/tauri-core.ts", import.meta.url)) },
   { find: /^@tauri-apps\/api\/event$/, replacement: fileURLToPath(new URL("./src/web/tauri-event.ts", import.meta.url)) },
@@ -35,26 +35,26 @@ const COMMUNITY = (mode: string) => mode === "community";
 
 // Where the web dev server forwards /api (the server's default address).
 // @ts-expect-error process is a nodejs global
-const webServer = process.env.OPENTRADER_SERVER ?? "http://127.0.0.1:8787";
+const webServer = process.env.CANDLECRAFT_SERVER ?? "http://127.0.0.1:8787";
 
-const DEMO_URL = "https://demo.opentrader.markets/";
-const DEMO_TITLE = "OpenTrader online demo: free stock charts in your browser";
+const DEMO_URL = "https://demo.candlecraft.markets/";
+const DEMO_TITLE = "CandleCraft online demo: free stock charts in your browser";
 const DEMO_DESCRIPTION =
   "Free stock charts in your browser: 1,000+ indicators, drawing tools, a stock screener, alerts and backtesting. No sign-up. Also a free desktop app.";
 const webSeo = () => ({
   name: "web-seo",
   transformIndexHtml: (html: string) =>
     html.replace(
-      "<title>OpenTrader</title>",
+      "<title>CandleCraft</title>",
       [
         `<title>${DEMO_TITLE}</title>`,
         `<meta name="description" content="${DEMO_DESCRIPTION}" />`,
         `<link rel="canonical" href="${DEMO_URL}" />`,
-        `<meta property="og:site_name" content="OpenTrader" />`,
+        `<meta property="og:site_name" content="CandleCraft" />`,
         `<meta property="og:title" content="${DEMO_TITLE}" />`,
         `<meta property="og:description" content="${DEMO_DESCRIPTION}" />`,
         `<meta property="og:url" content="${DEMO_URL}" />`,
-        `<meta property="og:image" content="https://opentrader.markets/assets/screenshot.png" />`,
+        `<meta property="og:image" content="https://candlecraft.markets/assets/screenshot.png" />`,
         `<meta property="og:type" content="website" />`,
         `<meta name="twitter:card" content="summary_large_image" />`,
       ].join("\n    "),

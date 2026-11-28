@@ -197,7 +197,7 @@ pub trait DataProvider: HistoryProvider + ReferenceProvider + RealtimeProvider {
 /// Shared, cheaply-cloneable handle to the active provider (app-state type).
 pub type Provider = Arc<dyn DataProvider>;
 
-/// Name of the default provider: the OpenTrader gateway.
+/// Name of the default provider: the CandleCraft gateway.
 pub const DEFAULT_PROVIDER: &str = "gateway";
 
 /// Build the provider selected by the `DATA_PROVIDER` env var (default

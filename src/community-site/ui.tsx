@@ -100,7 +100,7 @@ export function Pills<T extends string>(props: { items: { id: T; label: string }
 export const tfShort = (interval: string) => shortIntervalLabel(interval);
 export const tfLong = (interval: string) => longIntervalLabel(interval);
 
-/** The post's chart picture, with its caption ("NVDA · 1D · OpenTrader snapshot"). */
+/** The post's chart picture, with its caption ("NVDA · 1D · CandleCraft snapshot"). */
 export function Snapshot(props: { post: Post; caption?: boolean }) {
   return (
     <Show when={props.post.image_url}>
@@ -110,7 +110,7 @@ export function Snapshot(props: { post: Post; caption?: boolean }) {
       <Show when={props.caption !== false}>
         <div class="cs-snap-cap">
           {tickerName(props.post.community.id)}
-          <Show when={props.post.chart}> · {tfShort(props.post.chart!.interval)}</Show> · OpenTrader snapshot
+          <Show when={props.post.chart}> · {tfShort(props.post.chart!.interval)}</Show> · CandleCraft snapshot
         </div>
       </Show>
     </Show>

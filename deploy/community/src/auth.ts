@@ -55,7 +55,7 @@ const PROVIDERS: Record<string, Provider> = {
     clientId: (e) => e.GITHUB_CLIENT_ID,
     clientSecret: (e) => e.GITHUB_CLIENT_SECRET,
     profile: async (t) => {
-      const u = await fetchJson("https://api.github.com/user", { headers: { authorization: `Bearer ${t}`, "user-agent": "OpenTrader-Community", accept: "application/vnd.github+json" } });
+      const u = await fetchJson("https://api.github.com/user", { headers: { authorization: `Bearer ${t}`, "user-agent": "CandleCraft-Community", accept: "application/vnd.github+json" } });
       return { id: String(u.id), name: str(u.login) };
     },
   },
@@ -139,7 +139,7 @@ export async function start(env: Env, url: URL): Promise<Response> {
   const redirect = url.searchParams.get("redirect") ?? "";
   if (!enabledProviders(env).includes(provider)) return page("Sign-in unavailable", "<p>This sign-in method isn't available.</p>", 400);
   if (!STATE_RE.test(state) || !CHALLENGE_RE.test(challenge) || !redirectAllowed(env, redirect)) {
-    return page("Sign-in failed", "<p>The sign-in request is not valid. Start again from OpenTrader.</p>", 400);
+    return page("Sign-in failed", "<p>The sign-in request is not valid. Start again from CandleCraft.</p>", 400);
   }
   const at = now();
   await env.DB.batch([
@@ -151,7 +151,7 @@ export async function start(env: Env, url: URL): Promise<Response> {
   ]);
   const login = await env.DB.prepare("SELECT provider, challenge, redirect, code FROM logins WHERE state = ?").bind(state).first<Record<string, string | null>>();
   if (!login || login.provider !== provider || login.challenge !== challenge || login.redirect !== redirect || login.code) {
-    return page("Sign-in failed", "<p>This sign-in was already used. Start again from OpenTrader.</p>", 400);
+    return page("Sign-in failed", "<p>This sign-in was already used. Start again from CandleCraft.</p>", 400);
   }
   if (env.TURNSTILE_SITE_KEY) return botCheck(env, state);
   return toProvider(env, provider, state);
@@ -194,8 +194,8 @@ export async function verify(env: Env, request: Request): Promise<Response> {
   const form = await request.formData();
   const state = String(form.get("state") ?? "");
   const login = await pendingLogin(env, state);
-  if (!login) return page("Sign-in failed", "<p>This sign-in has expired. Start again from OpenTrader.</p>", 400);
-  if (!(await turnstilePassed(env, request, form))) return page("Sign-in failed", "<p>The check did not pass. Start again from OpenTrader.</p>", 403);
+  if (!login) return page("Sign-in failed", "<p>This sign-in has expired. Start again from CandleCraft.</p>", 400);
+  if (!(await turnstilePassed(env, request, form))) return page("Sign-in failed", "<p>The check did not pass. Start again from CandleCraft.</p>", 403);
   await env.DB.prepare("UPDATE logins SET verified = 1 WHERE state = ?").bind(state).run();
   // 303: the browser follows with a GET.
   const next = await toProvider(env, login.provider, state);
@@ -234,7 +234,7 @@ export async function callback(env: Env, request: Request, url: URL, provider: s
   const state = url.searchParams.get("state") ?? "";
   const login = await pendingLogin(env, state);
   if (!login || login.provider !== provider || (env.TURNSTILE_SITE_KEY && !login.verified)) {
-    return page("Sign-in failed", "<p>This sign-in has expired. Start again from OpenTrader.</p>", 400);
+    return page("Sign-in failed", "<p>This sign-in has expired. Start again from CandleCraft.</p>", 400);
   }
   const error = url.searchParams.get("error");
   if (error) return finish(login.redirect, { state, error });
@@ -315,7 +315,7 @@ async function mailLogin(env: Env, state: string): Promise<MailLogin | null> {
   return login;
 }
 
-const expired = () => page("Sign-in failed", "<p>This sign-in has expired. Start again from OpenTrader.</p>", 400);
+const expired = () => page("Sign-in failed", "<p>This sign-in has expired. Start again from CandleCraft.</p>", 400);
 const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
 const error = (text: string | undefined) => (text ? `<p class="error" role="alert">${escapeHtml(text)}</p>` : "");
 
@@ -376,7 +376,7 @@ export async function mailSend(env: Env, request: Request): Promise<Response> {
   const typed = String(form.get("email") ?? "").slice(0, 300);
   const mail = normalizeMail(typed);
   if (!mail) return mailForm(state, "Enter a valid e-mail address.", typed, 400);
-  if (login.mail_sent >= MAIL_PER_LOGIN) return page("Too many codes", "<p>This sign-in sent all the codes it may. Start again from OpenTrader.</p>", 429);
+  if (login.mail_sent >= MAIL_PER_LOGIN) return page("Too many codes", "<p>This sign-in sent all the codes it may. Start again from CandleCraft.</p>", 429);
   const at = now();
   const wait = login.mail_code_at ? login.mail_code_at + MAIL_RESEND_AFTER - at : 0;
   if (wait > 0) return mailForm(state, `Wait ${wait} seconds before asking for another code.`, mail, 429);
@@ -411,8 +411,8 @@ export async function mailSend(env: Env, request: Request): Promise<Response> {
   try {
     await env.EMAIL!.send({
       to: mail,
-      from: { email: env.EMAIL_FROM!, name: "OpenTrader" },
-      subject: "Your OpenTrader sign-in code",
+      from: { email: env.EMAIL_FROM!, name: "CandleCraft" },
+      subject: "Your CandleCraft sign-in code",
       text: mailText(code),
       html: mailHtml(code),
     });
@@ -425,20 +425,20 @@ export async function mailSend(env: Env, request: Request): Promise<Response> {
 }
 
 function mailText(code: string): string {
-  return `Your OpenTrader sign-in code is:
+  return `Your CandleCraft sign-in code is:
 
 ${code}
 
-It works for ${MAIL_CODE_TTL / 60} minutes, for the sign-in you just started. Never give it to anyone: OpenTrader never asks for it.
+It works for ${MAIL_CODE_TTL / 60} minutes, for the sign-in you just started. Never give it to anyone: CandleCraft never asks for it.
 
 If you did not ask for it, ignore this e-mail: nobody can sign in without the code.`;
 }
 
 function mailHtml(code: string): string {
   return `<div style="font:15px system-ui,sans-serif;color:#131722;max-width:480px">
-<p>Your OpenTrader sign-in code is:</p>
+<p>Your CandleCraft sign-in code is:</p>
 <p style="font-size:28px;font-weight:600;letter-spacing:6px;margin:16px 0">${code}</p>
-<p>It works for ${MAIL_CODE_TTL / 60} minutes, for the sign-in you just started. Never give it to anyone: OpenTrader never asks for it.</p>
+<p>It works for ${MAIL_CODE_TTL / 60} minutes, for the sign-in you just started. Never give it to anyone: CandleCraft never asks for it.</p>
 <p style="color:#787b86;font-size:13px">If you did not ask for it, ignore this e-mail: nobody can sign in without the code.</p></div>`;
 }
 

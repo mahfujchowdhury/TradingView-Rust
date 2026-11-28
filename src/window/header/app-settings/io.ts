@@ -32,7 +32,7 @@ export async function factoryReset(): Promise<void> {
     }
     try {
       const { load } = await import("@tauri-apps/plugin-store");
-      const store = await load("opentrader.json");
+      const store = await load("candlecraft.json");
       await store.clear();
       await store.save();
     } catch {

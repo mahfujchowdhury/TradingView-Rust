@@ -2,7 +2,7 @@
  * Stock screener screens: the current screen (draft), the local saved screens
  * and the undo/redo history, plus the split-view panel state.
  *
- * the reference app keeps screens in the account; OpenTrader keeps them in kv:
+ * the reference app keeps screens in the account; CandleCraft keeps them in kv:
  *   ot:screener:screens:v1  saved screens (Stock and ETF ones: Screen.type) + recently used order
  *   ot:screener:draft:v1    the current Stock screen and the saved screen it came from
  *   ot:screener:draft-etf:v1  the same for the ETF Screener

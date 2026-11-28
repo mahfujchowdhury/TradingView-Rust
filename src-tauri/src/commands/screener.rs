@@ -2,14 +2,14 @@
  * Screener commands. `screener_open` / `screener_close` start and stop the
  * market table per panel (owner = "<window label>:screener"); scans run
  * on the in-memory table (see `screener/`). The bodies are shared with the
- * web server (`opentrader_core::commands`).
+ * web server (`candlecraft_core::commands`).
  */
 use crate::screener::fields::FieldInfo;
 use crate::screener::progress::ScreenerProgress;
 use crate::screener::scan::{ScanRequest, ScanResult};
 use crate::screener::{Screener, ScreenerStatus};
-use opentrader_core::commands as core;
-use opentrader_core::host::HostRef;
+use candlecraft_core::commands as core;
+use candlecraft_core::host::HostRef;
 use tauri::State;
 
 #[tauri::command]

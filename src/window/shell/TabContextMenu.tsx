@@ -4,8 +4,8 @@
  * chart, #350), Pin / Unpin tab, Detach tab, Customize tab title..., Close,
  * Close other tabs, Close tabs to the right, Developer tools (Shift held),
  * then the "Tab linking" section (9-colour picker + per-channel switches).
- * Copy symbol is an opentrader row. Not shown: "Go back" / "Go forward"
- * (opentrader tabs do not navigate, so there is no navigation history).
+ * Copy symbol is an candlecraft row. Not shown: "Go back" / "Go forward"
+ * (candlecraft tabs do not navigate, so there is no navigation history).
  */
 import { onMount, For, Show, createSignal } from "solid-js";
 import { createPopover } from "../../components/popover";

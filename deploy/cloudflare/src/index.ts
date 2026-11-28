@@ -1,6 +1,6 @@
 /*
  * The web version on Cloudflare. The built frontend (dist-web) is served as
- * static assets; `/api/*` goes to one container running the OpenTrader server
+ * static assets; `/api/*` goes to one container running the CandleCraft server
  * (src-tauri/crates/server), shared by every visitor: its live subscriptions
  * and screener table are in its memory. It runs while visitors are connected
  * and stops once idle (`sleepAfter`); the next visitor starts it again, in
@@ -19,10 +19,10 @@
 import { Container, getContainer } from "@cloudflare/containers";
 
 interface Env {
-  SERVER: DurableObjectNamespace<OpenTraderServer>;
+  SERVER: DurableObjectNamespace<CandleCraftServer>;
   ASSETS: Fetcher;
   /** Gateway token (secret). */
-  OPENTRADER_GATEWAY_TOKEN: string;
+  CANDLECRAFT_GATEWAY_TOKEN: string;
   /** Origins of the public site (comma-separated): the only pages allowed to call the API. */
   PUBLIC_ORIGIN: string;
   /** Networks (AS numbers, comma-separated) refused the API, whose usage statistics are
@@ -37,7 +37,7 @@ interface Env {
  */
 const INSTANCE = "main-3";
 
-export class OpenTraderServer extends Container<Env> {
+export class CandleCraftServer extends Container<Env> {
   defaultPort = 8080;
   // Stopped this long after the last request, a visitor's open WebSocket
   // counting as one (a hidden tab closes it after 10 minutes).
@@ -49,7 +49,7 @@ export class OpenTraderServer extends Container<Env> {
     super(ctx, env);
     // Page origins are checked in the Worker (see `fetch`), so a new address
     // needs no container restart.
-    this.envVars = { OPENTRADER_GATEWAY_TOKEN: env.OPENTRADER_GATEWAY_TOKEN };
+    this.envVars = { CANDLECRAFT_GATEWAY_TOKEN: env.CANDLECRAFT_GATEWAY_TOKEN };
   }
 
   override onStart(): void {
@@ -157,6 +157,6 @@ export default {
 };
 
 const NOT_FOUND = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Page not found · OpenTrader online demo</title><meta name="robots" content="noindex">
+<title>Page not found · CandleCraft online demo</title><meta name="robots" content="noindex">
 <style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:12px;text-align:center;background:#0f0f0f;color:#d9dbe0;font:16px system-ui,sans-serif}a{color:#82a4ff}</style>
-</head><body><h1>Page not found</h1><p>This page doesn't exist. <a href="/">Open the demo</a> or visit <a href="https://opentrader.markets/">opentrader.markets</a>.</p></body></html>`;
+</head><body><h1>Page not found</h1><p>This page doesn't exist. <a href="/">Open the demo</a> or visit <a href="https://candlecraft.markets/">candlecraft.markets</a>.</p></body></html>`;

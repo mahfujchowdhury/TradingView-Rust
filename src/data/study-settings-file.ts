@@ -9,7 +9,7 @@
  */
 import type { StrategyProperties } from "../backtester/types";
 
-export const SETTINGS_FORMAT = "opentrader-study-settings";
+export const SETTINGS_FORMAT = "candlecraft-study-settings";
 export const SETTINGS_VERSION = 1;
 
 export type SettingsFile = {
@@ -54,7 +54,7 @@ export function parseSettingsFile(text: string): SettingsFile {
     throw new Error("This file is not a settings file.");
   }
   if (!v || v.format !== SETTINGS_FORMAT || typeof v.inputs !== "object" || v.inputs === null) throw new Error("This file is not a settings file.");
-  if ((v.version ?? 0) > SETTINGS_VERSION) throw new Error("This settings file comes from a newer version of OpenTrader.");
+  if ((v.version ?? 0) > SETTINGS_VERSION) throw new Error("This settings file comes from a newer version of CandleCraft.");
   return { styles: {}, options: undefined, study: "", exported: "", ...v } as SettingsFile;
 }
 

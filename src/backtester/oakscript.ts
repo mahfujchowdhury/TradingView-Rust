@@ -1,5 +1,5 @@
 /**
- * OakScript strategies on the OpenTrader broker.
+ * OakScript strategies on the CandleCraft broker.
  *
  * `BrokerEngine` implements oakscriptjs's `StrategyEngine` with `Broker`: the script API
  * (`strategy()`, `strategy.eachBar()`, `strategy.entry()`...) forwards its calls here.
@@ -80,7 +80,7 @@ export function brokerProperties(p: ScriptStrategyProperties): StrategyPropertie
 }
 
 function unsupported(what: string): never {
-  throw new Error(`${what} is not supported by the OpenTrader broker`);
+  throw new Error(`${what} is not supported by the CandleCraft broker`);
 }
 
 /** A Broker trade as a Pine strategy.opentrades / strategy.closedtrades record (percent in %). */
@@ -113,7 +113,7 @@ const BROKER_SETUP = new Set(['bars', 'props', 'sym', 'intrabars', 'onIntrabar',
 /** What BrokerEngine.save() gives: the broker state (orders, trades, position, report records) and the equity. */
 type EngineState = { broker: Record<string, unknown>; equity: number[] };
 
-/** oakscriptjs StrategyEngine on the OpenTrader Broker. `equity` holds the equity at each bar close. */
+/** oakscriptjs StrategyEngine on the CandleCraft Broker. `equity` holds the equity at each bar close. */
 export class BrokerEngine implements StrategyEngine {
   readonly broker: Broker;
   readonly equity: number[];
@@ -620,7 +620,7 @@ function strategyResult(pass: StrategyPass, script: ScriptRunResult, skipLast: b
   return { script, report: ran ? backtestReport(pass.fills, engine!.broker, engine!.equity, t0) : undefined };
 }
 
-/** Runs an OakScript strategy (a script body using oakscriptjs/script) on the OpenTrader broker. */
+/** Runs an OakScript strategy (a script body using oakscriptjs/script) on the CandleCraft broker. */
 export function runOakScriptStrategy(body: () => void, bars: Bar[], opts: OakScriptRunOptions = {}): OakScriptRunResult {
   const t0 = performance.now();
   const symbol = strategySymbol(opts);

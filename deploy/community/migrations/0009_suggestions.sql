@@ -5,7 +5,7 @@
 -- a reply of kind 'support'.
 
 INSERT OR IGNORE INTO communities (id, kind, title, description, min_account_days, sort_order, created_at) VALUES
-  ('c:suggestions', 'theme', 'Suggestions', 'Features and improvements members would like in OpenTrader.', 0, 2, unixepoch());
+  ('c:suggestions', 'theme', 'Suggestions', 'Features and improvements members would like in CandleCraft.', 0, 2, unixepoch());
 
 -- 'review' | 'planned' | 'progress' | 'shipped' | 'declined'
 ALTER TABLE posts ADD COLUMN sg_status TEXT;

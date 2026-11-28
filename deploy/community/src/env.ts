@@ -42,7 +42,7 @@ export interface Env {
   GITHUB_WEBHOOK_SECRET?: string;
   /** Key of the posting API (bot-api.ts). Unset: no posting API. */
   BOT_TOKEN?: string;
-  /** The accounts (user ids, comma-separated) the posting API may also write as, besides OpenTrader-bot. */
+  /** The accounts (user ids, comma-separated) the posting API may also write as, besides CandleCraft-bot. */
   API_AUTHORS?: string;
   /** Paid tier (billing.ts, pass.ts). Passes: Ed25519 PKCS #8, base64url. Unset = no passes. */
   PASS_PRIVATE_KEY?: string;

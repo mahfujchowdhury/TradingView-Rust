@@ -1,12 +1,12 @@
 /*
  * Chart event commands (Events tab: Dividends / Splits / Latest news), the
  * fundamentals and the filings. The bodies are shared with the web server
- * (`opentrader_core::commands`).
+ * (`candlecraft_core::commands`).
  */
 use crate::data::provider::Provider;
 use crate::data::types::{DividendEvent, FilingList, FilingQuery, FilingText, Fundamentals, NewsItem, RevenueBreakdown, SplitEvent};
 use crate::plugins::data as plugin;
-use opentrader_core::commands as core;
+use candlecraft_core::commands as core;
 use tauri::{AppHandle, State};
 
 /// A data plugin's symbol has no events, fundamentals or filings: they come

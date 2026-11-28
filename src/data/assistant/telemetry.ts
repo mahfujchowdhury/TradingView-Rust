@@ -14,7 +14,7 @@ import { track } from "../analytics";
 import { modelVersion, promptFor } from "./prompts";
 
 /** The installed model, by its fine-tune version (src-tauri/src/local_model.rs), and the prompt it was trained with. */
-export const model = () => `opentrader-assistant-v${modelVersion()}`;
+export const model = () => `candlecraft-assistant-v${modelVersion()}`;
 /** A tool result or argument longer than this is cut in the statistics. */
 const MAX_TEXT = 4000;
 

@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//| OpenTraderLevels.mqh: exit levels (plugins/PROTOCOL.md, "Exit     |
+//| CandleCraftLevels.mqh: exit levels (plugins/PROTOCOL.md, "Exit     |
 //| levels"): an order or a position closed in parts, each part with |
 //| its own take profit and stop loss.                                |
 //|                                                                  |
@@ -150,16 +150,16 @@ bool SendOrder(const string t, const bool buy, const string type, const double l
    g_trade.SetExpertMagicNumber(magic);
    bool ok = false;
    if(type == "market")
-      ok = buy ? g_trade.Buy(lots, t, 0, sl, tp, "OpenTrader") : g_trade.Sell(lots, t, 0, sl, tp, "OpenTrader");
+      ok = buy ? g_trade.Buy(lots, t, 0, sl, tp, "CandleCraft") : g_trade.Sell(lots, t, 0, sl, tp, "CandleCraft");
    else
       if(type == "limit")
-         ok = buy ? g_trade.BuyLimit(lots, limit, t, sl, tp, life, 0, "OpenTrader") : g_trade.SellLimit(lots, limit, t, sl, tp, life, 0, "OpenTrader");
+         ok = buy ? g_trade.BuyLimit(lots, limit, t, sl, tp, life, 0, "CandleCraft") : g_trade.SellLimit(lots, limit, t, sl, tp, life, 0, "CandleCraft");
       else
          if(type == "stop")
-            ok = buy ? g_trade.BuyStop(lots, stop, t, sl, tp, life, 0, "OpenTrader") : g_trade.SellStop(lots, stop, t, sl, tp, life, 0, "OpenTrader");
+            ok = buy ? g_trade.BuyStop(lots, stop, t, sl, tp, life, 0, "CandleCraft") : g_trade.SellStop(lots, stop, t, sl, tp, life, 0, "CandleCraft");
          else
             if(type == "stopLimit")
-               ok = g_trade.OrderOpen(t, buy ? ORDER_TYPE_BUY_STOP_LIMIT : ORDER_TYPE_SELL_STOP_LIMIT, lots, limit, stop, sl, tp, life, 0, "OpenTrader");
+               ok = g_trade.OrderOpen(t, buy ? ORDER_TYPE_BUY_STOP_LIMIT : ORDER_TYPE_SELL_STOP_LIMIT, lots, limit, stop, sl, tp, life, 0, "CandleCraft");
             else
                error = "Unknown order type " + type;
    g_trade.SetExpertMagicNumber(0);
@@ -777,9 +777,9 @@ bool PlaceLeg(const string t, const bool sell, const bool takeProfit, const doub
    ENUM_ORDER_TYPE_TIME life = LegLife(t);
    bool ok;
    if(takeProfit)
-      ok = sell ? g_trade.SellLimit(lots, price, t, 0, 0, life, 0, "OpenTrader TP") : g_trade.BuyLimit(lots, price, t, 0, 0, life, 0, "OpenTrader TP");
+      ok = sell ? g_trade.SellLimit(lots, price, t, 0, 0, life, 0, "CandleCraft TP") : g_trade.BuyLimit(lots, price, t, 0, 0, life, 0, "CandleCraft TP");
    else
-      ok = sell ? g_trade.SellStop(lots, price, t, 0, 0, life, 0, "OpenTrader SL") : g_trade.BuyStop(lots, price, t, 0, 0, life, 0, "OpenTrader SL");
+      ok = sell ? g_trade.SellStop(lots, price, t, 0, 0, life, 0, "CandleCraft SL") : g_trade.BuyStop(lots, price, t, 0, 0, life, 0, "CandleCraft SL");
    g_trade.SetExpertMagicNumber(0);
    error = Outcome();
    if(!ok && error == "")
@@ -823,7 +823,7 @@ void ResizeLevel(const string t, const SNetLevel &l, const double lots)
 
 void Notice(const string level, const string message)
   {
-   Print("OpenTrader: ", message);
+   Print("CandleCraft: ", message);
    if(g_ready)
       Notify("broker.notice", "{\"level\":" + JQ(level) + ",\"message\":" + JQ(message) + "}");
    // An exit level is missing: the position is less protected than the user thinks.
@@ -950,7 +950,7 @@ public:
 CPlan   *g_plans[];
 long     g_plansLogin = -1;
 
-string PlanFile(void) { return "OpenTrader\\levels-" + IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN)) + ".json"; }
+string PlanFile(void) { return "CandleCraft\\levels-" + IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN)) + ".json"; }
 
 void ClearPlans(void)
   {
@@ -975,7 +975,7 @@ void SavePlans(void)
    int f = FileOpen(PlanFile(), FILE_WRITE | FILE_TXT | FILE_ANSI);
    if(f == INVALID_HANDLE)
      {
-      Print("OpenTrader: the exit levels of the orders could not be saved (", GetLastError(), ")");
+      Print("CandleCraft: the exit levels of the orders could not be saved (", GetLastError(), ")");
       return;
      }
    FileWriteString(f, text);
@@ -1137,7 +1137,7 @@ void ProcessPlans(void)
       SavePlans();
   }
 
-//--- Keeps the netting levels right after any fill or change, also while OpenTrader is closed:
+//--- Keeps the netting levels right after any fill or change, also while CandleCraft is closed:
 //--- 1. one cancels the other: what a leg filled comes off its other leg (gone when nothing is left);
 //--- 2. no position, or one the other way: the levels go;
 //--- 3. together the levels never cover more than the position: the newest give way.

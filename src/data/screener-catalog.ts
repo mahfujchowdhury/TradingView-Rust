@@ -1330,7 +1330,7 @@ export type Screen = {
   customColumns: ColumnRef[] | null;
   activeColumnSetId: string;
   sort: { sortBy: ColumnRef; sortOrder: "asc" | "desc" };
-  /** OpenTrader watchlist id scoping the scan, or null for the whole market. */
+  /** CandleCraft watchlist id scoping the scan, or null for the whole market. */
   watchlistId: string | null;
   /** Market pill "Primary listing" (unset = on, the reference default). */
   primaryListing?: boolean;

@@ -1,4 +1,4 @@
-# OpenTrader: notes for coding agents
+# CandleCraft: notes for coding agents
 
 A desktop charting app: a Rust backend (Tauri 2) and a SolidJS frontend. This file is for working **on this
 repository**. To work **with the running app** (charts, scripts, strategies), connect to its MCP server instead:
@@ -36,7 +36,7 @@ npm run tauri dev                # the app with hot reload (first Rust build: mi
 
 A new Tauri command: add it in `src-tauri/src/`, list it in `specta_builder()` (`src-tauri/src/lib.rs`), then run
 `cargo test --lib export_bindings` and call it through `commands` from `src/bindings.ts`. If the web build serves it
-too, put its body in `opentrader_core::commands`, add its name to `SERVED` there and route it in
+too, put its body in `candlecraft_core::commands`, add its name to `SERVED` there and route it in
 `crates/server/src/invoke.rs` (tests check that the lists match).
 
 ## Conventions

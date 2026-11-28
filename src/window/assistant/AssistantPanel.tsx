@@ -6,7 +6,7 @@ import { translate, translateWith } from "../../i18n/translator";
  * Open chat…), the greeting and its suggestions on an empty chat, the messages, then the composer with Send, and the
  * note under it.
  *
- * Unlike the reference, the model is OpenTrader's own and runs on this computer (downloaded once, then offline), so
+ * Unlike the reference, the model is CandleCraft's own and runs on this computer (downloaded once, then offline), so
  * there is no model or effort picker. The chat runs the app's agent tools (src/data/assistant/session.ts).
  */
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";

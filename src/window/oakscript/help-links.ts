@@ -19,7 +19,7 @@ export const HELP_SECTIONS: { title: string; items: HelpLink[] }[] = [
   {
     title: "Editor references",
     items: [
-      { label: "How to use", icon: "profile-help", url: "https://opentrader.markets/scripting.html" },
+      { label: "How to use", icon: "profile-help", url: "https://candlecraft.markets/scripting.html" },
       { label: "Keyboard shortcuts", icon: "profile-keyboard" },
     ],
   },
@@ -33,7 +33,7 @@ export const HELP_SECTIONS: { title: string; items: HelpLink[] }[] = [
   {
     title: "Request a feature",
     items: [
-      { label: "GitHub", icon: "signin-github", url: "https://github.com/deepentropy/opentrader/issues/new?template=feature_request.yml" },
+      { label: "GitHub", icon: "signin-github", url: "https://github.com/mahfujchowdhury/TradingView-Rust/issues/new?template=feature_request.yml" },
     ],
   },
 ];

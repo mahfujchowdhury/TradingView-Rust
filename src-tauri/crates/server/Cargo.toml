@@ -1,16 +1,16 @@
 [package]
-name = "opentrader-server"
+name = "candlecraft-server"
 version = "0.0.0"
-description = "OpenTrader web server: the app's commands over HTTP and its live events over WebSocket"
-authors = ["OpenTrader contributors"]
+description = "CandleCraft web server: the app's commands over HTTP and its live events over WebSocket"
+authors = ["CandleCraft contributors"]
 license = "MIT"
-repository = "https://github.com/deepentropy/opentrader"
+repository = "https://github.com/mahfujchowdhury/TradingView-Rust"
 edition = "2021"
 publish = false
 
 [dependencies]
 # Without the `tauri` feature: no window system in the server.
-opentrader-core = { path = "../core" }
+candlecraft-core = { path = "../core" }
 axum = { version = "0.8", features = ["ws"] }
 tower = "0.5"
 tower-http = { version = "0.6", features = ["cors", "fs", "compression-br", "compression-gzip", "set-header"] }

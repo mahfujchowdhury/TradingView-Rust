@@ -15,11 +15,11 @@ import { labelForKind } from "./labels";
  *  drawing to the system clipboard (text = its title, html = the app data),
  *  so a paste can tell whether the newest clipboard content is a drawing or
  *  something copied elsewhere (an image, pasted as an Image drawing). */
-export const DRAWING_CLIP_MARK = "data-opentrader-drawing";
+export const DRAWING_CLIP_MARK = "data-candlecraft-drawing";
 
 /** Marker of a copied source in the system clipboard HTML (same use as
  *  DRAWING_CLIP_MARK). */
-export const SOURCE_CLIP_MARK = "data-opentrader-source";
+export const SOURCE_CLIP_MARK = "data-candlecraft-source";
 
 /** A copied source: a study (its type and settings) or a compared symbol. */
 export type ClipboardSource =

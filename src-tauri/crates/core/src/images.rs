@@ -94,7 +94,7 @@ mod tests {
         assert!(read_image(&dir, &name).is_err());
         // Already gone: no error; a name this module did not give: refused.
         delete_image(&dir, &name).unwrap();
-        assert!(delete_image(&dir, "../opentrader.json").is_err());
+        assert!(delete_image(&dir, "../candlecraft.json").is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

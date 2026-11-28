@@ -84,13 +84,13 @@ tauriConf.version = version;
 writeJson("src-tauri/tauri.conf.json", tauriConf);
 
 // First version line of Cargo.toml is the [package] one; in Cargo.lock the
-// app's own entry is the line after name = "opentrader".
+// app's own entry is the line after name = "candlecraft".
 const cargoToml = readFileSync("src-tauri/Cargo.toml", "utf8");
 writeFileSync("src-tauri/Cargo.toml", cargoToml.replace(/^version = ".*"$/m, `version = "${version}"`));
 const cargoLock = readFileSync("src-tauri/Cargo.lock", "utf8");
 writeFileSync(
   "src-tauri/Cargo.lock",
-  cargoLock.replace(/(name = "opentrader"\r?\nversion = )".*"/, `$1"${version}"`),
+  cargoLock.replace(/(name = "candlecraft"\r?\nversion = )".*"/, `$1"${version}"`),
 );
 
 console.error(`Release ${version}`);

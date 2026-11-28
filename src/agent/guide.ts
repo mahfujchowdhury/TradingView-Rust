@@ -6,13 +6,13 @@
 import { OVERLAY_SPECS } from "lightweight-charts-drawing/core/specs";
 import type { AgentPrompt, AgentResource } from "./mcp";
 
-export const AGENT_INSTRUCTIONS = `OpenTrader is a desktop charting app. These tools act on the chart tab the user focused last, through the app's own
+export const AGENT_INSTRUCTIONS = `CandleCraft is a desktop charting app. These tools act on the chart tab the user focused last, through the app's own
 commands: every change shows at once, is saved, and the user can undo it.
 
 Start with get_chart (symbol, interval, studies of each pane).
 
 Writing an indicator or a strategy (OakScript: JavaScript with a Pine Script v6 style API):
-1. Read the oakscriptjs guide first (resource opentrader://guides/oakscriptjs/SKILL.md, then the files it links): it has
+1. Read the oakscriptjs guide first (resource candlecraft://guides/oakscriptjs/SKILL.md, then the files it links): it has
    complete examples. The user's own scripts: list_scripts / read_script.
 2. write_script saves and compiles: fix the errors it gives (line, column) and write again until it compiles.
 3. add_script_to_chart, then check: get_chart (run error of the study), get_chart_data (the values by bar), screenshot (the look).
@@ -24,7 +24,7 @@ Rules:
 - Times are UNIX seconds (bar open). Symbols are EXCHANGE:TICKER ("NASDAQ:AAPL"). Live data may be delayed.
 - Library indicators: list_indicators, describe_indicator, then add_indicator with inputs. To explain an indicator, use
   the about of describe_indicator.
-- Drawings: the kinds and their point counts are in opentrader://drawings/tools.
+- Drawings: the kinds and their point counts are in candlecraft://drawings/tools.
 - Screening the US market: list_screener_fields, then run_screen (filters, sort, scope: market, a watchlist or an
   index); the user's screens: list_screens, run_screen with screen, open_screen to show one in the screener panel,
   save_screen to keep one (run_screen first to check what it finds).
@@ -53,7 +53,7 @@ Rules:
   get_fundamentals and get_revenue_breakdown, not from a filing's text; nextEarnings is an estimate: say so. Filing ids
   come from list_filings, never invented. Report what a filing says as written; never turn it into advice.
 
-Writing a GitHub issue for the user (a bug or a feature request for OpenTrader):
+Writing a GitHub issue for the user (a bug or a feature request for CandleCraft):
 - One problem per issue. Two bugs, or a bug and a request, are two issues.
 - A bug: first put the chart in the state that shows it, then call get_diagnostics and paste its block whole, and
   attach a screenshot. Steps name the exact symbol, interval, chart type, study and setting values, from opening the
@@ -83,7 +83,7 @@ export function libraryGuideResources(): AgentResource[] {
       // SKILL.md first: the entry point.
       .sort(([a], [b]) => Number(skillPath(b) === "SKILL.md") - Number(skillPath(a) === "SKILL.md") || a.localeCompare(b))
       .map(([file, text]) => ({
-        uri: `opentrader://guides/${lib}/${skillPath(file)}`,
+        uri: `candlecraft://guides/${lib}/${skillPath(file)}`,
         name: `${lib}/${skillPath(file)}`,
         description: skillPath(file) === "SKILL.md" ? `${about} (start here)` : `${about}: ${skillPath(file)}`,
         mimeType: "text/markdown",
@@ -94,7 +94,7 @@ export function libraryGuideResources(): AgentResource[] {
 
 export function drawingToolsResource(): AgentResource {
   return {
-    uri: "opentrader://drawings/tools",
+    uri: "candlecraft://drawings/tools",
     name: "drawings/tools",
     description: "Every drawing kind for add_drawing and the number of points it takes",
     mimeType: "application/json",
@@ -113,20 +113,20 @@ export const AGENT_PROMPTS: AgentPrompt[] = [
     description: "Write a new OakScript indicator and put it on the chart",
     arguments: [{ name: "idea", description: "What the indicator shows", required: true }],
     text: (a) =>
-      `Write a new OakScript indicator for OpenTrader: ${a.idea}\n\nFollow the server instructions: read the oakscriptjs guide, write_script until it compiles, add_script_to_chart, then check get_chart_data and a screenshot. Report what it plots and its inputs.`,
+      `Write a new OakScript indicator for CandleCraft: ${a.idea}\n\nFollow the server instructions: read the oakscriptjs guide, write_script until it compiles, add_script_to_chart, then check get_chart_data and a screenshot. Report what it plots and its inputs.`,
   },
   {
     name: "new_strategy",
     description: "Write a new OakScript strategy and read its Strategy Tester report",
     arguments: [{ name: "idea", description: "The entry and exit rules", required: true }],
     text: (a) =>
-      `Write a new OakScript strategy for OpenTrader: ${a.idea}\n\nFollow the server instructions: read the oakscriptjs guide, write_script until it compiles, add_script_to_chart, then get_strategy_report. Summarise net profit, drawdown, profit factor and the number of trades, and say what you would test next.`,
+      `Write a new OakScript strategy for CandleCraft: ${a.idea}\n\nFollow the server instructions: read the oakscriptjs guide, write_script until it compiles, add_script_to_chart, then get_strategy_report. Summarise net profit, drawdown, profit factor and the number of trades, and say what you would test next.`,
   },
   {
     name: "fix_script",
     description: "Find and fix the error of a script on the chart",
     arguments: [{ name: "scriptId", description: "The script (default: the one on the chart with an error)" }],
     text: (a) =>
-      `Fix ${a.scriptId ? `the script ${a.scriptId}` : "the script on the focused chart that has an error"} in OpenTrader.\n\nCall get_chart to see the error, read_script, fix it with write_script (it compiles), then check get_chart again and take a screenshot.`,
+      `Fix ${a.scriptId ? `the script ${a.scriptId}` : "the script on the focused chart that has an error"} in CandleCraft.\n\nCall get_chart to see the error, read_script, fix it with write_script (it compiles), then check get_chart again and take a screenshot.`,
   },
 ];

@@ -1,21 +1,21 @@
-# OpenTrader Plugin API
+# CandleCraft Plugin API
 
-Plugin API version **12**. Version 2 adds `exchanges` (a data plugin serving several exchanges). Version 3 adds `password` settings, settings shown for another setting's value (`when`), a data folder for each plugin (`OPENTRADER_PLUGIN_DATA`), prompts to the user (`plugin.prompt`) and what the plugin is used for (`provides` in `plugin.configure`). Version 4 adds a data plugin's ready-made watchlists (`data.watchlists`). Version 5 adds a data plugin's symbol events: dividends, splits and earnings (`data.events`). Version 6 adds a symbol's extra series such as its open interest (`series`) and its instrument values (`fields`). Version 7 adds a broker's own tabs in the account manager, such as Holdings (`pages` in `broker.state`). Version 8 adds a data plugin's word that its symbols' info changed (`data.symbolInfoChanged`), short messages that go away by themselves (`plugin.toast`) and a data plugin's scripts (`data.scripts`). Version 9 adds the ticker a symbol trades as (`tradeTicker`). Version 10 adds what scripts read of an instrument (`root`, `expiration`, `isin`, `baseCurrency`, `country`, `sector`, `industry`, `volumeType`). Version 11 adds the bid and ask of a quote (`bid`, `ask`, `bidSize`, `askSize` in `data.quote`). Version 12 adds the app's server clock (`plugin.clock`) and a plugin's server time (`data.serverTime`). A plugin of an earlier version works unchanged.
+Plugin API version **12**. Version 2 adds `exchanges` (a data plugin serving several exchanges). Version 3 adds `password` settings, settings shown for another setting's value (`when`), a data folder for each plugin (`CANDLECRAFT_PLUGIN_DATA`), prompts to the user (`plugin.prompt`) and what the plugin is used for (`provides` in `plugin.configure`). Version 4 adds a data plugin's ready-made watchlists (`data.watchlists`). Version 5 adds a data plugin's symbol events: dividends, splits and earnings (`data.events`). Version 6 adds a symbol's extra series such as its open interest (`series`) and its instrument values (`fields`). Version 7 adds a broker's own tabs in the account manager, such as Holdings (`pages` in `broker.state`). Version 8 adds a data plugin's word that its symbols' info changed (`data.symbolInfoChanged`), short messages that go away by themselves (`plugin.toast`) and a data plugin's scripts (`data.scripts`). Version 9 adds the ticker a symbol trades as (`tradeTicker`). Version 10 adds what scripts read of an instrument (`root`, `expiration`, `isin`, `baseCurrency`, `country`, `sector`, `industry`, `volumeType`). Version 11 adds the bid and ask of a quote (`bid`, `ask`, `bidSize`, `askSize` in `data.quote`). Version 12 adds the app's server clock (`plugin.clock`) and a plugin's server time (`data.serverTime`). A plugin of an earlier version works unchanged.
 
-A plugin is a program outside OpenTrader that supplies:
+A plugin is a program outside CandleCraft that supplies:
 
 - **market data**: symbols, bars and live ticks. This is the `datafeed` capability.
 - **a broker account**: positions, orders, executions and order commands. This is the `broker` capability.
 
 A plugin can provide either capability or both. It connects to the app over a local socket.
 
-Users install plugins from **Settings > Plugins**, either from the catalog or from a file. OpenTrader ships no plugin code of its own.
+Users install plugins from **Settings > Plugins**, either from the catalog or from a file. CandleCraft ships no plugin code of its own.
 
 To write one, start from [`template/`](template/README.md): a working data and broker plugin in one Python file, with the steps to develop, package and publish it.
 
 ## Package
 
-A plugin package is a zip. It holds `opentrader-plugin.json` at its root, plus the plugin's files:
+A plugin package is a zip. It holds `candlecraft-plugin.json` at its root, plus the plugin's files:
 
 ```json
 {
@@ -43,7 +43,7 @@ A plugin package is a zip. It holds `opentrader-plugin.json` at its root, plus t
 | Field | Meaning |
 |---|---|
 | `id` | 2 to 40 lowercase letters, digits and `-`. |
-| `api` | The Plugin API version the plugin speaks. OpenTrader refuses a package that needs a newer one. |
+| `api` | The Plugin API version the plugin speaks. CandleCraft refuses a package that needs a newer one. |
 | `provides` | `datafeed`, `broker`, or both. A plugin is only asked, and only heard, on the methods of what it provides. |
 | `exchange` | Required for a data plugin, unless it gives `exchanges`. Its symbols are `<exchange>:<ticker>`, for example `EXAMPLE:EURUSD`. Use 2 to 16 uppercase letters, digits and `_`. `LOCAL` and `ECONOMICS` are reserved. |
 | `exchanges` | A data plugin that serves several exchanges from one source, for example the market segments of one broker account: `["NSE","BSE","NFO","MCX"]`. Same rules as `exchange`, no repeats. The app then names the plugin's symbols whole in every message (see below). Plugin API 2. |
@@ -56,8 +56,8 @@ A plugin package is a zip. It holds `opentrader-plugin.json` at its root, plus t
 
 There are two runtimes:
 
-- **`process`**: OpenTrader starts `entry` (a path inside the package) while the plugin is enabled, and starts it again if it stops. The plugin finds its connection details in its environment: `OPENTRADER_PLUGIN_ADDR` (`127.0.0.1:<port>`), `OPENTRADER_PLUGIN_ID` and `OPENTRADER_PLUGIN_TOKEN`. `OPENTRADER_PLUGIN_DATA` is a folder for the plugin's own files (a login token, a cache): it is kept across updates and deleted when the plugin is removed (Plugin API 3). Its stdout and stderr go to the plugin's log in Settings.
-- **`external`**: the plugin runs inside another application, such as a trading terminal, and connects by itself. With `"connectionFile": "<template>"`, OpenTrader writes this file while the plugin is enabled and deletes it when the plugin is disabled:
+- **`process`**: CandleCraft starts `entry` (a path inside the package) while the plugin is enabled, and starts it again if it stops. The plugin finds its connection details in its environment: `CANDLECRAFT_PLUGIN_ADDR` (`127.0.0.1:<port>`), `CANDLECRAFT_PLUGIN_ID` and `CANDLECRAFT_PLUGIN_TOKEN`. `CANDLECRAFT_PLUGIN_DATA` is a folder for the plugin's own files (a login token, a cache): it is kept across updates and deleted when the plugin is removed (Plugin API 3). Its stdout and stderr go to the plugin's log in Settings.
+- **`external`**: the plugin runs inside another application, such as a trading terminal, and connects by itself. With `"connectionFile": "<template>"`, CandleCraft writes this file while the plugin is enabled and deletes it when the plugin is disabled:
 
   ```json
   { "plugin": "example", "host": "127.0.0.1", "port": 47822, "token": "…", "api": 3 }
@@ -74,11 +74,11 @@ Path templates start with `{appData}` (the roaming application data folder), `{l
 
 Settings lists the existing folders that match `suggest`, where `*` matches any one folder. The user can also choose another folder, which must end with `expect`.
 
-OpenTrader then copies the file into the chosen folders. It copies the file again when the plugin updates, and deletes it when the plugin is removed.
+CandleCraft then copies the file into the chosen folders. It copies the file again when the plugin updates, and deletes it when the plugin is removed.
 
 ### Signature
 
-A package is *verified* when its minisign signature checks against OpenTrader's release key:
+A package is *verified* when its minisign signature checks against CandleCraft's release key:
 
 - **Catalog packages** must be verified. The catalog gives their URL, sha256 and signature.
 - **Packages installed from a file** may come with their signature in `<file>.sig` next to the file. Without one, Settings warns the user before installing.
@@ -100,7 +100,7 @@ The first message the plugin sends must be `hello`, within 10 seconds of connect
 If the plugin is installed and enabled, the token matches and the API version is supported, the app answers:
 
 ```json
-{"jsonrpc":"2.0","id":1,"result":{"app":"OpenTrader","api":3}}
+{"jsonrpc":"2.0","id":1,"result":{"app":"CandleCraft","api":3}}
 ```
 
 Otherwise the answer is an error (code `-32001`, with a message to show the user), and the app closes the connection.

@@ -27,7 +27,7 @@
  * One state for the whole app; windows follow it through `AppUpdateStatus`.
  */
 use std::collections::HashSet;
-use opentrader_core::sync::LockExt;
+use candlecraft_core::sync::LockExt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -183,15 +183,15 @@ const IDLE_CHECK_EVERY: Duration = Duration::from_secs(5 * 60);
 /// Longest wait for the windows to write their settings before installing.
 const FLUSH_TIMEOUT: Duration = Duration::from_secs(3);
 /// The settings store file (src/data/kv.ts STORE_FILE).
-const STORE_FILE: &str = "opentrader.json";
+const STORE_FILE: &str = "candlecraft.json";
 
 /// Release builds on Windows / macOS. A dev build checks only with
-/// `OPENTRADER_DEV_UPDATE=1` (the reference app's forceDevUpdate).
+/// `CANDLECRAFT_DEV_UPDATE=1` (the reference app's forceDevUpdate).
 fn enabled() -> bool {
     if cfg!(target_os = "linux") {
         return false;
     }
-    !cfg!(debug_assertions) || std::env::var_os("OPENTRADER_DEV_UPDATE").is_some()
+    !cfg!(debug_assertions) || std::env::var_os("CANDLECRAFT_DEV_UPDATE").is_some()
 }
 
 fn updater(app: &AppHandle) -> Result<Updater, UpdateError> {
@@ -199,11 +199,11 @@ fn updater(app: &AppHandle) -> Result<Updater, UpdateError> {
     let mut builder = app.updater_builder();
     // Dev builds may point at a local latest.json (the reference app's dev-app-update.yml).
     #[cfg(debug_assertions)]
-    if let Ok(url) = std::env::var("OPENTRADER_UPDATE_ENDPOINT") {
-        let url = url.parse().map_err(|e| UpdateError::other(format!("OPENTRADER_UPDATE_ENDPOINT: {e}")))?;
+    if let Ok(url) = std::env::var("CANDLECRAFT_UPDATE_ENDPOINT") {
+        let url = url.parse().map_err(|e| UpdateError::other(format!("CANDLECRAFT_UPDATE_ENDPOINT: {e}")))?;
         builder = builder.endpoints(vec![url]).map_err(|e| UpdateError::other(e.to_string()))?;
     }
-    if let Some(proxy) = opentrader_core::net::proxy_url() {
+    if let Some(proxy) = candlecraft_core::net::proxy_url() {
         builder = builder.proxy(proxy);
     }
     builder.build().map_err(|e| UpdateError::other(e.to_string()))
@@ -226,7 +226,7 @@ pub fn init(app: &AppHandle) {
     // The gateway disabling this copy (or serving it again): every window says so.
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
-        let mut disabled = opentrader_core::data::install_token::disabled();
+        let mut disabled = candlecraft_core::data::install_token::disabled();
         loop {
             let code = disabled.borrow_and_update().clone();
             let update = handle.state::<AppUpdate>();
@@ -245,7 +245,7 @@ pub fn init(app: &AppHandle) {
     // The gateway refusing this version: every window shows it, a check starts at once.
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
-        let mut required = opentrader_core::data::gateway::update_required();
+        let mut required = candlecraft_core::data::gateway::update_required();
         if required.wait_for(|r| *r).await.is_err() {
             return;
         }
@@ -328,7 +328,7 @@ fn check(app: &AppHandle) {
 }
 
 async fn check_and_download(app: &AppHandle) -> Result<(), UpdateError> {
-    let through_proxy = opentrader_core::net::proxy_url().is_some();
+    let through_proxy = candlecraft_core::net::proxy_url().is_some();
     let found = updater(app)?.check().await.map_err(|e| UpdateError::from_updater(&e, through_proxy))?;
     let state = app.state::<AppUpdate>();
     let Some(update) = found else {
@@ -578,7 +578,7 @@ async fn install_now(app: &AppHandle) -> Result<(), String> {
 pub fn app_build_info(app: AppHandle) -> BuildInfo {
     BuildInfo {
         version: app.package_info().version.to_string(),
-        build_date: env!("OPENTRADER_BUILD_DATE").to_string(),
+        build_date: env!("CANDLECRAFT_BUILD_DATE").to_string(),
     }
 }
 
@@ -668,7 +668,7 @@ mod tests {
         let _ = rustls::crypto::ring::default_provider().install_default();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
-        // The scheme opentrader_core::net gives a SOCKS5 proxy (its tests check it).
+        // The scheme candlecraft_core::net gives a SOCKS5 proxy (its tests check it).
         let proxy = reqwest_updater::Proxy::all(format!("socks5h://127.0.0.1:{port}")).unwrap();
         let client = reqwest_updater::Client::builder().proxy(proxy).build().unwrap();
         let request = tokio::spawn(async move { client.get("http://updates.example/latest.json").send().await });

@@ -1,12 +1,12 @@
 /*
  * History commands — daily / minute / second candles for `symbol`. The
  * assembly (trading-calendar date math, memos, scroll-back windows) lives in
- * `opentrader_core::history`; these hand it the injected provider.
+ * `candlecraft_core::history`; these hand it the injected provider.
  */
 use crate::data::provider::Provider;
 use crate::data::types::Candle;
 use crate::plugins::data as plugin;
-use opentrader_core::history::{self, History};
+use candlecraft_core::history::{self, History};
 use tauri::{AppHandle, State};
 
 /// Settings > Service > "Clear cache": the market-data disk cache and the
@@ -92,7 +92,7 @@ pub async fn get_ticks(app: AppHandle, symbol: String, before_ms: Option<f64>, f
         return plugin::ticks(&app, &r, before_ms, from_ms, count).await;
     }
     plugin::refuse_idle(&app, &symbol)?;
-    opentrader_core::data::market_rest::fetch_ticks(&symbol, before_ms, from_ms, count).await.map_err(|e| e.to_string())
+    candlecraft_core::data::market_rest::fetch_ticks(&symbol, before_ms, from_ms, count).await.map_err(|e| e.to_string())
 }
 
 /// Ticks asked at most in one request.
@@ -114,7 +114,7 @@ pub async fn get_second_history_tail(
     adjusted: bool,
 ) -> Result<Vec<Candle>, String> {
     if let Some(r) = plugin::route(&app, &symbol) {
-        let to = opentrader_core::clock::now();
+        let to = candlecraft_core::clock::now();
         return plugin::bars(&app, &r, "second", mult, since_sec + 1.0, to, 5_000).await;
     }
     plugin::refuse_idle(&app, &symbol)?;

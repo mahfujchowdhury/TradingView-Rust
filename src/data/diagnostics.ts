@@ -180,7 +180,7 @@ function studyLine(s: StudyInfo): string {
 /** The report as Markdown, ready to paste in an issue. */
 export function formatDiagnostics(d: Diagnostics): string {
   const lines: string[] = ["### Diagnostic info", ""];
-  lines.push(`- App: OpenTrader ${d.app.version}${d.app.buildDate ? ` (built ${isoToDate(d.app.buildDate)})` : ""}, ${d.app.desktop ? "desktop" : "web"}`);
+  lines.push(`- App: CandleCraft ${d.app.version}${d.app.buildDate ? ` (built ${isoToDate(d.app.buildDate)})` : ""}, ${d.app.desktop ? "desktop" : "web"}`);
   if (d.system) {
     const s = d.system;
     lines.push(`- System: ${[s.os, s.arch, s.cpu && `${s.cpu} (${s.threads} threads)`, s.memoryGb && `${s.memoryGb} GB RAM`, s.webview && `web view ${s.webview}`].filter(Boolean).join(", ")}`);

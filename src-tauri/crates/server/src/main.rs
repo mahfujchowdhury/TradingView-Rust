@@ -1,5 +1,5 @@
 /*
- * opentrader-server — the web version's backend. The same core as the desktop
+ * candlecraft-server — the web version's backend. The same core as the desktop
  * app, reached over HTTP instead of the webview bridge:
  *
  *   POST /api/invoke/<command>  JSON arguments, named as the desktop bindings
@@ -12,24 +12,24 @@
  *   GET  /api/ticker-icon/<url> ticker logos (the token stays here).
  *   GET  /api/health
  *
- * Each browser tab is a client: it names itself (`x-opentrader-client`
+ * Each browser tab is a client: it names itself (`x-candlecraft-client`
  * header, `?client=` on the WebSocket), which takes the place of the desktop
  * window label in the subscription owners. Its live subscriptions (charts,
  * watchlist, screener) need its WebSocket (or poll session) open and end when
  * it closes; the tab subscribes again after a reconnect.
  *
  * Configuration (environment):
- *   OPENTRADER_GATEWAY_TOKEN   gateway token (required for market data)
- *   OPENTRADER_BIND            listen address, default 127.0.0.1:8787
- *   OPENTRADER_PUBLIC_URL      origin the icon URLs start with, default none
+ *   CANDLECRAFT_GATEWAY_TOKEN   gateway token (required for market data)
+ *   CANDLECRAFT_BIND            listen address, default 127.0.0.1:8787
+ *   CANDLECRAFT_PUBLIC_URL      origin the icon URLs start with, default none
  *                              (same origin as the page)
- *   OPENTRADER_ALLOWED_ORIGINS comma-separated page origins; unset = any
- *   OPENTRADER_STATIC_DIR      serve the built frontend from this folder
- *   OPENTRADER_CACHE_DIR       disk cache folder (see `opentrader_core::data`)
- *   OPENTRADER_RATE_PER_MIN    API calls a minute per visitor IP (600; 0 = no limit)
- *   OPENTRADER_RATE_BURST      burst of API calls per IP (120)
- *   OPENTRADER_MAX_CLIENTS     visitors connected at once (500; 0 = no limit)
- *   OPENTRADER_MAX_LIVE_SYMBOLS distinct symbols streamed for all visitors (2000; 0 = no limit)
+ *   CANDLECRAFT_ALLOWED_ORIGINS comma-separated page origins; unset = any
+ *   CANDLECRAFT_STATIC_DIR      serve the built frontend from this folder
+ *   CANDLECRAFT_CACHE_DIR       disk cache folder (see `candlecraft_core::data`)
+ *   CANDLECRAFT_RATE_PER_MIN    API calls a minute per visitor IP (600; 0 = no limit)
+ *   CANDLECRAFT_RATE_BURST      burst of API calls per IP (120)
+ *   CANDLECRAFT_MAX_CLIENTS     visitors connected at once (500; 0 = no limit)
+ *   CANDLECRAFT_MAX_LIVE_SYMBOLS distinct symbols streamed for all visitors (2000; 0 = no limit)
  */
 mod clients;
 mod invoke;
@@ -43,12 +43,12 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::Router;
 use clients::{Clients, ServerHost};
-use opentrader_core::data::market_rest;
-use opentrader_core::data::provider::{self, Provider};
-use opentrader_core::data::types::{SubscribeMsg, WsHandle};
-use opentrader_core::host::HostRef;
-use opentrader_core::screener::Screener;
-use opentrader_core::sync::LockExt;
+use candlecraft_core::data::market_rest;
+use candlecraft_core::data::provider::{self, Provider};
+use candlecraft_core::data::types::{SubscribeMsg, WsHandle};
+use candlecraft_core::host::HostRef;
+use candlecraft_core::screener::Screener;
+use candlecraft_core::sync::LockExt;
 use serde::Deserialize;
 use std::sync::Arc;
 use tokio::sync::broadcast::error::RecvError;
@@ -77,14 +77,14 @@ type Shared = Arc<AppState>;
 
 #[tokio::main]
 async fn main() {
-    opentrader_core::data::gateway::set_client_name("OpenTrader-Server");
-    let bind = std::env::var("OPENTRADER_BIND").unwrap_or_else(|_| "127.0.0.1:8787".into());
-    let public = std::env::var("OPENTRADER_PUBLIC_URL").unwrap_or_default();
-    let origins: Option<Vec<String>> = std::env::var("OPENTRADER_ALLOWED_ORIGINS").ok().map(|v| {
+    candlecraft_core::data::gateway::set_client_name("CandleCraft-Server");
+    let bind = std::env::var("CANDLECRAFT_BIND").unwrap_or_else(|_| "127.0.0.1:8787".into());
+    let public = std::env::var("CANDLECRAFT_PUBLIC_URL").unwrap_or_default();
+    let origins: Option<Vec<String>> = std::env::var("CANDLECRAFT_ALLOWED_ORIGINS").ok().map(|v| {
         v.split(',').map(|o| o.trim().trim_end_matches('/').to_string()).filter(|o| !o.is_empty()).collect()
     });
-    if opentrader_core::data::gateway::token().is_none() {
-        eprintln!("[server] {}", opentrader_core::data::gateway::NO_TOKEN);
+    if candlecraft_core::data::gateway::token().is_none() {
+        eprintln!("[server] {}", candlecraft_core::data::gateway::NO_TOKEN);
     }
 
     market_rest::set_icon_proxy_base(format!("{}/api/ticker-icon/", public.trim_end_matches('/')));
@@ -92,7 +92,7 @@ async fn main() {
     let host_ref: HostRef = host.clone();
     let provider = provider::build();
     // The server's own gateway token is kept with its caches.
-    let live = opentrader_core::start(&host_ref, &provider, opentrader_core::data::cache_root().join("gateway-install.json"));
+    let live = candlecraft_core::start(&host_ref, &provider, candlecraft_core::data::cache_root().join("gateway-install.json"));
 
     let state = Arc::new(AppState {
         provider,
@@ -107,7 +107,7 @@ async fn main() {
 
     let cors = match &origins {
         None => {
-            eprintln!("[server] OPENTRADER_ALLOWED_ORIGINS unset: any page origin may call this server");
+            eprintln!("[server] CANDLECRAFT_ALLOWED_ORIGINS unset: any page origin may call this server");
             CorsLayer::permissive()
         }
         Some(list) => {
@@ -127,7 +127,7 @@ async fn main() {
         .route("/api/ticker-icon/{*encoded}", get(icon))
         .with_state(state)
         .layer(cors);
-    if let Ok(dir) = std::env::var("OPENTRADER_STATIC_DIR") {
+    if let Ok(dir) = std::env::var("CANDLECRAFT_STATIC_DIR") {
         let dir = std::path::Path::new(&dir);
         // Hashed build assets never change under their name: cached for good.
         // `.br` / `.gz` copies made at image build are sent when accepted.

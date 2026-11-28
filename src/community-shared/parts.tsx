@@ -14,9 +14,9 @@ import { TYPE_LABEL, age, dateTime, day, ideaState, postState, price, recordLine
 import { signIn, cancelSignIn, signingIn, PROVIDER_LABELS } from "../data/community/session";
 import { translateWith } from "../i18n/translator";
 
-export const RULES_URL = "https://opentrader.markets/community-rules.html";
-export const TERMS_URL = "https://opentrader.markets/terms.html";
-export const CONTACT_URL = "https://community.opentrader.markets/contact";
+export const RULES_URL = "https://candlecraft.markets/community-rules.html";
+export const TERMS_URL = "https://candlecraft.markets/terms.html";
+export const CONTACT_URL = "https://community.candlecraft.markets/contact";
 
 export function errorText(e: unknown): string {
   if (e instanceof CommunityError || e instanceof Error) return e.message;

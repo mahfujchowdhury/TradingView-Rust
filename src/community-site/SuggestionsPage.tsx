@@ -1,5 +1,5 @@
 /*
- * Suggestions: members ask for features in OpenTrader without a GitHub
+ * Suggestions: members ask for features in CandleCraft without a GitHub
  * account. The list (open ones by default, most supported first) with its
  * statuses on the left; "I need this too" on each; and the form, which shows
  * the suggestions that look the same as the title is typed, to support one
@@ -193,7 +193,7 @@ export function SuggestionsPage() {
       <main id="cs-main" class="cs-center is-wide">
         <div class="cs-head is-strong">
           <div>
-            <div class="cs-label">Make OpenTrader better</div>
+            <div class="cs-label">Make CandleCraft better</div>
             <h2>Suggestions</h2>
           </div>
           <a class="cs-btn is-primary" href="/suggestions/new" onClick={go("/suggestions/new")}>Suggest a feature</a>
@@ -270,7 +270,7 @@ export function SuggestCompose() {
         <div class="cs-crumbs"><a href="/suggestions" onClick={go("/suggestions")}>Suggestions</a> / New</div>
         <h1 class="cs-post-title">Suggest a feature</h1>
         <div class="cs-field">
-          <label for="sg-title">What would you like OpenTrader to do?</label>
+          <label for="sg-title">What would you like CandleCraft to do?</label>
           <input id="sg-title" class="cs-input is-strong" maxlength={300} placeholder="e.g. Import bars from a folder of CSV files" value={title()} onInput={(e) => onTitle(e.currentTarget.value)} />
         </div>
         <Show when={(similar() ?? []).length}>

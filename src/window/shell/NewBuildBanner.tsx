@@ -9,7 +9,7 @@ export function NewBuildBanner() {
   return (
     <Show when={newBuild()}>
       <div class="ot-update-required" role="alert">
-        <span>A new version of OpenTrader is available. Reload the page to use it.</span>
+        <span>A new version of CandleCraft is available. Reload the page to use it.</span>
         <button type="button" onClick={() => location.reload()}>
           Reload
         </button>

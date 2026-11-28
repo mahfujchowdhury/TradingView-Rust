@@ -1,22 +1,22 @@
 # Interactive Brokers plugin
 
-Connects OpenTrader to your Interactive Brokers account, through IB Gateway or TWS running on your computer, or by logging in to Interactive Brokers directly with no other program (direct login, beta).
+Connects CandleCraft to your Interactive Brokers account, through IB Gateway or TWS running on your computer, or by logging in to Interactive Brokers directly with no other program (direct login, beta).
 
 - **Account**: balance, equity, margin, P&L and the other account values; positions with their live P&L; open and recent orders; the last week's executions with commissions.
 - **Trading**: market, limit, stop and stop-limit orders with take profit and stop loss; modify, cancel; close a position in whole or in part; add, move or remove a position's take profit and stop loss.
 - **Order ticket prices**: bid, ask and last of the ticket's symbol (delayed when the account has no market data subscription for it).
 - **Order book**: the DOM tab's bid and ask sizes, up to 10 levels a side. Stocks get IB's smart depth: the venues the account has depth permissions for, added up by price. Without permissions IB sends no book and the DOM shows no sizes; the account manager's notifications say why.
-- **Messages**: a short message on the charts, with a sound, when the connection to the broker is lost, the account or order updates stop or an exit order could not be updated, and one when the connection is back (OpenTrader releases after 0.4.32).
+- **Messages**: a short message on the charts, with a sound, when the connection to the broker is lost, the account or order updates stop or an exit order could not be updated, and one when the connection is back (CandleCraft releases after 0.4.32).
 
-Through IB Gateway or TWS, the login stays there and OpenTrader keeps no password. With a direct login, the password is kept in your computer's credential store. 
+Through IB Gateway or TWS, the login stays there and CandleCraft keeps no password. With a direct login, the password is kept in your computer's credential store. 
 ## Install
 
-1. In OpenTrader, open **Settings > Plugins** and install **Interactive Brokers** from the catalog.
+1. In CandleCraft, open **Settings > Plugins** and install **Interactive Brokers** from the catalog.
 2. In the plugin's settings, pick the **Port** of your application: 4002 for IB Gateway paper, 4001 for IB Gateway live, 7497 for TWS paper, 7496 for TWS live. Change the **Client ID** if another API program uses 17.
 3. In IB Gateway or TWS, log in, then open **Configure > Settings > API > Settings**:
    - tick **Enable ActiveX and Socket Clients**;
    - check that **Socket port** matches the plugin's port;
-   - untick **Read-Only API** to trade from OpenTrader;
+   - untick **Read-Only API** to trade from CandleCraft;
    - keep **Allow connections from localhost only** ticked, or add `127.0.0.1` to the trusted IPs.
 
 ### Direct login (beta)
@@ -25,7 +25,7 @@ The direct login runs on the [ibx](https://github.com/deepentropy/ibx) engine, w
 
 1. In the plugin's settings, set **Connection** to **Direct login**.
 2. Enter your **Username** and **Password**, and pick the **Account**: **Paper trading** (with your paper trading username) or **Live**.
-3. For a live account, pick how you approve the login: in **IBKR Mobile** on your phone (OpenTrader shows a message while it waits), or **a code you type** in the dialog OpenTrader opens (security code card, authenticator app, code sent by text).
+3. For a live account, pick how you approve the login: in **IBKR Mobile** on your phone (CandleCraft shows a message while it waits), or **a code you type** in the dialog CandleCraft opens (security code card, authenticator app, code sent by text).
 4. **Apply**.
 
 After a login, the plugin keeps the restart token the broker gives in its data folder: the daily reconnection and the next starts need neither the password nor the approval for a few days. Removing the plugin deletes it, with the saved password.
@@ -66,11 +66,11 @@ Not served yet: other countries' stocks, options, indexes, tick charts.
 - **Routing.** For a contract IB lists on several venues, the order ticket's Extra settings pick where the order goes: SMART (the default) or one of those venues (IB's algo and internal venues left out). A working order keeps its venue. IB checks directly routed orders against your Precautionary Settings (Global Configuration in IB Gateway / TWS): when they forbid them, the order is refused with IB's message.
 - **Order confirmation.** Before sending an order, the order ticket shows IB's what-if answer: the commission, and the equity with loan, initial and maintenance margin now, the change and after (its take profit and stop loss left out). Turn it off with "Show order confirmation" in the ticket's menu.
 - **Prices** are rounded to the contract's price step.
-- **Orders placed elsewhere** (TWS, another API program) are shown but cannot be changed or cancelled from OpenTrader: IB lets only the program that placed an order change it.
+- **Orders placed elsewhere** (TWS, another API program) are shown but cannot be changed or cancelled from CandleCraft: IB lets only the program that placed an order change it.
 - **One account at a time.** With several accounts under one login, pick the account in the account manager.
 
 ## Build
 
-`./build.ps1` builds the program with Cargo, zips it with `opentrader-plugin.json`, signs the zip and prints the catalog entry. `cargo test` runs the tests; they need no IB Gateway and no login.
+`./build.ps1` builds the program with Cargo, zips it with `candlecraft-plugin.json`, signs the zip and prints the catalog entry. `cargo test` runs the tests; they need no IB Gateway and no login.
 
-The program reaches the broker through `src/link.rs`: `Link::Gateway` speaks the socket API of IB Gateway / TWS (the `ibapi` crate), `Link::Direct` logs in itself with the [ibx](https://github.com/deepentropy/ibx) engine (`src/direct.rs`). Both give the same answers, so the rest of the plugin works the same in both modes. The plugin needs OpenTrader with Plugin API 3 (password settings and prompts).
+The program reaches the broker through `src/link.rs`: `Link::Gateway` speaks the socket API of IB Gateway / TWS (the `ibapi` crate), `Link::Direct` logs in itself with the [ibx](https://github.com/deepentropy/ibx) engine (`src/direct.rs`). Both give the same answers, so the rest of the plugin works the same in both modes. The plugin needs CandleCraft with Plugin API 3 (password settings and prompts).

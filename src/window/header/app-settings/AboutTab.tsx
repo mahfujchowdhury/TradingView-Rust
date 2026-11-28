@@ -22,7 +22,7 @@ export function AboutTab() {
   const date = (iso: string) => iso.split("-").reverse().join("/");
   return (
     <div class="app-settings-about">
-      <div class="app-settings-about-app">OpenTrader</div>
+      <div class="app-settings-about-app">CandleCraft</div>
       <Show when={info()}>
         {(i) => <div class="app-settings-about-version">{translateWith("Version {0} · {1}", i().version, date(i().buildDate))}</div>}
       </Show>
@@ -30,7 +30,7 @@ export function AboutTab() {
       <Show when={!/Linux/.test(navigator.userAgent)}>
         <UpdateAppBlock />
       </Show>
-      <div class="app-settings-about-copyright">Copyright © 2026 OpenTrader</div>
+      <div class="app-settings-about-copyright">Copyright © 2026 CandleCraft</div>
       <ReportProblem version={info()?.version} />
       <Show when={COMMUNITY_ENABLED}>
         <SuggestLink />
@@ -46,7 +46,7 @@ function EconomicDataNotice() {
     <div class="app-settings-about-notice">
       <div data-no-translate>{ECONOMIC_DATA_NOTICE}</div>
       <div>
-        By using the economic series in OpenTrader you agree to the{" "}
+        By using the economic series in CandleCraft you agree to the{" "}
         <a class="app-settings-about-link" href={ECONOMIC_DATA_TERMS_URL} onClick={(e) => { e.preventDefault(); openLink(ECONOMIC_DATA_TERMS_URL, "terms"); }}>
           FRED® API Terms of Use
         </a>
@@ -56,7 +56,7 @@ function EconomicDataNotice() {
   );
 }
 
-const NEW_BUG = "https://github.com/deepentropy/opentrader/issues/new?template=bug_report.yml";
+const NEW_BUG = "https://github.com/mahfujchowdhury/TradingView-Rust/issues/new?template=bug_report.yml";
 /** GitHub reads a form field's value from the address; past this length it refuses the page. */
 const MAX_URL = 7500;
 
@@ -147,7 +147,7 @@ function UpdateAppBlock() {
       case "error":
         return { text: "Couldn't check for updates", icon: <Icon name="update-app-error" size={28}/> };
       default:
-        return { text: "OpenTrader is up to date", icon: <Icon name="update-app-check" size={28}/> };
+        return { text: "CandleCraft is up to date", icon: <Icon name="update-app-check" size={28}/> };
     }
   };
   return (

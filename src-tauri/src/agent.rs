@@ -13,9 +13,9 @@ use axum::{
     routing::post,
     Router,
 };
-use opentrader_core::files;
+use candlecraft_core::files;
 use serde::{Deserialize, Serialize};
-use opentrader_core::sync::LockExt;
+use candlecraft_core::sync::LockExt;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
@@ -218,14 +218,14 @@ async fn on_post(AxState(app): AxState<AppHandle>, headers: HeaderMap, body: Str
     };
     let id = parsed.get("id").cloned().unwrap_or(serde_json::Value::Null);
     let Some(window) = target_window(&app) else {
-        return rpc_error(&id, -32000, "OpenTrader is starting (no window ready yet): try again in a few seconds");
+        return rpc_error(&id, -32000, "CandleCraft is starting (no window ready yet): try again in a few seconds");
     };
     let n = state.seq.fetch_add(1, Ordering::Relaxed);
     let (tx, rx) = oneshot::channel();
     state.pending.locked().insert(n, tx);
     if let Err(e) = (AgentRequest { window, id: n, body }).emit(&app) {
         state.pending.locked().remove(&n);
-        return rpc_error(&id, -32000, &format!("OpenTrader window unreachable: {e}"));
+        return rpc_error(&id, -32000, &format!("CandleCraft window unreachable: {e}"));
     }
     match tokio::time::timeout(REPLY_TIMEOUT, rx).await {
         // A notification (or a response from the client): nothing to answer.
@@ -234,7 +234,7 @@ async fn on_post(AxState(app): AxState<AppHandle>, headers: HeaderMap, body: Str
         Ok(Err(_)) => rpc_error(&id, -32000, "The request was dropped (coding agents turned off or window closed)"),
         Err(_) => {
             state.pending.locked().remove(&n);
-            rpc_error(&id, -32000, "OpenTrader did not answer in time")
+            rpc_error(&id, -32000, "CandleCraft did not answer in time")
         }
     }
 }

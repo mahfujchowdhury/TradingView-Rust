@@ -19,7 +19,7 @@ import { imagesVersion } from "../image-store";
 
 /** Draws one drawing: the core scene (lightweight-charts-drawing
  *  scene/index sceneOf) as SVG. Text, table and image stay components (they
- *  read OpenTrader signals: anchor context, table UI, image cache). Exported
+ *  read CandleCraft signals: anchor context, table UI, image cache). Exported
  *  for the port's golden render check. */
 export function renderKind(
   d: Drawing,

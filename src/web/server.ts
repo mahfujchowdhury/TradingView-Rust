@@ -1,5 +1,5 @@
 /*
- * Web build: the link to the OpenTrader server (src-tauri/crates/server) that
+ * Web build: the link to the CandleCraft server (src-tauri/crates/server) that
  * stands in for the desktop backend. Commands go out as HTTP calls, live events
  * come back over one WebSocket per tab.
  *
@@ -54,7 +54,7 @@ async function post(cmd: string, args: Record<string, unknown>): Promise<unknown
   try {
     res = await fetch(`${BASE}/api/invoke/${cmd}`, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-opentrader-client": CLIENT },
+      headers: { "content-type": "application/json", "x-candlecraft-client": CLIENT },
       body: JSON.stringify(args),
     });
   } catch (e) {
@@ -196,7 +196,7 @@ function showServerBusy() {
   note.setAttribute("role", "alert");
   note.textContent = "Too many visitors right now: live updates are paused. Try again in a few minutes, or use the free desktop app. ";
   const link = document.createElement("a");
-  link.href = "https://opentrader.markets";
+  link.href = "https://candlecraft.markets";
   link.target = "_blank";
   link.rel = "noopener";
   link.textContent = "Get the desktop app";
@@ -217,7 +217,7 @@ async function pollOnce(wait: boolean): Promise<{ events: { event?: string; payl
     throw "too many visitors";
   }
   if (!res.ok) throw `poll failed (${res.status})`;
-  return { events: await res.json(), fresh: res.headers.get("x-opentrader-session") === "new" };
+  return { events: await res.json(), fresh: res.headers.get("x-candlecraft-session") === "new" };
 }
 
 /** Start the poll session (resolves once the server has it), then keep polling. */

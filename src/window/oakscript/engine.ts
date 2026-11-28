@@ -220,7 +220,7 @@ export class OakEngine {
     }
   }
 
-  /** Backtest a compiled strategy script over `bars` on the OpenTrader broker.
+  /** Backtest a compiled strategy script over `bars` on the CandleCraft broker.
    *  `properties` overrides the script's strategy() properties; `heikinAshi`:
    *  the chart shows Heikin Ashi bars of `bars`; `magnify`: the effective bar
    *  magnifier property (the lower-timeframe bars are fetched here). `live`: the run key of a strategy on a chart

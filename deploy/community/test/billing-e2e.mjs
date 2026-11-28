@@ -79,7 +79,7 @@ await new Promise((r) => mock.listen(MOCK_PORT, r));
 
 // ------------------------------------------------------------ wrangler dev
 const persist = mkdtempSync(join(tmpdir(), "billing-e2e-"));
-execSync(`npx wrangler d1 migrations apply opentrader-community --env local --local --persist-to "${persist}"`, { stdio: "ignore", input: "y\n" });
+execSync(`npx wrangler d1 migrations apply candlecraft-community --env local --local --persist-to "${persist}"`, { stdio: "ignore", input: "y\n" });
 const vars = {
   STRIPE_API_URL: `http://127.0.0.1:${MOCK_PORT}`, STRIPE_SECRET_KEY: "sk_test", STRIPE_PUBLISHABLE_KEY: "pk_test_abc", STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
   STRIPE_PRICE_ID: "price_test,price_old", STRIPE_PORTAL_CONFIG: "bpc_test", PAID_OPEN: "1", PASS_PRIVATE_KEY: PRIVATE, GATEWAY_URL: `http://127.0.0.1:${MOCK_PORT}`, GATEWAY_ADMIN_TOKEN: ADMIN,

@@ -56,7 +56,7 @@ async function get(path) {
   const file = join(CACHE, path.replace(/[^A-Za-z0-9]+/g, "_").slice(0, 180) + ".json");
   if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(API + path, { headers: { "user-agent": "OpenTrader-Community-test-import/0.1" } });
+    const res = await fetch(API + path, { headers: { "user-agent": "CandleCraft-Community-test-import/0.1" } });
     if (res.ok) {
       const data = (await res.json()).data ?? [];
       writeFileSync(file, JSON.stringify(data));
@@ -160,4 +160,4 @@ writeFileSync(file, sql.join("\n") + "\n");
 console.log(`${unique.length} posts, ${commentTotal} comments, ${users.size} authors → ${file}`);
 
 // LOCAL database only.
-execFileSync("npx", ["wrangler", "d1", "execute", "opentrader-community", "--env", "local", "--local", "--file", file], { cwd: ROOT, stdio: "inherit", shell: true });
+execFileSync("npx", ["wrangler", "d1", "execute", "candlecraft-community", "--env", "local", "--local", "--file", file], { cwd: ROOT, stdio: "inherit", shell: true });

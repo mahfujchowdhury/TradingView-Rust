@@ -11,7 +11,7 @@ body:
         - **Diagnostic info:** in the app, *Settings > About > Report a bug* opens this form with it filled in, or *Copy diagnostic info* copies it. A coding agent gets the same from the app's `get_diagnostics` tool.
         - **Write what you saw.** Leave out guesses about the code and lists of things to investigate: one line marked as a guess is enough.
 
-        Please search the [open issues](https://github.com/deepentropy/opentrader/issues) first: if yours is there, add a comment instead.
+        Please search the [open issues](https://github.com/mahfujchowdhury/TradingView-Rust/issues) first: if yours is there, add a comment instead.
 
   - type: textarea
     id: what-happened

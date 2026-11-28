@@ -1,8 +1,8 @@
 /*
- * Deep links (#233): `opentrader://post/<id>` from the Community website
- * ("Open in OpenTrader" on a post's chart) brings the app forward and opens
+ * Deep links (#233): `candlecraft://post/<id>` from the Community website
+ * ("Open in CandleCraft" on a post's chart) brings the app forward and opens
  * the post in the Community panel, its shared chart on the active chart;
- * `opentrader://chart?symbol=…&interval=…` (#350) opens a new chart tab
+ * `candlecraft://chart?symbol=…&interval=…` (#350) opens a new chart tab
  * (src/data/deep-link.ts reads them).
  *
  *  - One app at a time (single-instance plugin): a link clicked while the
@@ -16,13 +16,13 @@
  *    those of a cold start once its page is up (`deep_link_take`).
  */
 use serde::{Deserialize, Serialize};
-use opentrader_core::sync::LockExt;
+use candlecraft_core::sync::LockExt;
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_specta::Event;
 
-pub const SCHEME: &str = "opentrader";
+pub const SCHEME: &str = "candlecraft";
 
 /// Links arrived for `window`: it takes them with `deep_link_take`.
 #[derive(Clone, Serialize, Deserialize, specta::Type, Event)]
@@ -111,6 +111,6 @@ mod tests {
 
     #[test]
     fn keeps_only_our_links() {
-        assert_eq!(ours(["C:\\OpenTrader.exe", "opentrader://post/abc", "https://x.y"]), vec!["opentrader://post/abc".to_string()]);
+        assert_eq!(ours(["C:\\CandleCraft.exe", "candlecraft://post/abc", "https://x.y"]), vec!["candlecraft://post/abc".to_string()]);
     }
 }

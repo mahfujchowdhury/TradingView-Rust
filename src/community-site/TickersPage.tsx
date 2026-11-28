@@ -55,7 +55,7 @@ export function TickersPage() {
         <Show when={error()}><p class="cs-error">{error()}</p></Show>
         <Show when={me()}>
           <div>
-            <div class="cs-head is-strong is-sub"><h4>Your tickers</h4><span class="cs-fog cs-small">Synced from your OpenTrader watchlist, or added on a ticker's page</span></div>
+            <div class="cs-head is-strong is-sub"><h4>Your tickers</h4><span class="cs-fog cs-small">Synced from your CandleCraft watchlist, or added on a ticker's page</span></div>
             <Show when={(data()?.mine ?? []).length} fallback={<p class="cs-note">None yet. Open a ticker and choose "Add to my tickers", or sync your watchlist from the app's Community panel.</p>}>
               <Table rows={data()!.mine} mine />
             </Show>

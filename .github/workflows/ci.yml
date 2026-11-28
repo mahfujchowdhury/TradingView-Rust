@@ -21,19 +21,19 @@ jobs:
     runs-on: windows-latest
     steps:
       # Two checkouts side by side, the layout vite.config.ts expects:
-      #   opentrader/                  this repo
+      #   candlecraft/                  this repo
       #   lightweight-charts-drawing/  the drawing core
-      - name: Checkout OpenTrader
+      - name: Checkout CandleCraft
         uses: actions/checkout@v7
         with:
-          path: opentrader
+          path: candlecraft
 
       # Same drawing core release as the release build: package.json
       # config.drawingRef.
       - name: Read drawing core ref
         id: refs
         shell: bash
-        working-directory: opentrader
+        working-directory: candlecraft
         run: echo "drawing=$(node -p "require('./package.json').config.drawingRef")" >> "$GITHUB_OUTPUT"
 
       - name: Checkout drawing core
@@ -49,29 +49,29 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: 'opentrader/src-tauri -> target'
+          workspaces: 'candlecraft/src-tauri -> target'
 
       - name: Install Node
         uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: 'npm'
-          cache-dependency-path: opentrader/package-lock.json
+          cache-dependency-path: candlecraft/package-lock.json
 
       - name: Install npm dependencies
-        working-directory: opentrader
+        working-directory: candlecraft
         run: npm ci
 
       # Builds the crates (desktop app, core, web server) and runs their unit
       # tests; export_bindings writes src/bindings.ts for the type check below.
       - name: Rust tests
-        working-directory: opentrader/src-tauri
+        working-directory: candlecraft/src-tauri
         run: cargo test --workspace --lib
 
       - name: Type check
-        working-directory: opentrader
+        working-directory: candlecraft
         run: npx tsc --noEmit -p .
 
       - name: Unit tests
-        working-directory: opentrader
+        working-directory: candlecraft
         run: npm test

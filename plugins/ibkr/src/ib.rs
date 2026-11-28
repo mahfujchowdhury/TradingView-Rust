@@ -193,7 +193,7 @@ impl Ibkr {
     pub fn new(out: Out) -> Arc<Self> {
         Arc::new(Self {
             prompts: Arc::new(Prompts::new(out.clone())),
-            data: DataFeed::new(std::env::var_os("OPENTRADER_PLUGIN_DATA").filter(|d| !d.is_empty()).map(PathBuf::from)),
+            data: DataFeed::new(std::env::var_os("CANDLECRAFT_PLUGIN_DATA").filter(|d| !d.is_empty()).map(PathBuf::from)),
             streamed: Mutex::new(Vec::new()),
             store: Arc::new(Store::new(out)),
             config: watch::Sender::new(None),

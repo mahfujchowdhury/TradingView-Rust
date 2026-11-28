@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://opentrader.markets/sitemap.xml
+Sitemap: https://candlecraft.markets/sitemap.xml

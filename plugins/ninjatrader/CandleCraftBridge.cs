@@ -1,7 +1,7 @@
-// OpenTrader bridge for NinjaTrader 8: serves NinjaTrader's futures data, order book and accounts to OpenTrader on the
-// same computer (OpenTrader Plugin API, see PROTOCOL.md). It sends no order and changes nothing in NinjaTrader.
+// CandleCraft bridge for NinjaTrader 8: serves NinjaTrader's futures data, order book and accounts to CandleCraft on the
+// same computer (CandleCraft Plugin API, see PROTOCOL.md). It sends no order and changes nothing in NinjaTrader.
 //
-// It connects by itself once the add-on is compiled, with the file OpenTrader writes while the plugin is enabled.
+// It connects by itself once the add-on is compiled, with the file CandleCraft writes while the plugin is enabled.
 #region Using declarations
 using System;
 using System.Collections.Generic;
@@ -22,7 +22,7 @@ using NinjaTrader.NinjaScript;
 
 namespace NinjaTrader.NinjaScript.AddOns
 {
-    public class OpenTraderBridge : AddOnBase
+    public class CandleCraftBridge : AddOnBase
     {
         private Bridge bridge;
 
@@ -30,8 +30,8 @@ namespace NinjaTrader.NinjaScript.AddOns
         {
             if (State == State.SetDefaults)
             {
-                Name = "OpenTraderBridge";
-                Description = "Serves NinjaTrader's futures data, order book and accounts (read only) to OpenTrader on this computer.";
+                Name = "CandleCraftBridge";
+                Description = "Serves NinjaTrader's futures data, order book and accounts (read only) to CandleCraft on this computer.";
             }
             else if (State == State.Terminated) End();
         }
@@ -56,7 +56,7 @@ namespace NinjaTrader.NinjaScript.AddOns
             bridge = null;
         }
 
-        // ── The connection to OpenTrader ────────────────────────────────────────────────────────────────────────
+        // ── The connection to CandleCraft ────────────────────────────────────────────────────────────────────────
 
         private class RpcException : Exception
         {
@@ -67,7 +67,7 @@ namespace NinjaTrader.NinjaScript.AddOns
         private class Bridge
         {
             private const string Version = "0.2.0";
-            private const string RunningKey = "OpenTraderBridge.running";
+            private const string RunningKey = "CandleCraftBridge.running";
             private readonly string id = Guid.NewGuid().ToString("N");
             private readonly object sending = new object();
             private readonly Feed feed;
@@ -86,7 +86,7 @@ namespace NinjaTrader.NinjaScript.AddOns
             {
                 // After a compile the previous version's add-on may still run: the newest one is the one that connects.
                 AppDomain.CurrentDomain.SetData(RunningKey, id);
-                new Thread(Run) { IsBackground = true, Name = "OpenTrader bridge" }.Start();
+                new Thread(Run) { IsBackground = true, Name = "CandleCraft bridge" }.Start();
             }
 
             public void Stop()
@@ -128,7 +128,7 @@ namespace NinjaTrader.NinjaScript.AddOns
             /// One connection: returns when it ends, with the time to wait before the next one.
             private int Session()
             {
-                string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenTraderPlugins", "ninjatrader.json");
+                string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CandleCraftPlugins", "ninjatrader.json");
                 if (!File.Exists(path)) return 2000;
                 Dictionary<string, object> file = Json.Parse(File.ReadAllText(path)) as Dictionary<string, object>;
                 if (file == null) return 2000;
@@ -855,8 +855,8 @@ namespace NinjaTrader.NinjaScript.AddOns
 
         // ── NinjaTrader's accounts and order book, read only ────────────────────────────────────────────────────
 
-        /// The accounts, positions, orders and fills, and the order book, as OpenTrader's broker. It sends no order and
-        /// changes nothing. The accounts are read once OpenTrader asks for them: after the user picked NinjaTrader as
+        /// The accounts, positions, orders and fills, and the order book, as CandleCraft's broker. It sends no order and
+        /// changes nothing. The accounts are read once CandleCraft asks for them: after the user picked NinjaTrader as
         /// the broker.
         private class Broker
         {

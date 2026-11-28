@@ -132,7 +132,7 @@ export function coordinatesTab(cx: SettingsCx): JSX.Element {
         }}
       </For>
       {/* Parallel channel "Price offset": the second line's price
-          distance (OpenTrader p2 sits at p0's time). */}
+          distance (CandleCraft p2 sits at p0's time). */}
       <Show when={kind() === "parallel-channel" && props.drawing.points[2]}>
         <DialogRow label="Price offset">
           <DecimalInput

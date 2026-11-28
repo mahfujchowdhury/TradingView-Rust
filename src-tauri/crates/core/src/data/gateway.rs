@@ -1,7 +1,7 @@
 /*
  * gateway — the one door to market data.
  *
- * Every market-data call (REST and stream) goes through the OpenTrader
+ * Every market-data call (REST and stream) goes through the CandleCraft
  * gateway (`deepentropy/gateway`, a Cloudflare Worker) and its own contract,
  * the "Market API (v2)" of `gateway/doc/README.md`: REST under
  * `/market/v1/`, the stream at `/market/v1/stream`, the screener feed at
@@ -9,7 +9,7 @@
  * holds the upstream credentials and shares one upstream stream connection
  * between all running apps, so users need no key of their own.
  *
- * The token is compiled in from `OPENTRADER_GATEWAY_TOKEN` (`build.rs` takes it
+ * The token is compiled in from `CANDLECRAFT_GATEWAY_TOKEN` (`build.rs` takes it
  * from the environment, else from the repo-root `.env`). It is never committed.
  * A build without it reads the same variable at run time (the web server); with
  * neither there is no market data. It is sent as
@@ -22,30 +22,30 @@ use std::time::Duration;
 
 /// Gateway origin. No trailing slash: the ticker logo URLs of the details
 /// answer start with exactly this origin (see `market_rest::fetch_icon`).
-pub const BASE: &str = "https://api.opentrader.markets";
+pub const BASE: &str = "https://api.candlecraft.markets";
 
 /// REST base of the market API: `<MARKET>/<path>?<query>`.
-pub const MARKET: &str = "https://api.opentrader.markets/market/v1";
+pub const MARKET: &str = "https://api.candlecraft.markets/market/v1";
 
 /// The market stream of the free tier (delayed). The gateway holds the one
 /// upstream connection and shares it between the apps.
-pub const STREAM_URL: &str = "wss://api.opentrader.markets/market/v1/stream";
+pub const STREAM_URL: &str = "wss://api.candlecraft.markets/market/v1/stream";
 
 /// The real-time stream of subscribed accounts (#252): the same protocol, a
 /// pass (`data::pass`) instead of the app token.
-pub const STREAM_RT_URL: &str = "wss://api.opentrader.markets/market/v1/stream/rt";
+pub const STREAM_RT_URL: &str = "wss://api.candlecraft.markets/market/v1/stream/rt";
 
 /// The screener's real-time live feed (#253): a subscriber's, with the pass.
-pub const SCREENER_LIVE_RT_URL: &str = "wss://api.opentrader.markets/screener/v2/live/rt";
+pub const SCREENER_LIVE_RT_URL: &str = "wss://api.candlecraft.markets/screener/v2/live/rt";
 
 /// The screener's live feed: one full-market table, then its changes every
 /// 10 s, polled once by the gateway for every app (`?token=<token>`).
-pub const SCREENER_LIVE_URL: &str = "wss://api.opentrader.markets/screener/v2/live";
+pub const SCREENER_LIVE_URL: &str = "wss://api.candlecraft.markets/screener/v2/live";
 
 /// Shown when the build has no token. Surfaces in the UI as the reason a chart
 /// failed to load.
 pub const NO_TOKEN: &str =
-    "No gateway token — set OPENTRADER_GATEWAY_TOKEN when building the app or starting the server";
+    "No gateway token — set CANDLECRAFT_GATEWAY_TOKEN when building the app or starting the server";
 
 /// The token the gateway calls send: this install's own (`install_token`),
 /// else the shared one. `None` when there is neither. Data calls take
@@ -61,20 +61,20 @@ pub async fn data_token() -> Option<&'static str> {
     token()
 }
 
-/// The shared app token: the compiled-in one, else `OPENTRADER_GATEWAY_TOKEN`
+/// The shared app token: the compiled-in one, else `CANDLECRAFT_GATEWAY_TOKEN`
 /// from the process environment. `None` when neither is set. It registers the
 /// install's own token, and stands in until there is one.
 pub fn shared_token() -> Option<&'static str> {
     static RUNTIME: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
-    option_env!("OPENTRADER_GATEWAY_TOKEN")
-        .or_else(|| RUNTIME.get_or_init(|| std::env::var("OPENTRADER_GATEWAY_TOKEN").ok()).as_deref())
+    option_env!("CANDLECRAFT_GATEWAY_TOKEN")
+        .or_else(|| RUNTIME.get_or_init(|| std::env::var("CANDLECRAFT_GATEWAY_TOKEN").ok()).as_deref())
         .map(str::trim)
         .filter(|t| !t.is_empty())
 }
 
 static CLIENT_NAME: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
 
-/// Names this process in `user_agent` (default "OpenTrader"). Set at start,
+/// Names this process in `user_agent` (default "CandleCraft"). Set at start,
 /// before the first gateway call.
 pub fn set_client_name(name: &'static str) {
     let _ = CLIENT_NAME.set(name);
@@ -83,7 +83,7 @@ pub fn set_client_name(name: &'static str) {
 /// `<client>/<app version>`, sent with every gateway call and stream: the
 /// gateway's request log counts the versions in use from it.
 pub fn user_agent() -> String {
-    format!("{}/{}", CLIENT_NAME.get().copied().unwrap_or("OpenTrader"), env!("OPENTRADER_APP_VERSION"))
+    format!("{}/{}", CLIENT_NAME.get().copied().unwrap_or("CandleCraft"), env!("CANDLECRAFT_APP_VERSION"))
 }
 
 fn update_required_flag() -> &'static tokio::sync::watch::Sender<bool> {
@@ -261,8 +261,8 @@ impl ApiError {
 /// Debug builds: the environment variable `var` = `<n>` makes the requests
 /// that check it fail as unreachable during the first `n` seconds after the
 /// first check (live tests of a server that cannot be reached for one kind
-/// of request: `OPENTRADER_TEST_ARCHIVE_DOWN_SECS`,
-/// `OPENTRADER_TEST_SYMBOL_HISTORY_DOWN_SECS`).
+/// of request: `CANDLECRAFT_TEST_ARCHIVE_DOWN_SECS`,
+/// `CANDLECRAFT_TEST_SYMBOL_HISTORY_DOWN_SECS`).
 #[cfg(debug_assertions)]
 pub fn test_outage(var: &'static str) -> bool {
     use std::collections::HashMap;
@@ -348,7 +348,7 @@ mod tests {
     #[test]
     fn install_disabled_answer_flags_the_copy() {
         let flag = crate::data::install_token::disabled();
-        let body = br#"{"code":"INSTALL_DISABLED","error":"this copy of OpenTrader has been disabled; write to support with the code 0123","install":"0123"}"#;
+        let body = br#"{"code":"INSTALL_DISABLED","error":"this copy of CandleCraft has been disabled; write to support with the code 0123","install":"0123"}"#;
         let e = ApiError::from_answer("bars", StatusCode::UNAUTHORIZED, None, body);
         assert_eq!(e.code, ErrorCode::InstallDisabled);
         assert!(!e.is_transient());
@@ -370,6 +370,6 @@ mod tests {
     fn user_agent_is_the_client_and_the_app_version() {
         let root = include_str!("../../../../Cargo.toml");
         let version = root.lines().find_map(|l| l.strip_prefix("version = \"")?.strip_suffix('"')).unwrap();
-        assert_eq!(user_agent(), format!("OpenTrader/{version}"));
+        assert_eq!(user_agent(), format!("CandleCraft/{version}"));
     }
 }

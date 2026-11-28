@@ -4,7 +4,7 @@ import { botUser } from "../src/bot-api";
 
 const BOT_TOKEN = "k".repeat(40);
 const accounts = [
-  { id: "bot", name: "OpenTrader-bot", role: "bot", created_at: 1, banned_until: null, ban_reason: null },
+  { id: "bot", name: "CandleCraft-bot", role: "bot", created_at: 1, banned_until: null, ban_reason: null },
   { id: "u-owner", name: "deepentropy", role: "user", created_at: 1, banned_until: null, ban_reason: null },
   { id: "u-member", name: "member", role: "user", created_at: 1, banned_until: null, ban_reason: null },
 ];

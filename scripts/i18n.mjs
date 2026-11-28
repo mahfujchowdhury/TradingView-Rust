@@ -16,7 +16,7 @@ const I18N = join(ROOT, "src", "i18n");
 const CATALOG = join(I18N, "catalog.json");
 
 async function loadTools() {
-  const outfile = join(ROOT, "node_modules", ".cache", "opentrader-i18n", "tools.mjs");
+  const outfile = join(ROOT, "node_modules", ".cache", "candlecraft-i18n", "tools.mjs");
   await build({
     entryPoints: [join(I18N, "tools", "index.ts")],
     bundle: true,

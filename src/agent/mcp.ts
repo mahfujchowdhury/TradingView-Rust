@@ -84,7 +84,7 @@ async function dispatch(server: AgentServerDef, method: string, params: Record<s
       return {
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
         capabilities: { tools: {}, resources: {}, prompts: {} },
-        serverInfo: { name: server.name, title: "OpenTrader", version: server.version() },
+        serverInfo: { name: server.name, title: "CandleCraft", version: server.version() },
         instructions: server.instructions,
       };
     }

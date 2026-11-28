@@ -1,7 +1,7 @@
 /*
  * The prompt each version of the assistant's fine-tune was trained with (src-tauri/src/local_model.rs ADAPTERS), byte
  * for byte (a test checks their sha256): the window sends the installed version's. The files come from
- * opentrader-llm/prompts, where they are frozen with the adapter trained on them.
+ * candlecraft-llm/prompts, where they are frozen with the adapter trained on them.
  */
 import { localInfo } from "./local";
 import COMPACT_V1_RAW from "./compact-v1.txt?raw";

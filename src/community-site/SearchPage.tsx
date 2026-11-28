@@ -45,7 +45,7 @@ export function SearchPage(props: { q: string }) {
     setNext(r.next_offset);
     return r;
   });
-  createEffect(() => { document.title = `${props.q ? `${props.q} · ` : ""}Search · OpenTrader Community`; });
+  createEffect(() => { document.title = `${props.q ? `${props.q} · ` : ""}Search · CandleCraft Community`; });
   const submit = (e: Event) => {
     e.preventDefault();
     navigate(`/search?q=${encodeURIComponent(q().trim())}`, { replace: route().page === "search" });

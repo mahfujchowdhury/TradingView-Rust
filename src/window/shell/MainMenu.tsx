@@ -149,7 +149,7 @@ export function MainMenu(props: Props) {
       </div>
       <Show when={desktop}>
         <div class="profile-menu-sep" />
-        <MenuRow row={{ label: "Exit OpenTrader", icon: "profile-sign-out", hotkey: "Ctrl + Shift + Q", run: () => void commands.appQuit() }} onClose={props.onClose} />
+        <MenuRow row={{ label: "Exit CandleCraft", icon: "profile-sign-out", hotkey: "Ctrl + Shift + Q", run: () => void commands.appQuit() }} onClose={props.onClose} />
       </Show>
     </div>
   );

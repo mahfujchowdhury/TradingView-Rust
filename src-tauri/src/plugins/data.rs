@@ -21,9 +21,9 @@ use super::Plugins;
 use crate::data::calendar::SessionCalendar;
 use crate::data::session::{Subsession, SymbolSession};
 use crate::data::types::{Candle, ChartAggregate, ChartQuote, Snapshot, SymbolSearchResult, TickerInfo, TradeTick};
-use opentrader_core::host::HostRef;
-use opentrader_core::plugins::hub::{HubEvent, PluginError};
-use opentrader_core::sync::LockExt;
+use candlecraft_core::host::HostRef;
+use candlecraft_core::plugins::hub::{HubEvent, PluginError};
+use candlecraft_core::sync::LockExt;
 use chrono::NaiveDate;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -689,7 +689,7 @@ fn base_seconds(resolution: &str) -> u64 {
 }
 
 fn now() -> f64 {
-    opentrader_core::clock::now()
+    candlecraft_core::clock::now()
 }
 
 /// Bars of `unit` × `mult` in one trading day at most: its traded hours, and one more for a bar its open or close cuts
@@ -1122,7 +1122,7 @@ fn charted(app: &AppHandle, symbol: &str) -> bool {
 // ── Ticks (#376) ─────────────────────────────────────────────────────────────
 
 /// One trade or quote of a symbol: tick charts build their bars from these (the same as the app's own live ticks).
-pub use opentrader_core::data::market_stream::Tick;
+pub use candlecraft_core::data::market_stream::Tick;
 
 /// The live ticks of a charted plugin symbol (`data.tick`), in the order they came.
 #[derive(Clone, serde::Serialize, Deserialize, specta::Type, tauri_specta::Event)]

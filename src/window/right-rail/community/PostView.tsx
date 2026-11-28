@@ -23,7 +23,7 @@ const MAX_INDENT = 6;
 
 type Props = {
   postId: string;
-  /** Put its shared chart on the active chart once loaded (an "Open in OpenTrader" link). */
+  /** Put its shared chart on the active chart once loaded (an "Open in CandleCraft" link). */
   openChart?: boolean;
   onBack: () => void;
   onOpenCommunity: (id: string) => void;
@@ -68,7 +68,7 @@ function SharedChartBlock(props: { imagePath: string | null; chart: SharedChart 
       setFailed(errorText(e));
     }
   };
-  // Opened from an "Open in OpenTrader" link: the chart is what was asked for.
+  // Opened from an "Open in CandleCraft" link: the chart is what was asked for.
   if (props.auto) queueMicrotask(() => void open());
   const drawings = () => props.chart?.drawings.length ?? 0;
   return (
@@ -90,7 +90,7 @@ function SharedChartBlock(props: { imagePath: string | null; chart: SharedChart 
           </span>
           <Show
             when={chartBridge()}
-            fallback={<ExternalLink href="https://opentrader.markets/download.html">Open it in the OpenTrader app</ExternalLink>}
+            fallback={<ExternalLink href="https://candlecraft.markets/download.html">Open it in the CandleCraft app</ExternalLink>}
           >
             <button type="button" class="cm-btn is-small is-primary" onClick={open}>Open on my chart</button>
           </Show>

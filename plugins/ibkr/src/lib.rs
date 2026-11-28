@@ -1,5 +1,5 @@
 /*
- * OpenTrader's Interactive Brokers plugin: a broker plugin (plugins/PROTOCOL.md) between the app and the user's IB
+ * CandleCraft's Interactive Brokers plugin: a broker plugin (plugins/PROTOCOL.md) between the app and the user's IB
  * Gateway / TWS, or the broker's servers it logs in to itself (`direct`). The app starts it with its address and token in the environment; `run_session` says hello, then
  * answers the app's broker requests and pushes the account until the app closes the connection.
  */
@@ -35,7 +35,7 @@ const HELLO_TIMEOUT: Duration = Duration::from_secs(15);
 /// One session with the app: Ok when the app closed the connection, Err with the reason when it refused the plugin
 /// or could not be reached.
 pub async fn run_session(addr: &str, plugin: &str, token: &str) -> Result<(), String> {
-    let stream = TcpStream::connect(addr).await.map_err(|e| format!("OpenTrader is not reachable at {addr}: {e}"))?;
+    let stream = TcpStream::connect(addr).await.map_err(|e| format!("CandleCraft is not reachable at {addr}: {e}"))?;
     let _ = stream.set_nodelay(true);
     let (read, mut write) = stream.into_split();
     let (out, mut queue) = Out::channel();
@@ -60,13 +60,13 @@ pub async fn run_session(addr: &str, plugin: &str, token: &str) -> Result<(), St
         None
     })
     .await
-    .map_err(|_| "OpenTrader did not answer hello".to_string())?
-    .ok_or("OpenTrader closed the connection during hello")?;
+    .map_err(|_| "CandleCraft did not answer hello".to_string())?
+    .ok_or("CandleCraft closed the connection during hello")?;
     if let Some(e) = answer.get("error") {
         let message = e.get("message").and_then(Value::as_str).unwrap_or("refused");
-        return Err(format!("OpenTrader refused the plugin: {message}"));
+        return Err(format!("CandleCraft refused the plugin: {message}"));
     }
-    println!("[info] connected to OpenTrader at {addr}");
+    println!("[info] connected to CandleCraft at {addr}");
 
     let ib = Ibkr::new(out.clone());
     let app_api = answer.pointer("/result/api").and_then(Value::as_u64).unwrap_or(0);
@@ -252,7 +252,7 @@ fn notification(ib: &Arc<Ibkr>, method: &str, p: Value) {
     match method {
         "plugin.configure" => {
             // The plugin's data folder, which the app gives its plugins (a direct login's restart token).
-            let data = std::env::var_os("OPENTRADER_PLUGIN_DATA").filter(|d| !d.is_empty()).map(std::path::PathBuf::from);
+            let data = std::env::var_os("CANDLECRAFT_PLUGIN_DATA").filter(|d| !d.is_empty()).map(std::path::PathBuf::from);
             match params::<ConfigureParams>(method, p).map_err(|e| e.message).and_then(|r| Config::from_settings(&r.settings, data)) {
                 Ok(cfg) => {
                     println!("[info] settings: {}, client ID {}", cfg.target(), cfg.client_id);

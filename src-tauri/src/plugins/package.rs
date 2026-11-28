@@ -1,10 +1,10 @@
 /*
- * Plugin packages: a zip with `opentrader-plugin.json` at its root and the plugin's files. A package is *verified* when
+ * Plugin packages: a zip with `candlecraft-plugin.json` at its root and the plugin's files. A package is *verified* when
  * its minisign signature checks against the app's release key: the catalog gives the signature with each package, a
  * file installed by hand may have it next to it (`<file>.sig`). An unverified package installs too, after the user
  * accepted the warning.
  */
-use opentrader_core::plugins::manifest::{self, Manifest};
+use candlecraft_core::plugins::manifest::{self, Manifest};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::Read;
@@ -140,7 +140,7 @@ pub mod tests {
     fn refuses_what_is_not_a_package() {
         assert!(read_manifest(b"not a zip").unwrap_err().contains("Not a plugin package"));
         let no_manifest = package(&[("readme.txt", b"x")]);
-        assert!(read_manifest(&no_manifest).unwrap_err().contains("no opentrader-plugin.json"));
+        assert!(read_manifest(&no_manifest).unwrap_err().contains("no candlecraft-plugin.json"));
         let bad = package(&[(manifest::FILE, br#"{"id":"X"}"#)]);
         assert!(read_manifest(&bad).is_err());
     }

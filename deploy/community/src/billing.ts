@@ -146,7 +146,7 @@ export async function checkout(env: Env, user: User | null): Promise<Response> {
   const u = requireUser(user);
   if (!openTo(env, u.id)) throw new HttpError(404, "Not available.");
   let r = await row(env, u.id);
-  if (r?.blocked) throw new HttpError(403, "A payment of this account was disputed. Write to support@opentrader.markets.");
+  if (r?.blocked) throw new HttpError(403, "A payment of this account was disputed. Write to support@candlecraft.markets.");
   // Not only the plan: a renewal being retried is a subscription, a second one would be charged besides it.
   if (planOf(r) === "rt" || r?.status === "past_due") throw new HttpError(409, "You already have a subscription. Manage it from your account.");
   if (!r) {
@@ -214,7 +214,7 @@ export async function refresh(env: Env, user: User | null): Promise<Response> {
 
 /** The page the portal comes back to; the app reads the plan by itself. */
 export function returnPage(): Response {
-  return page("Subscription", "<p>You can go back to OpenTrader.</p>");
+  return page("Subscription", "<p>You can go back to CandleCraft.</p>");
 }
 
 // ── Webhook ─────────────────────────────────────────────────────────────

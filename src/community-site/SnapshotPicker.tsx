@@ -1,5 +1,5 @@
 /*
- * The chart snapshots the member sent from the OpenTrader app, to attach to
+ * The chart snapshots the member sent from the CandleCraft app, to attach to
  * a post or a reply: their pictures (private, fetched with the session),
  * one selected. The website has no chart of its own to picture.
  */
@@ -9,7 +9,7 @@ import { me } from "../data/community/session";
 import { hhmm } from "../community-shared/dates";
 import { tfShort } from "./ui";
 
-export const SNAPSHOT_HOWTO = "In OpenTrader, open the chart's menu and choose \"Send snapshot to Community\".";
+export const SNAPSHOT_HOWTO = "In CandleCraft, open the chart's menu and choose \"Send snapshot to Community\".";
 
 function Thumb(props: { snap: Snapshot }) {
   const [url] = createResource(() => props.snap.id, (id) => api.snapshotImage(id).catch(() => null));

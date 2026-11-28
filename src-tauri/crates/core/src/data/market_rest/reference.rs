@@ -144,7 +144,7 @@ pub async fn ticker_changes(ticker: &str) -> Result<Arc<Vec<(NaiveDate, String)>
         return Ok(changes);
     }
     #[cfg(debug_assertions)]
-    if crate::data::gateway::test_outage("OPENTRADER_TEST_SYMBOL_HISTORY_DOWN_SECS") {
+    if crate::data::gateway::test_outage("CANDLECRAFT_TEST_SYMBOL_HISTORY_DOWN_SECS") {
         return Err(ApiError::transport("symbol history", "request failed: test outage"));
     }
     let answer: Result<RenamesAnswer, ApiError> =

@@ -607,7 +607,7 @@ export function createAgentTools(host: AgentHost): AgentTool[] {
       name: "add_drawing",
       title: "Add drawing",
       description:
-        'Draw on the focused chart. kind: a drawing tool ("trend-line", "horizontal-line", "rectangle", "fib-retracement", "text", "long-position"… see the opentrader://drawings/tools resource for each kind and its point count). points: [{time (UNIX seconds of a bar), price}]. style: overrides of the default style (color, width, lineStyle…).',
+        'Draw on the focused chart. kind: a drawing tool ("trend-line", "horizontal-line", "rectangle", "fib-retracement", "text", "long-position"… see the candlecraft://drawings/tools resource for each kind and its point count). points: [{time (UNIX seconds of a bar), price}]. style: overrides of the default style (color, width, lineStyle…).',
       inputSchema: {
         type: "object",
         properties: {
@@ -624,7 +624,7 @@ export function createAgentTools(host: AgentHost): AgentTool[] {
       run: async (args) => {
         const kind = str(args, "kind") as DrawingKind;
         const spec = OVERLAY_SPECS[kind];
-        if (!spec) throw new AgentError(`Unknown drawing kind "${kind}". See the opentrader://drawings/tools resource.`);
+        if (!spec) throw new AgentError(`Unknown drawing kind "${kind}". See the candlecraft://drawings/tools resource.`);
         const points = parsePoints(args.points);
         if (points.length < spec.pointCount) throw new AgentError(`"${kind}" needs ${spec.pointCount} point(s), got ${points.length}.`);
         const style = obj(args, "style");

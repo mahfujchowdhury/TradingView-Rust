@@ -1,7 +1,7 @@
 /*
  * The AI assistant's model, on this computer (#239): nothing in the installer, downloaded when the user asks for it.
  * Three files: the llama.cpp server for this system (a pinned build: Vulkan where there is one, with a CPU build to
- * fall back on; Metal on Apple silicon), the open base model (Qwen3-4B-Instruct-2507, Q4_K_M) and OpenTrader's
+ * fall back on; Metal on Apple silicon), the open base model (Qwen3-4B-Instruct-2507, Q4_K_M) and CandleCraft's
  * fine-tune of it (a LoRA, the small file that changes with each version). Each is checked against its sha256; a
  * download stopped midway goes on from where it was.
  *
@@ -11,8 +11,8 @@
  *
  * The server runs on 127.0.0.1 only, started with the first chat and stopped with the app.
  */
-use opentrader_core::net::SharedClient;
-use opentrader_core::sync::LockExt;
+use candlecraft_core::net::SharedClient;
+use candlecraft_core::sync::LockExt;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
@@ -69,7 +69,7 @@ const BASE: Asset = Asset {
     size: 2_497_280_448,
 };
 
-/// A version of OpenTrader's fine-tune and the prompt it was trained with (src/data/assistant/prompts.ts).
+/// A version of CandleCraft's fine-tune and the prompt it was trained with (src/data/assistant/prompts.ts).
 #[derive(Clone, Copy)]
 struct Adapter {
     version: u32,
@@ -82,8 +82,8 @@ const ADAPTERS: &[Adapter] = &[
     Adapter {
         version: 2,
         asset: Asset {
-            file: "opentrader-assistant-v2-lora-f16.gguf",
-            url: "https://github.com/deepentropy/opentrader/releases/download/assistant-model-v2/opentrader-assistant-v2-lora-f16.gguf",
+            file: "candlecraft-assistant-v2-lora-f16.gguf",
+            url: "https://github.com/mahfujchowdhury/TradingView-Rust/releases/download/assistant-model-v2/candlecraft-assistant-v2-lora-f16.gguf",
             sha256: "22bb391e1c8cde89ad43a37887865eba1e9cd68f81da025beacd225cf53a6277",
             size: 66_095_232,
         },
@@ -93,8 +93,8 @@ const ADAPTERS: &[Adapter] = &[
     Adapter {
         version: 3,
         asset: Asset {
-            file: "opentrader-assistant-v3-lora-f16.gguf",
-            url: "https://github.com/deepentropy/opentrader/releases/download/assistant-model-v3/opentrader-assistant-v3-lora-f16.gguf",
+            file: "candlecraft-assistant-v3-lora-f16.gguf",
+            url: "https://github.com/mahfujchowdhury/TradingView-Rust/releases/download/assistant-model-v3/candlecraft-assistant-v3-lora-f16.gguf",
             sha256: "c3a52e482f91b9af261124afc9459c60d638ab63fc545eb166abcca0ec13668e",
             size: 66_095_200,
         },

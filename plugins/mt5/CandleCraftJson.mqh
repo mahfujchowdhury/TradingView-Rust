@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//| OpenTraderJson.mqh: the JSON the bridge reads and writes.         |
+//| CandleCraftJson.mqh: the JSON the bridge reads and writes.         |
 //| A small reader into a tree of CJ nodes, and helpers to write      |
 //| values (JQ: a quoted string, JN: a number).                       |
 //+------------------------------------------------------------------+

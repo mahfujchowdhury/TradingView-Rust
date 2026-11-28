@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://opentrader.markets/</loc><lastmod>2026-11-09</lastmod></url>
-  <url><loc>https://opentrader.markets/download.html</loc><lastmod>2026-11-09</lastmod></url>
-  <url><loc>https://opentrader.markets/stock-screener.html</loc><lastmod>2026-11-09</lastmod></url>
-  <url><loc>https://opentrader.markets/backtesting.html</loc><lastmod>2026-11-09</lastmod></url>
-  <url><loc>https://opentrader.markets/bar-replay.html</loc><lastmod>2026-11-09</lastmod></url>
-  <url><loc>https://opentrader.markets/technical-indicators.html</loc><lastmod>2026-11-09</lastmod></url>
-  <url><loc>https://opentrader.markets/drawing-tools.html</loc><lastmod>2026-11-09</lastmod></url>
-  <url><loc>https://opentrader.markets/scripting.html</loc><lastmod>2026-11-09</lastmod></url>
-  <url><loc>https://opentrader.markets/embed.html</loc><lastmod>2026-11-16</lastmod></url>
-  <url><loc>https://opentrader.markets/community-rules.html</loc><lastmod>2026-11-03</lastmod></url>
-  <url><loc>https://opentrader.markets/terms.html</loc><lastmod>2026-11-03</lastmod></url>
-  <url><loc>https://opentrader.markets/privacy.html</loc><lastmod>2026-11-16</lastmod></url>
-  <url><loc>https://opentrader.markets/legal.html</loc><lastmod>2026-11-03</lastmod></url>
-  <url><loc>https://opentrader.markets/plugins.html</loc><lastmod>2026-11-25</lastmod></url>
-  <url><loc>https://opentrader.markets/plugin-metatrader.html</loc><lastmod>2026-11-25</lastmod></url>
-  <url><loc>https://opentrader.markets/plugin-interactive-brokers.html</loc><lastmod>2026-11-25</lastmod></url>
-  <url><loc>https://opentrader.markets/plugin-ninjatrader.html</loc><lastmod>2026-11-25</lastmod></url>
+  <url><loc>https://candlecraft.markets/</loc><lastmod>2026-11-09</lastmod></url>
+  <url><loc>https://candlecraft.markets/download.html</loc><lastmod>2026-11-09</lastmod></url>
+  <url><loc>https://candlecraft.markets/stock-screener.html</loc><lastmod>2026-11-09</lastmod></url>
+  <url><loc>https://candlecraft.markets/backtesting.html</loc><lastmod>2026-11-09</lastmod></url>
+  <url><loc>https://candlecraft.markets/bar-replay.html</loc><lastmod>2026-11-09</lastmod></url>
+  <url><loc>https://candlecraft.markets/technical-indicators.html</loc><lastmod>2026-11-09</lastmod></url>
+  <url><loc>https://candlecraft.markets/drawing-tools.html</loc><lastmod>2026-11-09</lastmod></url>
+  <url><loc>https://candlecraft.markets/scripting.html</loc><lastmod>2026-11-09</lastmod></url>
+  <url><loc>https://candlecraft.markets/embed.html</loc><lastmod>2026-11-16</lastmod></url>
+  <url><loc>https://candlecraft.markets/community-rules.html</loc><lastmod>2026-11-03</lastmod></url>
+  <url><loc>https://candlecraft.markets/terms.html</loc><lastmod>2026-11-03</lastmod></url>
+  <url><loc>https://candlecraft.markets/privacy.html</loc><lastmod>2026-11-16</lastmod></url>
+  <url><loc>https://candlecraft.markets/legal.html</loc><lastmod>2026-11-03</lastmod></url>
+  <url><loc>https://candlecraft.markets/plugins.html</loc><lastmod>2026-11-25</lastmod></url>
+  <url><loc>https://candlecraft.markets/plugin-metatrader.html</loc><lastmod>2026-11-25</lastmod></url>
+  <url><loc>https://candlecraft.markets/plugin-interactive-brokers.html</loc><lastmod>2026-11-25</lastmod></url>
+  <url><loc>https://candlecraft.markets/plugin-ninjatrader.html</loc><lastmod>2026-11-25</lastmod></url>
 </urlset>

@@ -58,7 +58,7 @@ mod tests {
 
     #[test]
     fn saves_over_the_previous_file_and_reads_back() {
-        let dir = std::env::temp_dir().join(format!("opentrader-files-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("candlecraft-files-test-{}", std::process::id()));
         let path = dir.join("nested").join("settings.json");
         assert_eq!(load_or_default::<Settings>(&path), Settings::default());
         save_json(&path, &Settings { port: 1 }).unwrap();

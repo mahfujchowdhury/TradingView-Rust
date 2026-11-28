@@ -2,7 +2,7 @@
 // then live): the monthly price, the webhook, the customer portal (cancel, card and
 // invoices; no change of plan). Run again, it finds what it made and changes
 // nothing but the portal's settings. Prints the values of this Worker's secrets.
-// Run: STRIPE_SECRET_KEY=sk_... node scripts/stripe-setup.mjs [--price 10] [--currency usd] [--url https://community.opentrader.markets] [--no-webhook]
+// Run: STRIPE_SECRET_KEY=sk_... node scripts/stripe-setup.mjs [--price 10] [--currency usd] [--url https://community.candlecraft.markets] [--no-webhook]
 const key = process.env.STRIPE_SECRET_KEY;
 if (!key) {
   console.error("STRIPE_SECRET_KEY is not set.");
@@ -14,9 +14,9 @@ const arg = (name, fallback) => {
 };
 const amount = Math.round(Number(arg("price", "10")) * 100);
 const currency = arg("currency", "usd").toLowerCase();
-const url = arg("url", "https://community.opentrader.markets").replace(/\/+$/, "");
+const url = arg("url", "https://community.candlecraft.markets").replace(/\/+$/, "");
 const API = process.env.STRIPE_API_URL ?? "https://api.stripe.com";
-const LOOKUP = `opentrader_realtime_monthly_${currency}_${amount}`;
+const LOOKUP = `candlecraft_realtime_monthly_${currency}_${amount}`;
 const EVENTS = [
   "checkout.session.completed", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted",
   "customer.subscription.paused", "customer.subscription.resumed", "invoice.paid", "invoice.payment_failed", "charge.refunded",
@@ -38,7 +38,7 @@ async function call(method, path, params) {
 let price = (await call("GET", `/v1/prices?lookup_keys[]=${LOOKUP}&active=true`)).data[0];
 if (!price) {
   const product = await call("POST", "/v1/products", {
-    name: "OpenTrader live data", "metadata[app]": "opentrader",
+    name: "CandleCraft live data", "metadata[app]": "candlecraft",
     // General, electronically supplied services: a code the provider's managed payments take.
     tax_code: "txcd_10000000",
   });
@@ -68,11 +68,11 @@ const portalSettings = {
   "features[subscription_cancel][enabled]": "true",
   "features[subscription_cancel][mode]": "at_period_end",
   "features[subscription_update][enabled]": "false",
-  "business_profile[privacy_policy_url]": "https://opentrader.markets/privacy.html",
-  "business_profile[terms_of_service_url]": "https://opentrader.markets/terms.html",
-  "metadata[app]": "opentrader",
+  "business_profile[privacy_policy_url]": "https://candlecraft.markets/privacy.html",
+  "business_profile[terms_of_service_url]": "https://candlecraft.markets/terms.html",
+  "metadata[app]": "candlecraft",
 };
-const portals = (await call("GET", "/v1/billing_portal/configurations?limit=100&active=true")).data.filter((c) => c.metadata?.app === "opentrader");
+const portals = (await call("GET", "/v1/billing_portal/configurations?limit=100&active=true")).data.filter((c) => c.metadata?.app === "candlecraft");
 const portal = portals.length
   ? await call("POST", `/v1/billing_portal/configurations/${portals[0].id}`, portalSettings)
   : await call("POST", "/v1/billing_portal/configurations", portalSettings);

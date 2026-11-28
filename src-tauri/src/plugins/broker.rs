@@ -7,10 +7,10 @@
  * stay possible, so a position can always be got out of.
  */
 use super::{installed_manifest, Plugins};
-use opentrader_core::plugins::broker::{BrokerEvent, BrokerState, ExitLevel, Instrument, OrderPreview, OrderTicket};
-use opentrader_core::plugins::hub::{HubEvent, PluginError};
-use opentrader_core::plugins::manifest::Capability;
-use opentrader_core::sync::LockExt;
+use candlecraft_core::plugins::broker::{BrokerEvent, BrokerState, ExitLevel, Instrument, OrderPreview, OrderTicket};
+use candlecraft_core::plugins::hub::{HubEvent, PluginError};
+use candlecraft_core::plugins::manifest::Capability;
+use candlecraft_core::sync::LockExt;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
@@ -124,7 +124,7 @@ fn state(app: &AppHandle) -> &PluginBroker {
 }
 
 fn now_ms() -> f64 {
-    opentrader_core::clock::now_ms()
+    candlecraft_core::clock::now_ms()
 }
 
 fn notice(app: &AppHandle, level: &str, message: String) {

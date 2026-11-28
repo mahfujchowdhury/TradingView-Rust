@@ -43,13 +43,13 @@ impl FakeApp {
 async fn start(accept: bool) -> (FakeApp, Value, tokio::task::JoinHandle<Result<(), String>>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap().to_string();
-    let session = tokio::spawn(async move { opentrader_ibkr::run_session(&addr, "ibkr", "secret").await });
+    let session = tokio::spawn(async move { candlecraft_ibkr::run_session(&addr, "ibkr", "secret").await });
     let (socket, _) = listener.accept().await.unwrap();
     let (read, write) = socket.into_split();
     let mut app = FakeApp { lines: BufReader::new(read).lines(), write };
     let hello = app.next().await;
     let reply = if accept {
-        json!({ "jsonrpc": "2.0", "id": hello["id"], "result": { "app": "OpenTrader", "api": 1 } })
+        json!({ "jsonrpc": "2.0", "id": hello["id"], "result": { "app": "CandleCraft", "api": 1 } })
     } else {
         json!({ "jsonrpc": "2.0", "id": hello["id"], "error": { "code": -32001, "message": "Unknown token" } })
     };
@@ -69,7 +69,7 @@ async fn hello_state_and_errors_without_ib() {
     assert_eq!(hello["method"], "hello");
     assert_eq!(hello["params"]["plugin"], "ibkr");
     assert_eq!(hello["params"]["token"], "secret");
-    assert_eq!(hello["params"]["api"], opentrader_ibkr::API);
+    assert_eq!(hello["params"]["api"], candlecraft_ibkr::API);
     assert_eq!(hello["params"]["version"], env!("CARGO_PKG_VERSION"));
 
     // A first state at once: not connected to the broker.

@@ -21,8 +21,8 @@ import { CHART_TYPE_IDS, type ChartTypeId } from "../window/chart/chart-types";
 import type { ThemeSetting } from "../window/shell/app-theme";
 
 /** Messages of the chart, and of the page (public/embed.js). */
-export const FROM_CHART = "opentrader-embed";
-export const FROM_PAGE = "opentrader-embed-host";
+export const FROM_CHART = "candlecraft-embed";
+export const FROM_PAGE = "candlecraft-embed-host";
 
 export type EmbedHostDeps = {
   symbol: Accessor<string>;

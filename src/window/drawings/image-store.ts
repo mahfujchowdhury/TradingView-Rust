@@ -1,5 +1,5 @@
 /*
- * Drawing images in OpenTrader: the file lives in the app data folder (Rust
+ * Drawing images in CandleCraft: the file lives in the app data folder (Rust
  * commands save_drawing_image / read_drawing_image, named by content hash).
  * Plugs the reader into the shared core cache and exposes a SolidJS signal
  * that bumps when an image finished loading (renderers re-read the cache).

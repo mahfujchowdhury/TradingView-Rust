@@ -3,7 +3,7 @@
  * new tab): every chart of the shown layout in one image, composed as the
  * reference app does:
  *   - background = the app theme's primary background,
- *   - header line "Created with OpenTrader, <date time UTC±h>" at the 10 px
+ *   - header line "Created with CandleCraft, <date time UTC±h>" at the 10 px
  *     padding (12 px chart font, primary text colour, 1.4 line height),
  *   - the charts placed by the layout: right of their left neighbours and
  *     under their top neighbours with 5 px between charts, 10 px padding,
@@ -215,7 +215,7 @@ export async function layoutSnapshot(grid: HTMLElement, theme: SnapshotTheme, ti
   const font = shots[0].fontFamily;
   const pos = place(shots, dpr);
   const lineH = Math.ceil(FONT_SIZE * LINE_SPACING * dpr);
-  const header = [`Created with OpenTrader, ${snapshotDate(new Date(serverNow()), timeZone)}`];
+  const header = [`Created with CandleCraft, ${snapshotDate(new Date(serverNow()), timeZone)}`];
   const headerH = lineH * header.length;
   let w = 0;
   let h = 0;
@@ -248,6 +248,6 @@ export async function layoutSnapshot(grid: HTMLElement, theme: SnapshotTheme, ti
   ctx.fillStyle = theme.text;
   ctx.textBaseline = "middle";
   ctx.font = `600 ${20 * dpr}px ${font}`;
-  ctx.fillText("OpenTrader", pad, headerH + h + Math.round(footer / 2));
+  ctx.fillText("CandleCraft", pad, headerH + h + Math.round(footer / 2));
   return out;
 }

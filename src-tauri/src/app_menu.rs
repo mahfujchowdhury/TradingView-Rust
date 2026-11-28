@@ -8,7 +8,7 @@
  *  - The clipboard's text, for "Open link from clipboard" (read here: the
  *    webview's clipboard API wants the page focused and may ask permission).
  */
-use opentrader_core::sync::LockExt;
+use candlecraft_core::sync::LockExt;
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager, State, WebviewWindow};

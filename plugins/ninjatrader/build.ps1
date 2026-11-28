@@ -2,19 +2,19 @@
 # source with the manifest, signs the zip with the release key (the catalog's packages must be signed) and prints the
 # catalog entry. NinjaTrader compiles the add-on on the user's computer, so the package holds its source.
 #
-#   ./build.ps1 [-NinjaTrader "C:\Program Files\NinjaTrader 8"] [-Key ~/.tauri/opentrader-updater.key]
+#   ./build.ps1 [-NinjaTrader "C:\Program Files\NinjaTrader 8"] [-Key ~/.tauri/candlecraft-updater.key]
 #
 # Out: plugins/ninjatrader/dist/ninjatrader-<version>.zip, .zip.sig and catalog-entry.json. It needs NinjaTrader 8 and the .NET SDK.
 param(
   [string]$NinjaTrader = "C:\Program Files\NinjaTrader 8",
-  [string]$Key = "$HOME\.tauri\opentrader-updater.key"
+  [string]$Key = "$HOME\.tauri\candlecraft-updater.key"
 )
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
-$manifest = Get-Content "$here\opentrader-plugin.json" -Raw | ConvertFrom-Json
+$manifest = Get-Content "$here\candlecraft-plugin.json" -Raw | ConvertFrom-Json
 $version = $manifest.version
-$source = Get-Content "$here\OpenTraderBridge.cs" -Raw
-if ($source -notmatch "Version = `"$([regex]::Escape($version))`"") { throw "OpenTraderBridge.cs does not carry version $version" }
+$source = Get-Content "$here\CandleCraftBridge.cs" -Raw
+if ($source -notmatch "Version = `"$([regex]::Escape($version))`"") { throw "CandleCraftBridge.cs does not carry version $version" }
 $dist = "$here\dist"
 $stage = "$dist\stage"
 Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
@@ -27,11 +27,11 @@ $refs = @("mscorlib", "System", "System.Core", "System.Xml", "System.Xaml") | Fo
 $refs += @("WindowsBase", "PresentationCore", "PresentationFramework") | ForEach-Object { "/r:$framework\WPF\$_.dll" }
 $refs += "/r:$NinjaTrader\bin\NinjaTrader.Core.dll", "/r:$NinjaTrader\bin\NinjaTrader.Gui.dll"
 Remove-Item Env:LIB -ErrorAction SilentlyContinue
-dotnet "$sdk\Roslyn\bincore\csc.dll" /nologo /noconfig /nostdlib /langversion:8 /target:library "/out:$dist\check.dll" $refs "$here\OpenTraderBridge.cs"
+dotnet "$sdk\Roslyn\bincore\csc.dll" /nologo /noconfig /nostdlib /langversion:8 /target:library "/out:$dist\check.dll" $refs "$here\CandleCraftBridge.cs"
 if ($LASTEXITCODE -ne 0) { throw "The add-on did not compile" }
 Remove-Item "$dist\check.dll"
 
-Copy-Item "$here\OpenTraderBridge.cs", "$here\opentrader-plugin.json" $stage
+Copy-Item "$here\CandleCraftBridge.cs", "$here\candlecraft-plugin.json" $stage
 $zip = "$dist\ninjatrader-$version.zip"
 Remove-Item -Force $zip, "$zip.sig" -ErrorAction SilentlyContinue
 Compress-Archive -Path "$stage\*" -DestinationPath $zip
@@ -50,7 +50,7 @@ $sha = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 $entry = [ordered]@{
   id = $manifest.id; name = $manifest.name; version = $version; publisher = $manifest.publisher; description = $manifest.description
   provides = $manifest.provides; api = $manifest.api; platforms = $manifest.platforms; homepage = $manifest.homepage
-  url = "https://github.com/deepentropy/opentrader/releases/download/plugin-ninjatrader-v$version/ninjatrader-$version.zip"
+  url = "https://github.com/mahfujchowdhury/TradingView-Rust/releases/download/plugin-ninjatrader-v$version/ninjatrader-$version.zip"
   sha256 = $sha; signature = (Get-Content "$zip.sig" -Raw).Trim()
 }
 $entry | ConvertTo-Json -Depth 4 | Out-File -Encoding utf8 "$dist\catalog-entry.json"

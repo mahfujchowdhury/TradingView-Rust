@@ -51,7 +51,7 @@ type View =
 
 const SOURCE_KEY = "ot:community:source";
 const SORT_KEY = "ot:community:sort";
-const WEBSITE = "https://community.opentrader.markets";
+const WEBSITE = "https://community.candlecraft.markets";
 
 const SORTS = [
   { id: "new" as const, label: "Newest" },

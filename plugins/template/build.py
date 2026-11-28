@@ -38,12 +38,12 @@ def write_zip(path, files):
 
 
 def dev():
-    m = manifest("opentrader-plugin.dev.json")
-    write_zip(DIST / f"{m['id']}-dev.zip", [("opentrader-plugin.json", json.dumps(m, indent=2))])
+    m = manifest("candlecraft-plugin.dev.json")
+    write_zip(DIST / f"{m['id']}-dev.zip", [("candlecraft-plugin.json", json.dumps(m, indent=2))])
 
 
 def release():
-    m = manifest("opentrader-plugin.json")
+    m = manifest("candlecraft-plugin.json")
     entry = m["runtime"]["entry"]  # e.g. bin/template-plugin.exe
     name = Path(entry).stem
     work = HERE / "build"
@@ -55,7 +55,7 @@ def release():
     exe = work / "bin" / Path(entry).name
     if not exe.exists():
         sys.exit(f"{exe} was not built: does the manifest's entry match this system ({sys.platform})?")
-    write_zip(DIST / f"{m['id']}-{m['version']}.zip", [("opentrader-plugin.json", json.dumps(m, indent=2)), (entry, exe)])
+    write_zip(DIST / f"{m['id']}-{m['version']}.zip", [("candlecraft-plugin.json", json.dumps(m, indent=2)), (entry, exe)])
     shutil.rmtree(work / "tmp", ignore_errors=True)
 
 

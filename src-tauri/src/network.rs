@@ -1,11 +1,11 @@
 /*
- * Settings > Network: the proxy (opentrader_core::net), saved in the app's config folder. Applied at startup before any
+ * Settings > Network: the proxy (candlecraft_core::net), saved in the app's config folder. Applied at startup before any
  * connection is made. The password is never written there: it goes to the system's encrypted credential store
  * (Credential Manager, Keychain, Secret Service). Where that store isn't available it lasts until the app closes.
  */
-use opentrader_core::files;
-use opentrader_core::net::{self, ProxySettings};
-use opentrader_core::sync::LockExt;
+use candlecraft_core::files;
+use candlecraft_core::net::{self, ProxySettings};
+use candlecraft_core::sync::LockExt;
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager};

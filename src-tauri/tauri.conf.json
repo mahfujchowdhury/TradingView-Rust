@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "OpenTrader",
+  "productName": "CandleCraft",
   "version": "0.5.2",
-  "identifier": "com.opentrader.app",
+  "identifier": "com.candlecraft.app",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "OpenTrader",
+        "title": "CandleCraft",
         "width": 1440,
         "height": 900,
         "visible": false,
@@ -36,8 +36,8 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "publisher": "OpenTrader",
-    "copyright": "© 2026 OpenTrader contributors. MIT License.",
+    "publisher": "CandleCraft",
+    "copyright": "© 2026 CandleCraft contributors. MIT License.",
     "category": "Finance",
     "shortDescription": "Desktop charting app",
     "macOS": {
@@ -48,7 +48,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERFOTE5N0MyMDEzMTk3MkQKUldRdGx6RUJ3cGVSM2d3NzdWUHNXRjFzYmFmVHZqSDZqSVlnN205bE9VL0tnaTUvcFd2MEhhbTkK",
       "endpoints": [
-        "https://github.com/deepentropy/opentrader/releases/latest/download/latest.json"
+        "https://github.com/mahfujchowdhury/TradingView-Rust/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "quiet"
@@ -57,7 +57,7 @@
     "deep-link": {
       "desktop": {
         "schemes": [
-          "opentrader"
+          "candlecraft"
         ]
       }
     }

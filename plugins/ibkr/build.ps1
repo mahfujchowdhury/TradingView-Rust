@@ -1,18 +1,18 @@
 # Builds the Interactive Brokers plugin package: compiles the plugin program, zips it with the manifest, signs the zip
 # with the release key (the catalog's packages must be signed) and prints the catalog entry.
 #
-#   ./build.ps1 [-Key ~/.tauri/opentrader-updater.key]
+#   ./build.ps1 [-Key ~/.tauri/candlecraft-updater.key]
 #
 # Out: plugins/ibkr/dist/ibkr-<version>.zip, .zip.sig and catalog-entry.json. Windows only for now.
 param(
-  [string]$Key = "$HOME\.tauri\opentrader-updater.key"
+  [string]$Key = "$HOME\.tauri\candlecraft-updater.key"
 )
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
-$manifest = Get-Content "$here\opentrader-plugin.json" -Raw | ConvertFrom-Json
+$manifest = Get-Content "$here\candlecraft-plugin.json" -Raw | ConvertFrom-Json
 $version = $manifest.version
 $cargoVersion = (Select-String -Path "$here\Cargo.toml" -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
-if ($cargoVersion -ne $version) { throw "Cargo.toml says $cargoVersion, opentrader-plugin.json says $version" }
+if ($cargoVersion -ne $version) { throw "Cargo.toml says $cargoVersion, candlecraft-plugin.json says $version" }
 $dist = "$here\dist"
 $stage = "$dist\stage"
 Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
@@ -23,8 +23,8 @@ cargo build --release
 $built = $LASTEXITCODE
 Pop-Location
 if ($built -ne 0) { throw "The plugin did not build" }
-Copy-Item "$here\target\release\opentrader-ibkr.exe" "$stage\opentrader-ibkr.exe"
-Copy-Item "$here\opentrader-plugin.json" "$stage\opentrader-plugin.json"
+Copy-Item "$here\target\release\candlecraft-ibkr.exe" "$stage\candlecraft-ibkr.exe"
+Copy-Item "$here\candlecraft-plugin.json" "$stage\candlecraft-plugin.json"
 
 $zip = "$dist\ibkr-$version.zip"
 Remove-Item -Force $zip, "$zip.sig" -ErrorAction SilentlyContinue
@@ -44,7 +44,7 @@ $sha = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 $entry = [ordered]@{
   id = $manifest.id; name = $manifest.name; version = $version; publisher = $manifest.publisher; description = $manifest.description
   provides = $manifest.provides; api = $manifest.api; platforms = $manifest.platforms; homepage = $manifest.homepage
-  url = "https://github.com/deepentropy/opentrader/releases/download/plugin-ibkr-v$version/ibkr-$version.zip"
+  url = "https://github.com/mahfujchowdhury/TradingView-Rust/releases/download/plugin-ibkr-v$version/ibkr-$version.zip"
   sha256 = $sha; signature = (Get-Content "$zip.sig" -Raw).Trim()
 }
 $entry | ConvertTo-Json -Depth 4 | Out-File -Encoding utf8 "$dist\catalog-entry.json"

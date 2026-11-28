@@ -1,5 +1,5 @@
 /*
- * The automatic threads, posted by "OpenTrader-bot" (a labelled account,
+ * The automatic threads, posted by "CandleCraft-bot" (a labelled account,
  * never passed off as a member) as Analysis posts. Facts and an open
  * question, no opinions. They show on ticker pages and in search, not in the
  * home feed:
@@ -155,7 +155,7 @@ export function pickMoves(tickers: Snap[]): Snap[] {
 export async function biggestMoves(env: Env): Promise<string[]> {
   if (!env.GATEWAY_URL || !env.GATEWAY_TOKEN) return [];
   const res = await fetch(`${env.GATEWAY_URL}/market/v1/snapshot`, {
-    headers: { authorization: `Bearer ${env.GATEWAY_TOKEN}`, "user-agent": "OpenTrader-Community" },
+    headers: { authorization: `Bearer ${env.GATEWAY_TOKEN}`, "user-agent": "CandleCraft-Community" },
   });
   if (!res.ok) throw new Error(`market snapshot answered ${res.status}`);
   const { tickers } = (await res.json()) as { tickers: Snap[] };
@@ -181,7 +181,7 @@ type DayBar = { T: string; c: number; v: number };
 /** The whole market's daily bars of a date (YYYY-MM-DD); empty on a day without a session. */
 async function dailyBars(env: Env, date: string): Promise<DayBar[]> {
   const res = await fetch(`${env.GATEWAY_URL}/v2/aggs/grouped/locale/us/market/stocks/${date}?adjusted=true`, {
-    headers: { authorization: `Bearer ${env.GATEWAY_TOKEN}`, "user-agent": "OpenTrader-Community" },
+    headers: { authorization: `Bearer ${env.GATEWAY_TOKEN}`, "user-agent": "CandleCraft-Community" },
   });
   if (!res.ok) throw new Error(`daily bars of ${date} answered ${res.status}`);
   return ((await res.json()) as { results?: DayBar[] }).results ?? [];

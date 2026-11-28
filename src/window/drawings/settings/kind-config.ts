@@ -136,7 +136,7 @@ export const EXTEND_TITLES: Record<string, [string, string]> = {
   "fib-retracement": ["Extend lines left", "Extend lines right"],
   "trend-based-fib-extension": ["Extend lines left", "Extend lines right"],
 };
-/** Pitchfork styles and the OpenTrader kind of each. */
+/** Pitchfork styles and the CandleCraft kind of each. */
 export const PITCHFORK_STYLES: [string, string][] = [["pitchfork", "Original"], ["schiff-pitchfork", "Schiff"], ["modified-schiff-pitchfork", "Modified Schiff"], ["inside-pitchfork", "Inside"]];
 /** Text tools with Background / Border rows on the Text page. */
 export const TEXT_BOX_KINDS = new Set<string>(["text", "callout", "comment", "pin"]);

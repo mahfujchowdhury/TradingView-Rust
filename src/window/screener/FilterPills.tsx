@@ -35,7 +35,7 @@ type Props = {
   onOk?: () => void;
 };
 
-/** Bare tickers of an OpenTrader watchlist (sections + extras). */
+/** Bare tickers of an CandleCraft watchlist (sections + extras). */
 export function watchlistTickers(id: string | null): string[] | null {
   if (!id) return null;
   const l = watchlistStore.lists().find((x) => x.id === id);

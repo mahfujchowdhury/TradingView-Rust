@@ -137,7 +137,7 @@ export const SHORTCUT_SECTIONS: ShortcutSection[] = [
       { label: "Zoom in the app", combos: [k("Ctrl", "=")], desktop: true },
       { label: "Zoom out the app", combos: [k("Ctrl", "-")], desktop: true },
       { label: "Reset the app zoom", combos: [k("Ctrl", "0")], desktop: true },
-      { label: "Exit OpenTrader", combos: [k("Ctrl", "Shift", "Q")], desktop: true },
+      { label: "Exit CandleCraft", combos: [k("Ctrl", "Shift", "Q")], desktop: true },
     ],
   },
 ];

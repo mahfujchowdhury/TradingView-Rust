@@ -15,7 +15,7 @@
  * Inbound time / dateRange land on the ACTIVE pane of the linked tab
  * (`chart-link-time` / `chart-link-range` window events); the tab's own layout
  * sync then spreads them. A linked tab that is not shown keeps the latest value
- * and applies it when it becomes active (opentrader does not mount hidden
+ * and applies it when it becomes active (candlecraft does not mount hidden
  * tabs).
  */
 import { createEffect, createRoot, createSignal } from "solid-js";

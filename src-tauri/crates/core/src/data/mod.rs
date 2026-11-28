@@ -14,11 +14,11 @@ pub mod ticker_case;
 pub mod trading_calendar;
 pub mod types;
 
-/// Folder of the disk caches: `OPENTRADER_CACHE_DIR` when set (a server next
-/// to a desktop app keeps its own), else `<user cache>/opentrader`.
+/// Folder of the disk caches: `CANDLECRAFT_CACHE_DIR` when set (a server next
+/// to a desktop app keeps its own), else `<user cache>/candlecraft`.
 pub fn cache_root() -> std::path::PathBuf {
-    match std::env::var_os("OPENTRADER_CACHE_DIR") {
+    match std::env::var_os("CANDLECRAFT_CACHE_DIR") {
         Some(dir) if !dir.is_empty() => dir.into(),
-        _ => dirs::cache_dir().unwrap_or_else(std::env::temp_dir).join("opentrader"),
+        _ => dirs::cache_dir().unwrap_or_else(std::env::temp_dir).join("candlecraft"),
     }
 }

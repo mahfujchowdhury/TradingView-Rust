@@ -12,7 +12,7 @@ export interface BollingerStopInputs {
   length: number;
   mult: number;
   source: string;
-  /** Plot options only (OpenTrader does not draw strategy plots). */
+  /** Plot options only (CandleCraft does not draw strategy plots). */
   showBands: boolean;
   showOffset: boolean;
   /** UNIX ms. */

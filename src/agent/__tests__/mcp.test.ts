@@ -3,7 +3,7 @@ import { AgentError, PROTOCOL_VERSIONS, handleMessage, type AgentServerDef } fro
 import { AGENT_PROMPTS, drawingToolsResource, libraryGuideResources } from "../guide";
 
 const server: AgentServerDef = {
-  name: "opentrader",
+  name: "candlecraft",
   version: () => "1.2.3",
   instructions: "Use get_chart first.",
   tools: [
@@ -24,7 +24,7 @@ const server: AgentServerDef = {
       },
     },
   ],
-  resources: () => [{ uri: "opentrader://x", name: "x", description: "X", mimeType: "text/plain", read: () => "hello" }],
+  resources: () => [{ uri: "candlecraft://x", name: "x", description: "X", mimeType: "text/plain", read: () => "hello" }],
   prompts: AGENT_PROMPTS,
 };
 
@@ -35,7 +35,7 @@ describe("agent MCP handler", () => {
   it("initializes with the asked protocol version when known, else the newest", async () => {
     const r = await call("initialize", { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "t", version: "1" } });
     expect(r.result.protocolVersion).toBe("2025-03-26");
-    expect(r.result.serverInfo).toMatchObject({ name: "opentrader", version: "1.2.3" });
+    expect(r.result.serverInfo).toMatchObject({ name: "candlecraft", version: "1.2.3" });
     expect(r.result.capabilities).toHaveProperty("tools");
     expect(r.result.instructions).toBe("Use get_chart first.");
     const newest = await call("initialize", { protocolVersion: "1999-01-01" });
@@ -60,9 +60,9 @@ describe("agent MCP handler", () => {
   });
 
   it("reads resources and prompts", async () => {
-    const read = await call("resources/read", { uri: "opentrader://x" });
-    expect(read.result.contents[0]).toEqual({ uri: "opentrader://x", mimeType: "text/plain", text: "hello" });
-    const missing = await call("resources/read", { uri: "opentrader://none" });
+    const read = await call("resources/read", { uri: "candlecraft://x" });
+    expect(read.result.contents[0]).toEqual({ uri: "candlecraft://x", mimeType: "text/plain", text: "hello" });
+    const missing = await call("resources/read", { uri: "candlecraft://none" });
     expect(missing.error.code).toBe(-32002);
     const prompt = await call("prompts/get", { name: "new_indicator", arguments: { idea: "RSI of volume" } });
     expect(prompt.result.messages[0].content.text).toContain("RSI of volume");
@@ -86,7 +86,7 @@ describe("agent guide resources", () => {
   it("gives the libraries' guides with SKILL.md first", () => {
     const guides = libraryGuideResources();
     for (const lib of ["oakscriptjs", "lightweight-charts-indicators", "lightweight-charts-drawing"]) {
-      const mine = guides.filter((g) => g.uri.startsWith(`opentrader://guides/${lib}/`));
+      const mine = guides.filter((g) => g.uri.startsWith(`candlecraft://guides/${lib}/`));
       // A library without a guide yet (older version installed) gives none.
       if (mine.length) expect(mine[0].uri.endsWith("/SKILL.md")).toBe(true);
       for (const g of mine) expect(String(g.read()).length).toBeGreaterThan(0);

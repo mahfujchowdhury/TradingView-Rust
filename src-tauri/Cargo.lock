@@ -508,6 +508,82 @@ dependencies = [
 ]
 
 [[package]]
+name = "candlecraft"
+version = "0.5.2"
+dependencies = [
+ "arboard",
+ "axum",
+ "base64 0.22.1",
+ "candlecraft-core",
+ "chrono",
+ "dotenvy",
+ "flate2",
+ "futures-util",
+ "getrandom 0.3.4",
+ "keyring",
+ "minisign-verify",
+ "reqwest 0.12.28",
+ "reqwest 0.13.4",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2",
+ "specta",
+ "specta-typescript",
+ "sysinfo",
+ "tar",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-deep-link",
+ "tauri-plugin-dialog",
+ "tauri-plugin-opener",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-store",
+ "tauri-plugin-updater",
+ "tauri-specta",
+ "tokio",
+ "zip",
+]
+
+[[package]]
+name = "candlecraft-core"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "chrono-tz",
+ "dirs",
+ "flate2",
+ "futures-util",
+ "percent-encoding",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "specta",
+ "tauri-specta",
+ "thiserror 2.0.18",
+ "tokio",
+ "tokio-socks",
+ "tokio-tungstenite 0.24.0",
+]
+
+[[package]]
+name = "candlecraft-server"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "candlecraft-core",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "tower-http",
+]
+
+[[package]]
 name = "cargo-platform"
 version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2982,82 +3058,6 @@ dependencies = [
  "libc",
  "pkg-config",
  "vcpkg",
-]
-
-[[package]]
-name = "opentrader"
-version = "0.5.2"
-dependencies = [
- "arboard",
- "axum",
- "base64 0.22.1",
- "chrono",
- "dotenvy",
- "flate2",
- "futures-util",
- "getrandom 0.3.4",
- "keyring",
- "minisign-verify",
- "opentrader-core",
- "reqwest 0.12.28",
- "reqwest 0.13.4",
- "rustls",
- "serde",
- "serde_json",
- "sha2",
- "specta",
- "specta-typescript",
- "sysinfo",
- "tar",
- "tauri",
- "tauri-build",
- "tauri-plugin-deep-link",
- "tauri-plugin-dialog",
- "tauri-plugin-opener",
- "tauri-plugin-single-instance",
- "tauri-plugin-store",
- "tauri-plugin-updater",
- "tauri-specta",
- "tokio",
- "zip",
-]
-
-[[package]]
-name = "opentrader-core"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "base64 0.22.1",
- "chrono",
- "chrono-tz",
- "dirs",
- "flate2",
- "futures-util",
- "percent-encoding",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "specta",
- "tauri-specta",
- "thiserror 2.0.18",
- "tokio",
- "tokio-socks",
- "tokio-tungstenite 0.24.0",
-]
-
-[[package]]
-name = "opentrader-server"
-version = "0.0.0"
-dependencies = [
- "axum",
- "futures-util",
- "opentrader-core",
- "serde",
- "serde_json",
- "tokio",
- "tower",
- "tower-http",
 ]
 
 [[package]]

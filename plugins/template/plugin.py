@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""OpenTrader plugin template: a data feed and a broker in one file, Python standard library only.
+"""CandleCraft plugin template: a data feed and a broker in one file, Python standard library only.
 
-It runs as it is against a simulated market and account, so you can see every part working in OpenTrader before
+It runs as it is against a simulated market and account, so you can see every part working in CandleCraft before
 you change anything. To make it yours, replace the `Source` class with calls to your data or broker API; the rest
 (connection, JSON-RPC, streaming) stays as it is. The protocol is described in plugins/PROTOCOL.md.
 
@@ -21,7 +21,7 @@ PLUGIN_ID = "template"  # the manifest's id
 PLUGIN_VERSION = "0.1.0"
 API = 2  # the Plugin API version this plugin speaks
 EXCHANGE = "TEMPLATE"  # the manifest's exchange: symbols show as TEMPLATE:EURUSD
-DEV_CONNECTION_FILE = "OpenTraderPlugins/template-dev.json"  # under {localAppData}, as in opentrader-plugin.dev.json
+DEV_CONNECTION_FILE = "CandleCraftPlugins/template-dev.json"  # under {localAppData}, as in candlecraft-plugin.dev.json
 
 
 # ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -317,7 +317,7 @@ class Source:
 
 
 # ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-# 2. The connection to OpenTrader. You should not need to change anything below.
+# 2. The connection to CandleCraft. You should not need to change anything below.
 # ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -331,10 +331,10 @@ def local_app_data():
 
 def connection():
     """Where to connect: the environment when the app started us, else the connection file (development)."""
-    addr = os.environ.get("OPENTRADER_PLUGIN_ADDR")
+    addr = os.environ.get("CANDLECRAFT_PLUGIN_ADDR")
     if addr:
         host, port = addr.rsplit(":", 1)
-        return host, int(port), os.environ["OPENTRADER_PLUGIN_ID"], os.environ["OPENTRADER_PLUGIN_TOKEN"]
+        return host, int(port), os.environ["CANDLECRAFT_PLUGIN_ID"], os.environ["CANDLECRAFT_PLUGIN_TOKEN"]
     path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(local_app_data(), DEV_CONNECTION_FILE)
     with open(path, encoding="utf-8") as f:
         c = json.load(f)
@@ -484,7 +484,7 @@ class Plugin:
             raise PluginError(welcome["error"].get("message", "refused"))
         self.sock.settimeout(None)
         self.alive = True
-        self.log(f"Connected to {welcome.get('result', {}).get('app', 'OpenTrader')} (Plugin API {welcome.get('result', {}).get('api')})")
+        self.log(f"Connected to {welcome.get('result', {}).get('app', 'CandleCraft')} (Plugin API {welcome.get('result', {}).get('api')})")
         self.push_state()
         with self.source.lock:
             lists = self.source.watchlists()
@@ -509,7 +509,7 @@ class Plugin:
     def run(self):
         """Connect. Started by the app, end when the connection ends (the app starts the program again when it
         wants it). Run by hand, connect again whenever the app closes the connection or is not there yet."""
-        started_by_app = "OPENTRADER_PLUGIN_ADDR" in os.environ
+        started_by_app = "CANDLECRAFT_PLUGIN_ADDR" in os.environ
         while True:
             try:
                 self.run_once()

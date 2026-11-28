@@ -11,7 +11,7 @@ describe("study settings file", () => {
   it("refuses other files", () => {
     expect(() => parseSettingsFile("not json")).toThrow("not a settings file");
     expect(() => parseSettingsFile(JSON.stringify({ format: "x", inputs: {} }))).toThrow("not a settings file");
-    expect(() => parseSettingsFile(JSON.stringify({ format: "opentrader-study-settings", version: 9, inputs: {} }))).toThrow("newer version");
+    expect(() => parseSettingsFile(JSON.stringify({ format: "candlecraft-study-settings", version: 9, inputs: {} }))).toThrow("newer version");
   });
   it("keeps the inputs the script still has, with the same type", () => {
     const config = [

@@ -220,7 +220,7 @@ export function recordLine(r: RecordTotals | undefined): string {
 
 async function gateway<T>(env: Env, path: string): Promise<T | null> {
   if (!env.GATEWAY_URL || !env.GATEWAY_TOKEN) return null;
-  const res = await fetch(`${env.GATEWAY_URL}${path}`, { headers: { authorization: `Bearer ${env.GATEWAY_TOKEN}`, "user-agent": "OpenTrader-Community" } });
+  const res = await fetch(`${env.GATEWAY_URL}${path}`, { headers: { authorization: `Bearer ${env.GATEWAY_TOKEN}`, "user-agent": "CandleCraft-Community" } });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`${path} answered ${res.status}`);
   return (await res.json()) as T;

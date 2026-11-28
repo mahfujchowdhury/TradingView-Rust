@@ -38,23 +38,23 @@ export function AgentsTab() {
     if (st() && n !== st()!.port) take(agentServer.setPort(n));
   };
   const setups = (s: AgentServerStatus) => [
-    { id: "claude", label: "Claude Code (terminal)", command: `claude mcp add --transport http opentrader ${s.url} --header "Authorization: Bearer ${s.token}"` },
+    { id: "claude", label: "Claude Code (terminal)", command: `claude mcp add --transport http candlecraft ${s.url} --header "Authorization: Bearer ${s.token}"` },
     // Claude Desktop only starts stdio servers from a command: mcp-remote bridges to the endpoint. The header comes
     // from env because npx on Windows can split an argument at its space.
     {
       id: "claude-desktop",
       label: "Claude Desktop (claude_desktop_config.json)",
-      note: "Needs Node.js. Add the opentrader entry to mcpServers, keeping the servers already there. Claude Desktop connects only when it starts: restart it once OpenTrader runs with coding agents allowed.",
+      note: "Needs Node.js. Add the candlecraft entry to mcpServers, keeping the servers already there. Claude Desktop connects only when it starts: restart it once CandleCraft runs with coding agents allowed.",
       command: JSON.stringify(
-        { mcpServers: { opentrader: { command: "npx", args: ["-y", "mcp-remote", s.url, "--header", "Authorization:${OT_AUTH}"], env: { OT_AUTH: `Bearer ${s.token}` } } } },
+        { mcpServers: { candlecraft: { command: "npx", args: ["-y", "mcp-remote", s.url, "--header", "Authorization:${OT_AUTH}"], env: { OT_AUTH: `Bearer ${s.token}` } } } },
         null,
         2,
       ),
     },
-    { id: "codex", label: "Codex (~/.codex/config.toml)", command: `[mcp_servers.opentrader]
+    { id: "codex", label: "Codex (~/.codex/config.toml)", command: `[mcp_servers.candlecraft]
 url = "${s.url}"
 http_headers = { "Authorization" = "Bearer ${s.token}" }` },
-    { id: "json", label: "Cursor and other agents (HTTP)", note: "Add the opentrader entry to mcpServers, keeping the servers already there.", command: JSON.stringify({ mcpServers: { opentrader: { type: "http", url: s.url, headers: { Authorization: `Bearer ${s.token}` } } } }, null, 2) },
+    { id: "json", label: "Cursor and other agents (HTTP)", note: "Add the candlecraft entry to mcpServers, keeping the servers already there.", command: JSON.stringify({ mcpServers: { candlecraft: { type: "http", url: s.url, headers: { Authorization: `Bearer ${s.token}` } } } }, null, 2) },
   ];
   return (
     <div class="app-settings-network app-settings-agents">
@@ -62,10 +62,10 @@ http_headers = { "Authorization" = "Bearer ${s.token}" }` },
         {(s) => (
           <>
             <Section label="CODING AGENTS">
-              <CheckField variant="settings" label="Allow coding agents to use OpenTrader" checked={s().enabled} onChange={() => take(agentServer.setEnabled(!s().enabled))} />
+              <CheckField variant="settings" label="Allow coding agents to use CandleCraft" checked={s().enabled} onChange={() => take(agentServer.setEnabled(!s().enabled))} />
               <div class="app-settings-note">
                 An agent such as Claude Code or Codex can then read your charts, add indicators, write and test scripts, run strategies and draw, on this
-                computer only. It cannot place orders. Anyone with the token below can do the same while OpenTrader runs.
+                computer only. It cannot place orders. Anyone with the token below can do the same while CandleCraft runs.
               </div>
             </Section>
             <Show when={s().error ?? error()}>

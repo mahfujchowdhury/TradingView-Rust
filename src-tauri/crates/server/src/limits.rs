@@ -1,14 +1,14 @@
 /*
  * Limits of a public server (web demo):
  *
- *   - API calls per visitor IP: a token bucket (OPENTRADER_RATE_PER_MIN calls
- *     a minute on average, bursts of OPENTRADER_RATE_BURST); over it the call
+ *   - API calls per visitor IP: a token bucket (CANDLECRAFT_RATE_PER_MIN calls
+ *     a minute on average, bursts of CANDLECRAFT_RATE_BURST); over it the call
  *     answers 429.
- *   - Visitors connected at once (OPENTRADER_MAX_CLIENTS): a new tab over the
+ *   - Visitors connected at once (CANDLECRAFT_MAX_CLIENTS): a new tab over the
  *     cap gets 503 "too many visitors" on its events connection, and the page
  *     says so.
  *   - Distinct symbols streamed for all visitors together
- *     (OPENTRADER_MAX_LIVE_SYMBOLS): a chart or watchlist subscription that
+ *     (CANDLECRAFT_MAX_LIVE_SYMBOLS): a chart or watchlist subscription that
  *     would add symbols over it answers 503 (the bars still load, without
  *     live updates).
  *
@@ -16,7 +16,7 @@
  * `X-Forwarded-For` when present, else the connection's address.
  */
 use axum::http::HeaderMap;
-use opentrader_core::sync::LockExt;
+use candlecraft_core::sync::LockExt;
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Mutex;
@@ -50,10 +50,10 @@ impl Limits {
 
     pub fn from_env() -> Self {
         Self::new(
-            env_usize("OPENTRADER_RATE_PER_MIN", 600),
-            env_usize("OPENTRADER_RATE_BURST", 120),
-            env_usize("OPENTRADER_MAX_CLIENTS", 500),
-            env_usize("OPENTRADER_MAX_LIVE_SYMBOLS", 2000),
+            env_usize("CANDLECRAFT_RATE_PER_MIN", 600),
+            env_usize("CANDLECRAFT_RATE_BURST", 120),
+            env_usize("CANDLECRAFT_MAX_CLIENTS", 500),
+            env_usize("CANDLECRAFT_MAX_LIVE_SYMBOLS", 2000),
         )
     }
 

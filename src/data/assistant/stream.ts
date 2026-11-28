@@ -68,7 +68,7 @@ export function finishedCalls(turn: Turn, prefix: string): ToolCall[] {
 }
 
 /** The tool calls a model writes in its text (`<tool_call>{"name", "arguments"}</tool_call>`, the chat template's
- *  form), when the server is not asked to read them: OpenTrader's small model with its short tool list. */
+ *  form), when the server is not asked to read them: CandleCraft's small model with its short tool list. */
 export function textToolCalls(content: string, prefix: string): { text: string; calls: ToolCall[] } {
   const calls: ToolCall[] = [];
   const text = content

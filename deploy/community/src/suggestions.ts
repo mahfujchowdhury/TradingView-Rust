@@ -164,7 +164,7 @@ export async function update(env: Env, user: User | null, id: string, body: any)
 async function github(env: Env, path: string, init: { method?: string; body?: unknown } = {}): Promise<Row> {
   const headers: Record<string, string> = {
     accept: "application/vnd.github+json",
-    "user-agent": "OpenTrader-Community",
+    "user-agent": "CandleCraft-Community",
     "x-github-api-version": "2022-11-28",
   };
   if (env.GITHUB_ISSUES_TOKEN) headers.authorization = `Bearer ${env.GITHUB_ISSUES_TOKEN}`;
@@ -184,7 +184,7 @@ export function statusOfIssue(issue: Row): SuggestionStatus {
 /** The issue's text: the suggestion, then where it came from and how many support it. */
 function issueBody(env: Env, row: Row): string {
   const n = row.useful_count ?? 0;
-  return `${str(row.body).trim()}\n\n---\nSuggested on the OpenTrader Community: ${env.PUBLIC_URL}/p/${row.id} (${n} supporter${n === 1 ? "" : "s"}).`;
+  return `${str(row.body).trim()}\n\n---\nSuggested on the CandleCraft Community: ${env.PUBLIC_URL}/p/${row.id} (${n} supporter${n === 1 ? "" : "s"}).`;
 }
 
 /**

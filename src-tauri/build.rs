@@ -35,9 +35,9 @@ fn main() {
 }
 
 /// Build date shown in Settings > About next to the version (`app_update::build_info`),
-/// as `YYYY-MM-DD` (UTC). `OPENTRADER_BUILD_DATE` overrides it.
+/// as `YYYY-MM-DD` (UTC). `CANDLECRAFT_BUILD_DATE` overrides it.
 fn build_date() {
-    const VAR: &str = "OPENTRADER_BUILD_DATE";
+    const VAR: &str = "CANDLECRAFT_BUILD_DATE";
     println!("cargo::rerun-if-env-changed={VAR}");
     if std::env::var_os(VAR).is_some() {
         return;

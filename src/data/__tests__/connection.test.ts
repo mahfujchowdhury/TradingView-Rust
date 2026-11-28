@@ -15,7 +15,7 @@ describe("isTransientError", () => {
     expect(isTransientError("bars: unknown ticker (NOT_FOUND)")).toBe(false);
     expect(isTransientError("bars: plan (NOT_ENTITLED)")).toBe(false);
     expect(isTransientError(new Error("unsupported resolution: 7T"))).toBe(false);
-    expect(isTransientError("bars: No gateway token in this build — rebuild with OPENTRADER_GATEWAY_TOKEN set (NETWORK)")).toBe(false);
+    expect(isTransientError("bars: No gateway token in this build — rebuild with CANDLECRAFT_GATEWAY_TOKEN set (NETWORK)")).toBe(false);
     expect(isTransientError(undefined)).toBe(false);
   });
 });

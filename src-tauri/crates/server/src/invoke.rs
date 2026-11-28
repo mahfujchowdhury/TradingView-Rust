@@ -1,7 +1,7 @@
 /*
  * `POST /api/invoke/<command>` — the desktop commands the web version needs,
  * with the arguments named as the bindings send them (camelCase). Their bodies
- * and argument structs are the core's (`opentrader_core::commands`), shared
+ * and argument structs are the core's (`candlecraft_core::commands`), shared
  * with the desktop app; what is left here is the web part: the client of a
  * call, its limits, and the HTTP status of an error. Commands of the desktop
  * shell (windows, updater, files, the alert engine) and the webhook relay are
@@ -15,11 +15,11 @@ use axum::extract::{ConnectInfo, Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use opentrader_core::commands::{self as core, args};
-use opentrader_core::data::types::SubscribeMsg;
-use opentrader_core::error::Error;
-use opentrader_core::sync::LockExt;
-use opentrader_core::history;
+use candlecraft_core::commands::{self as core, args};
+use candlecraft_core::data::types::SubscribeMsg;
+use candlecraft_core::error::Error;
+use candlecraft_core::sync::LockExt;
+use candlecraft_core::history;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use std::net::SocketAddr;
@@ -84,7 +84,7 @@ fn client_of(headers: &HeaderMap) -> Result<String, Fail> {
 }
 
 /// The symbols streamed for all visitors together stay under the cap
-/// (OPENTRADER_MAX_LIVE_SYMBOLS): `adding` for this client (replacing its
+/// (CANDLECRAFT_MAX_LIVE_SYMBOLS): `adding` for this client (replacing its
 /// chart `pane`, or its whole watchlist when `pane` is None).
 fn live_room(state: &Shared, client: &str, subs: &Arc<Mutex<Subs>>, adding: &[String], pane: Option<&str>) -> Result<(), Fail> {
     let max = state.limits.max_live_symbols;

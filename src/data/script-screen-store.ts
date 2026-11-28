@@ -11,7 +11,7 @@ import { createRoot, createSignal } from "solid-js";
 import * as kv from "./kv";
 import { isScriptInterval, type ScriptFilter, type ScriptInterval, type ScriptSort } from "./script-screen";
 
-/** Symbols scanned: an OpenTrader watchlist, or an index of the live table ("SPX"...). */
+/** Symbols scanned: an CandleCraft watchlist, or an index of the live table ("SPX"...). */
 export type ScriptSource = { kind: "watchlist"; id: string } | { kind: "index"; code: string };
 
 export type ScriptScreen = {

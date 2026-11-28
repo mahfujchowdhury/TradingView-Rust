@@ -121,7 +121,7 @@ export function ProfilePage(props: { name: string }) {
   const [data, { mutate }] = createResource(() => [props.name, me()?.user.name ?? ""] as const, ([n]) => api.profile(n));
   const [tab, setTab] = createSignal<Tab>("idea");
   const [error, setError] = createSignal<string | null>(null);
-  createEffect(() => { document.title = `${props.name} · OpenTrader Community`; });
+  createEffect(() => { document.title = `${props.name} · CandleCraft Community`; });
   const watch = async () => {
     const d = data();
     if (!d) return;

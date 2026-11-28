@@ -1,5 +1,5 @@
 /*
- * The OpenTrader gateway's implementation of the `DataProvider` traits.
+ * The CandleCraft gateway's implementation of the `DataProvider` traits.
  *
  * Thin forwarders to the `market_rest` / `quote_poll` / `market_stream`
  * functions — no fetch logic lives here. The per-session disk cache, daily

@@ -3,7 +3,7 @@
  * under the names the desktop app gives its files (`<16 hex of the content hash>.<ext>`), so a drawing or a note
  * stores only the name either way.
  */
-const DB = "opentrader-images";
+const DB = "candlecraft-images";
 const STORE = "images";
 /** A drawing image; a note's chart snapshot may be bigger (NOTE_MAX_BYTES). */
 const MAX_BYTES = 2_000_000;

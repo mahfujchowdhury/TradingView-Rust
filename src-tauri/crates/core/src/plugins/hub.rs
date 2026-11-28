@@ -256,7 +256,7 @@ impl Hub {
         let conn = self.inner.seq.fetch_add(1, Ordering::Relaxed);
         let (out, mut out_rx) = mpsc::unbounded_channel::<String>();
         let pending: Arc<Mutex<HashMap<u64, Reply>>> = Arc::new(Mutex::new(HashMap::new()));
-        let welcome = json!({ "jsonrpc": "2.0", "id": hello_id, "result": { "app": "OpenTrader", "api": API_VERSION } });
+        let welcome = json!({ "jsonrpc": "2.0", "id": hello_id, "result": { "app": "CandleCraft", "api": API_VERSION } });
         let _ = out.send(welcome.to_string());
         let (close, mut closed) = oneshot::channel::<()>();
         // A second connection of the same plugin replaces the first (whose `close` drops).
@@ -314,13 +314,13 @@ impl Hub {
         let hello: Hello = serde_json::from_value(params).map_err(|e| (id.clone(), format!("hello: {e}")))?;
         let allowed = self.inner.allowed.locked().get(&hello.plugin).cloned();
         let Some(allowed) = allowed else {
-            return Err((id, format!("The plugin {} is not installed or not enabled in OpenTrader", hello.plugin)));
+            return Err((id, format!("The plugin {} is not installed or not enabled in CandleCraft", hello.plugin)));
         };
         if !same(token.as_bytes(), allowed.token.as_bytes()) {
-            return Err((id, "Wrong token: reinstall or re-enable the plugin in OpenTrader".into()));
+            return Err((id, "Wrong token: reinstall or re-enable the plugin in CandleCraft".into()));
         }
         if hello.api == 0 || hello.api > API_VERSION {
-            return Err((id, format!("Plugin API {} is not supported (OpenTrader speaks {API_VERSION})", hello.api)));
+            return Err((id, format!("Plugin API {} is not supported (CandleCraft speaks {API_VERSION})", hello.api)));
         }
         Ok(hello)
     }

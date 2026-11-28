@@ -41,9 +41,9 @@ if (now && before) {
 const range = previous ? `${previous}..${tag}` : tag;
 const subjects = sh(`git log ${range} --no-merges --format=%s`)
   .split("\n")
-  .filter((s) => s && !/^OpenTrader \d+\.\d+\.\d+$/.test(s))
+  .filter((s) => s && !/^CandleCraft \d+\.\d+\.\d+$/.test(s))
   .filter((s) => !/tradingview|\btv\b/i.test(s));
 if (subjects.length) lines.push("### Changes", "", ...subjects.map((s) => `- ${s}`), "");
 
-lines.push("See the assets below to download and install OpenTrader.");
+lines.push("See the assets below to download and install CandleCraft.");
 process.stdout.write(lines.join("\n") + "\n");

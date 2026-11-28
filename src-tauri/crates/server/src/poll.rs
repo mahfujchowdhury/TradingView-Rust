@@ -7,11 +7,11 @@
  * first. A session not polled for `LEASE` ends like a closed WebSocket.
  *
  * `wait=0` answers at once (the tab's first call, before it subscribes). The
- * `x-opentrader-session: new` header tells the tab that its subscriptions were
+ * `x-candlecraft-session: new` header tells the tab that its subscriptions were
  * dropped (the server restarted, or the lease ended) and must be sent again.
  */
 use crate::clients::{valid_id, Outgoing};
-use opentrader_core::sync::LockExt;
+use candlecraft_core::sync::LockExt;
 use crate::{client_gone, origin_ok, Shared};
 use axum::extract::{Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
@@ -94,7 +94,7 @@ pub async fn handle(State(state): State<Shared>, Query(q): Query<PollQuery>, hea
     let body = format!("[{}]", events.iter().map(|e| e.text.as_str()).collect::<Vec<_>>().join(","));
     let mut res = ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "no-store")], body).into_response();
     if new {
-        res.headers_mut().insert("x-opentrader-session", header::HeaderValue::from_static("new"));
+        res.headers_mut().insert("x-candlecraft-session", header::HeaderValue::from_static("new"));
     }
     res
 }

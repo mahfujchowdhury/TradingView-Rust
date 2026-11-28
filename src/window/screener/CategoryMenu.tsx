@@ -6,7 +6,7 @@
  * Search lists the matching items of every category.
  *
  * Only catalog columns the backend serves are listed (`has`), so the counts
- * are OpenTrader's, not the reference app's.
+ * are CandleCraft's, not the reference app's.
  * Column setup: a column with a choice of params opens a configuration view
  * (param selects + "Add column") before it is added.
  */

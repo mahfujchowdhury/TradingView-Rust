@@ -325,7 +325,7 @@ export function ScreenerPanel(props: Props) {
   const setColumns = (fn: (cols: ColumnRef[]) => ColumnRef[]) =>
     screenerStore.update((s) => ({ ...s, customColumns: fn([...activeColumns(s)]), activeColumnSetId: CUSTOM_SET_ID }));
 
-  // Flags of the rows = flags of the symbols in the OpenTrader watchlists.
+  // Flags of the rows = flags of the symbols in the CandleCraft watchlists.
   const flags = createMemo(() => {
     // Symbol flags (one per symbol), keyed by ticker for the scan rows.
     const m = new Map<string, FlagColor>();

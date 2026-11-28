@@ -112,7 +112,7 @@ export function TickerPage(props: { ticker: string }) {
   const [view, { mutate }] = createResource(() => [props.ticker, me()?.user.name ?? ""] as const, ([t]) => api.ticker(t));
   const [bars] = createResource(() => props.ticker, (t) => api.tickerBars(t).then((r) => r.bars).catch(() => [] as Bar[]));
   const [error, setError] = createSignal<string | null>(null);
-  createEffect(() => { document.title = `${props.ticker} · OpenTrader Community`; });
+  createEffect(() => { document.title = `${props.ticker} · CandleCraft Community`; });
   const follow = async () => {
     const v = view();
     if (!v) return;
@@ -250,7 +250,7 @@ export function TickerPage(props: { ticker: string }) {
 
 /** General: posts about no one ticker. */
 export function GeneralPage() {
-  createEffect(() => { document.title = "General · OpenTrader Community"; });
+  createEffect(() => { document.title = "General · CandleCraft Community"; });
   return (
     <>
       <div class="cs-tickerhead">

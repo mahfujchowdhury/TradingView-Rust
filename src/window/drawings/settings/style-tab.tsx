@@ -426,7 +426,7 @@ export function styleTab(cx: SettingsCx): JSX.Element {
       case "pitchforkExtend":
         return <CheckField variant="drawing" checked={!!st().extendLines} onChange={(v) => patchStyle({ extendLines: v })} label="Extend lines" />;
       // Pitchfork "Style": Original / Schiff / Modified Schiff / Inside
-      // (one tool in the UI; OpenTrader switches between its four pitchfork
+      // (one tool in the UI; CandleCraft switches between its four pitchfork
       // kinds).
       case "pitchforkStyle":
         return (

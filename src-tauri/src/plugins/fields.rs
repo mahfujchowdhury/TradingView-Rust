@@ -6,7 +6,7 @@
  */
 use super::data::{self, Route};
 use super::Plugins;
-use opentrader_core::sync::LockExt;
+use candlecraft_core::sync::LockExt;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::Mutex;

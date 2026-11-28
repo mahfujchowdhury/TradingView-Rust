@@ -24,7 +24,7 @@
  *    rule's webhook, not announced).
  *
  * The evaluation itself (`Rule`, `RuleState`, `Engine`) is pure
- * (`opentrader_core::alerts::engine`); this file feeds it and emits its fires.
+ * (`candlecraft_core::alerts::engine`); this file feeds it and emits its fires.
  */
 use crate::data::provider::Provider;
 use crate::data::symbol::SymbolRef;
@@ -37,9 +37,9 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, State};
 use tauri_specta::Event;
 
-use opentrader_core::alerts::engine::{Engine, EngineGrid, EngineRule, Fire};
-use opentrader_core::files;
-use opentrader_core::sync::LockExt;
+use candlecraft_core::alerts::engine::{Engine, EngineGrid, EngineRule, Fire};
+use candlecraft_core::files;
+use candlecraft_core::sync::LockExt;
 
 const FILE: &str = "alert-engine.json";
 const SAVE_EVERY: Duration = Duration::from_secs(30);
@@ -90,7 +90,7 @@ pub struct AlertEngineInfo {
 }
 
 fn now_sec() -> f64 {
-    opentrader_core::clock::now_ms() / 1000.0
+    candlecraft_core::clock::now_ms() / 1000.0
 }
 
 /// Create the engine with what the previous run saved. Call from `setup`.

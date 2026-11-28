@@ -19,7 +19,7 @@ const SCRIPT = `(async () => {
   const box = document.getElementById("pay");
   const say = (text) => { box.textContent = text; };
   // The app's dialog; the message says only that the payment page ended.
-  const tell = (event) => { if (parent !== window) parent.postMessage({ type: "opentrader-billing", event }, "*"); };
+  const tell = (event) => { if (parent !== window) parent.postMessage({ type: "candlecraft-billing", event }, "*"); };
   const secret = decodeURIComponent(location.hash.slice(1));
   // Not left in the address, where a reload after the payment would open it again.
   history.replaceState(null, "", location.pathname);
@@ -46,7 +46,7 @@ const SCRIPT = `(async () => {
 export function payPage(env: Env): Response {
   const key = env.STRIPE_PUBLISHABLE_KEY ?? "";
   if (!/^pk_(test|live)_[A-Za-z0-9]+$/.test(key)) return new Response("Not available.", { status: 404 });
-  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>OpenTrader</title>
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>CandleCraft</title>
 <style>html,body{margin:0;background:#fff;color:#131722;font:14px system-ui,sans-serif}#pay{min-height:200px;padding:8px}</style>
 <script src="${STRIPE_JS}"></script></head><body><div id="pay">…</div><script id="pay-script" src="/billing/pay.js" data-key="${key}" defer></script></body></html>`;
   const ancestors = [...APP_ORIGINS, ...env.ALLOWED_ORIGINS.split(",").map((o) => o.trim()).filter(Boolean)].join(" ");

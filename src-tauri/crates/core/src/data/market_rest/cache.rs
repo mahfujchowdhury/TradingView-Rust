@@ -15,7 +15,7 @@ use std::sync::OnceLock;
 // The REST aggregate path (minute fast path + second bars + scroll-back) was
 // the one market-data route with no caching: every intraday/second symbol or
 // interval switch re-hit the network. We now persist *closed* sessions per
-// (ticker, timespan, mult, date) under `<cache_dir>/opentrader/rest_aggs/…`
+// (ticker, timespan, mult, date) under `<cache_dir>/candlecraft/rest_aggs/…`
 // and only ever re-fetch the live tail.
 //
 // Glitch-safety rests on one rule: a session strictly before today's (UTC) date

@@ -22,7 +22,7 @@ import { translateAs, translateWith } from "../../i18n/translator";
 
 /** The web version (`vite --mode web`): its title bar links to the desktop app. */
 const WEB_BUILD = import.meta.env.MODE === "web";
-const DESKTOP_DOWNLOAD_URL = "https://opentrader.markets/download.html";
+const DESKTOP_DOWNLOAD_URL = "https://candlecraft.markets/download.html";
 /** When the live data beta was first told (ms; src/data/kv.ts), and when a signed-out user was reminded of it. */
 const BETA_TOLD = "ot:live-beta-told";
 const BETA_REMINDED = "ot:live-beta-reminded";

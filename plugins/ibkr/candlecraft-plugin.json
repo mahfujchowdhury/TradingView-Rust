@@ -2,12 +2,12 @@
   "id": "ibkr",
   "name": "Interactive Brokers",
   "version": "0.6.1",
-  "publisher": "OpenTrader",
-  "description": "Your Interactive Brokers account in OpenTrader, through IB Gateway or TWS or by logging in directly (beta): balances, positions, orders and trading from the charts, and IBKR: chart symbols with the broker's own data (US stocks and funds, forex, futures).",
+  "publisher": "CandleCraft",
+  "description": "Your Interactive Brokers account in CandleCraft, through IB Gateway or TWS or by logging in directly (beta): balances, positions, orders and trading from the charts, and IBKR: chart symbols with the broker's own data (US stocks and funds, forex, futures).",
   "api": 3,
   "provides": ["datafeed", "broker"],
   "exchange": "IBKR",
-  "runtime": { "type": "process", "entry": "opentrader-ibkr.exe", "args": [] },
+  "runtime": { "type": "process", "entry": "candlecraft-ibkr.exe", "args": [] },
   "settings": [
     { "key": "connection", "label": "Connection", "type": "select", "default": "gateway",
       "options": [
@@ -39,13 +39,13 @@
         { "value": "phone", "label": "IBKR Mobile on my phone" },
         { "value": "code", "label": "A code I type" }
       ],
-      "help": "How you confirm a live login: approve it in IBKR Mobile, or type the code OpenTrader asks for (security code card, authenticator, code sent by text). After a login, the plugin keeps a restart token in its data folder: the daily reconnection and the next starts need neither the password nor the approval for a few days." },
+      "help": "How you confirm a live login: approve it in IBKR Mobile, or type the code CandleCraft asks for (security code card, authenticator, code sent by text). After a login, the plugin keeps a restart token in its data folder: the daily reconnection and the next starts need neither the password nor the approval for a few days." },
     { "key": "server", "label": "Login server", "type": "text", "default": "cdc1.ibllc.com", "when": { "connection": ["direct"] },
       "help": "Keep the default: the broker sends the login on to your account's server." },
     { "key": "clientId", "label": "Client ID", "type": "number", "default": "17",
-      "help": "Any number another API program connected to the same account does not use. Orders keep it: change it and the orders placed before can no longer be changed from OpenTrader." }
+      "help": "Any number another API program connected to the same account does not use. Orders keep it: change it and the orders placed before can no longer be changed from CandleCraft." }
   ],
-  "setup": "Setup guide: https://opentrader.markets/plugin-interactive-brokers.html",
-  "homepage": "https://opentrader.markets/plugin-interactive-brokers.html",
+  "setup": "Setup guide: https://candlecraft.markets/plugin-interactive-brokers.html",
+  "homepage": "https://candlecraft.markets/plugin-interactive-brokers.html",
   "platforms": ["windows"]
 }

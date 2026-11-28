@@ -1,6 +1,6 @@
 /*
  * The Plugin API's broker shapes (plugins/PROTOCOL.md, "Broker plugins"), the same JSON as the app's
- * `opentrader_core::plugins::broker`. Copied rather than shared so the plugin builds without the app's crates.
+ * `candlecraft_core::plugins::broker`. Copied rather than shared so the plugin builds without the app's crates.
  */
 use serde::{Deserialize, Serialize};
 

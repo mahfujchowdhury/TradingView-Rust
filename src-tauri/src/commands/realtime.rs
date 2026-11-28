@@ -6,10 +6,10 @@
  * its previous state to emit the minimal subscribe / unsubscribe frames. The
  * frontend just declares its desired state — which provider/transport backs the
  * handle (REST poll vs WebSocket) is invisible here. The symbol clean-up is
- * shared with the web server (`opentrader_core::commands`).
+ * shared with the web server (`candlecraft_core::commands`).
  */
 use crate::data::types::{SubscribeMsg, WsHandle};
-use opentrader_core::commands as core;
+use candlecraft_core::commands as core;
 use tauri::State;
 
 /// Chart slots are owner-keyed "<window label>:<pane id>" so multi-pane

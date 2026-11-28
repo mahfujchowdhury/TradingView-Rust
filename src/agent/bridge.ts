@@ -14,7 +14,7 @@ export function createAgentServer(host: AgentHost): AgentServerDef {
   let version = "";
   void buildInfo().then((i) => (version = i?.version ?? ""));
   return {
-    name: "opentrader",
+    name: "candlecraft",
     version: () => version || "0",
     instructions: AGENT_INSTRUCTIONS,
     tools: createAgentTools(host),

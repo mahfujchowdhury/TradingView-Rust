@@ -106,7 +106,7 @@ export function Home() {
             when={me()}
             fallback={<p class="cs-note"><a href={signInPath()} onClick={go(signInPath())}>Sign in</a> to see what's new on your tickers.</p>}
           >
-            <For each={view()?.my_tickers ?? []} fallback={<p class="cs-note">No tickers yet. Add them from a ticker's page, or sync your watchlist in the OpenTrader app.</p>}>
+            <For each={view()?.my_tickers ?? []} fallback={<p class="cs-note">No tickers yet. Add them from a ticker's page, or sync your watchlist in the CandleCraft app.</p>}>
               {(t) => (
                 <a class="cs-row-link" href={communityHref(t.id)} onClick={go(communityHref(t.id))}>
                   <span class="cs-strong">{tickerName(t.id)}</span>
@@ -114,7 +114,7 @@ export function Home() {
                 </a>
               )}
             </For>
-            <a class="cs-small-link" href="/tickers" onClick={go("/tickers")}>Edit list — synced from OpenTrader</a>
+            <a class="cs-small-link" href="/tickers" onClick={go("/tickers")}>Edit list — synced from CandleCraft</a>
           </Show>
         </section>
         <section>
@@ -191,7 +191,7 @@ export function Home() {
         </section>
         <section>
           <h5>Suggestions</h5>
-          <div class="cs-note">What members want next in OpenTrader.</div>
+          <div class="cs-note">What members want next in CandleCraft.</div>
           <For each={[...(view()?.suggestions?.open ?? []), ...(view()?.suggestions?.shipped ?? [])]} fallback={<div class="cs-ruled-row cs-fog">No suggestion yet.</div>}>
             {(s) => (
               <a class="cs-ruled-row cs-q" href={`/p/${s.id}`} onClick={go(`/p/${s.id}`)}>

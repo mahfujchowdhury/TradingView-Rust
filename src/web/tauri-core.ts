@@ -1,6 +1,6 @@
 /*
  * Web build stand-in for `@tauri-apps/api/core` (aliased in vite.config.ts).
- * `invoke` sends a command to the OpenTrader server, except the few the desktop
+ * `invoke` sends a command to the CandleCraft server, except the few the desktop
  * backend answers from the machine itself, which the browser answers here.
  * The rest of the module is the original (other packages import from it).
  */

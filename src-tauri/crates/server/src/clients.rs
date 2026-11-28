@@ -4,14 +4,14 @@
  * the bars and quotes of the symbols it subscribed, the screener updates while
  * it has a screener panel open, and everything else.
  */
-use opentrader_core::host::Host;
-use opentrader_core::sync::LockExt;
+use candlecraft_core::host::Host;
+use candlecraft_core::sync::LockExt;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use tokio::sync::broadcast;
 
 /// Request header naming the calling client (browser tab).
-pub const CLIENT_HEADER: &str = "x-opentrader-client";
+pub const CLIENT_HEADER: &str = "x-candlecraft-client";
 
 /// Events kept for a slow client before it misses some.
 const EVENT_BUFFER: usize = 1024;

@@ -1,10 +1,10 @@
 [package]
-name = "opentrader-core"
+name = "candlecraft-core"
 version = "0.0.0"
-description = "OpenTrader: market data, screener and alert logic shared by the desktop app and the web server"
-authors = ["OpenTrader contributors"]
+description = "CandleCraft: market data, screener and alert logic shared by the desktop app and the web server"
+authors = ["CandleCraft contributors"]
 license = "MIT"
-repository = "https://github.com/deepentropy/opentrader"
+repository = "https://github.com/mahfujchowdhury/TradingView-Rust"
 edition = "2021"
 publish = false
 

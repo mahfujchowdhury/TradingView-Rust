@@ -11,7 +11,7 @@ import { go, navigate, route } from "./router";
 import { SEARCH_ICON, initials, signInPath } from "./ui";
 import icon from "../../docs/assets/site/icon-64.png";
 
-export const RULES_URL = "https://opentrader.markets/community-rules.html";
+export const RULES_URL = "https://candlecraft.markets/community-rules.html";
 
 export function Brand() {
   return (

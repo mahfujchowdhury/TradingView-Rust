@@ -1,6 +1,6 @@
 /*
  * Chart links (#350). The web version opened on `/chart/?symbol=NASDAQ:ARRY&interval=60` shows that symbol and
- * interval on the charts of its tab; the desktop app opens `opentrader://chart?symbol=…&interval=…`, and a web chart
+ * interval on the charts of its tab; the desktop app opens `candlecraft://chart?symbol=…&interval=…`, and a web chart
  * link pasted in "Open link from clipboard", in a new tab (the reference app opens a link in a new tab). The tab
  * menu's "Copy link" gives the web link of the tab's chart. A link may also add one of the app's strategies with its
  * inputs (`&study=strategy:<key>&inputs={…}`): a backtest post of the community opens so.
@@ -10,7 +10,7 @@ import { parseInterval } from "./interval";
 export type ChartLink = { symbol: string; interval?: string; study?: string; inputs?: Record<string, number | string | boolean> };
 
 /** The public web version: the links the desktop app copies open there. */
-export const WEB_APP_URL = "https://demo.opentrader.markets";
+export const WEB_APP_URL = "https://demo.candlecraft.markets";
 
 const WEB = import.meta.env.MODE === "web";
 
@@ -76,7 +76,7 @@ export function chartLinkOf(search: string | URLSearchParams): ChartLink | null 
   return link;
 }
 
-/** The chart link of a link the app opens: `opentrader://chart?…`, or a chart page of the web version
+/** The chart link of a link the app opens: `candlecraft://chart?…`, or a chart page of the web version
  *  (`<site>/chart/?…` or `<site>/?symbol=…`); null for anything else. */
 export function chartLinkOfUrl(text: string, sites: readonly string[] = [chartLinkSite()]): ChartLink | null {
   let url: URL;
@@ -85,7 +85,7 @@ export function chartLinkOfUrl(text: string, sites: readonly string[] = [chartLi
   } catch {
     return null;
   }
-  if (url.protocol === "opentrader:") {
+  if (url.protocol === "candlecraft:") {
     if (url.host.toLowerCase() !== "chart" || !["", "/"].includes(url.pathname)) return null;
   } else if (!sites.some((s) => s.toLowerCase() === url.origin.toLowerCase()) || !["/", "/chart", "/chart/"].includes(url.pathname)) {
     return null;

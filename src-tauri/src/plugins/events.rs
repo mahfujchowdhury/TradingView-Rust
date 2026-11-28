@@ -9,8 +9,8 @@
 use super::data::{self, Route};
 use super::Plugins;
 use chrono::NaiveDate;
-use opentrader_core::plugins::hub::PluginError;
-use opentrader_core::sync::LockExt;
+use candlecraft_core::plugins::hub::PluginError;
+use candlecraft_core::sync::LockExt;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};

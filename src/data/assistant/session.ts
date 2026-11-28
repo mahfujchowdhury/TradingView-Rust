@@ -1,5 +1,5 @@
 /*
- * The AI assistant's chats and its agent loop. A message goes to OpenTrader's model (on this computer, local_model.rs)
+ * The AI assistant's chats and its agent loop. A message goes to CandleCraft's model (on this computer, local_model.rs)
  * with the short tool list it was trained with; the tool calls it writes run in this window with the app's agent tools
  * (the same ones the MCP server gives coding agents, src/agent/), their results go back, until the model answers in
  * words. A tool that deletes something waits for the user's go-ahead.

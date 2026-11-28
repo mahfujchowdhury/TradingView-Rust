@@ -1,6 +1,6 @@
-# Writing an OpenTrader plugin
+# Writing an CandleCraft plugin
 
-A plugin brings your own market data, your broker account, or both into OpenTrader. It is a small program that runs
+A plugin brings your own market data, your broker account, or both into CandleCraft. It is a small program that runs
 next to the app and talks to it over a local connection. You write it, you publish it from your own repository, and
 users install it from **Settings > Plugins > Install from file**.
 
@@ -11,8 +11,8 @@ class with calls to your own API.
 | File | What it is |
 |---|---|
 | `plugin.py` | The plugin. Python 3.9+, standard library only. Part 1 is the `Source` class you replace; part 2 is the connection, which you keep. |
-| `opentrader-plugin.json` | The manifest of the package you publish: the app starts the built program. |
-| `opentrader-plugin.dev.json` | The manifest you use while developing: you start `plugin.py` yourself. |
+| `candlecraft-plugin.json` | The manifest of the package you publish: the app starts the built program. |
+| `candlecraft-plugin.dev.json` | The manifest you use while developing: you start `plugin.py` yourself. |
 | `build.py` | Builds both packages into `dist/`. |
 
 The full protocol is in [`../PROTOCOL.md`](../PROTOCOL.md). This guide is the short path through it.
@@ -29,10 +29,10 @@ The full protocol is in [`../PROTOCOL.md`](../PROTOCOL.md). This guide is the sh
 ## 2. Develop with the app running
 
 1. Build the development package: `python build.py dev`.
-2. In OpenTrader, **Settings > Plugins > Install from file**, pick `dist/<id>-dev.zip` and enable it. The app warns
-   that the package is not verified: that is expected for any plugin outside OpenTrader's own catalog.
+2. In CandleCraft, **Settings > Plugins > Install from file**, pick `dist/<id>-dev.zip` and enable it. The app warns
+   that the package is not verified: that is expected for any plugin outside CandleCraft's own catalog.
 3. Run `python plugin.py` in a terminal. It reads where to connect from the file the app writes
-   (`{localAppData}/OpenTraderPlugins/template-dev.json`; change the path in both the dev manifest and
+   (`{localAppData}/CandleCraftPlugins/template-dev.json`; change the path in both the dev manifest and
    `DEV_CONNECTION_FILE`), says hello, and stays connected. Stop it and start it again as often as you like: the
    app takes the new connection.
 4. Check it in the app:
@@ -94,7 +94,7 @@ PROTOCOL.md.
    sha256 `build.py` prints. Users install it with **Install from file**; installing a newer version replaces the
    older one and keeps its settings.
 
-Your plugin stays yours: OpenTrader's catalog lists only the plugins the OpenTrader team ships, and packages from
+Your plugin stays yours: CandleCraft's catalog lists only the plugins the CandleCraft team ships, and packages from
 anywhere else install as *not verified*.
 
 ## 5. Before you publish

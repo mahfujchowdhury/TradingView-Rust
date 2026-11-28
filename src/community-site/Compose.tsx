@@ -1,7 +1,7 @@
 /*
  * New post: what kind it is, the ticker (or General) and title; an idea's
  * levels (locked once posted), its reward:risk and trigger; the text; a
- * chart snapshot sent from the OpenTrader app. Right: what's still missing,
+ * chart snapshot sent from the CandleCraft app. Right: what's still missing,
  * the post as the feed shows it, Post / Save draft. The draft is kept on
  * this device as it is written.
  */
@@ -242,8 +242,8 @@ export function Compose(props: { to: string | null; type: string | null }) {
 
             <div>
               <div class="cs-step-row">
-                <span class="cs-step">{n(4)} · Chart — from your OpenTrader workspace</span>
-                <button type="button" class="cs-link-btn" onClick={() => setHowto((h) => !h)}>Take a new snapshot in OpenTrader</button>
+                <span class="cs-step">{n(4)} · Chart — from your CandleCraft workspace</span>
+                <button type="button" class="cs-link-btn" onClick={() => setHowto((h) => !h)}>Take a new snapshot in CandleCraft</button>
               </div>
               <Show when={howto()}><p class="cs-note">{SNAPSHOT_HOWTO} It shows here.</p></Show>
               <SnapshotPicker selected={d().snapshot} onSelect={(id) => set("snapshot", id)} />

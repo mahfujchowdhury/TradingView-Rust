@@ -5,7 +5,7 @@
  * The frontend gets it from the accounts server (deploy/community,
  * `POST /auth/pass`, for a signed-in account on the paid plan), hands it here
  * and renews it before it expires (15 min). While there is one, market REST
- * calls send it as `X-OpenTrader-Pass` (bars and snapshots come real-time),
+ * calls send it as `X-CandleCraft-Pass` (bars and snapshots come real-time),
  * and the market stream connects to the real-time route with it and renews it
  * on the open socket. No pass: the free tier, delayed data, as before.
  *
@@ -24,9 +24,9 @@ use std::sync::OnceLock;
 use tokio::sync::watch;
 
 /// The REST header of the pass (the gateway's `PASS_HEADER`).
-pub const HEADER: &str = "X-OpenTrader-Pass";
+pub const HEADER: &str = "X-CandleCraft-Pass";
 /// The REST header of the stream session's key (the gateway's `SESSION_HEADER`).
-pub const SESSION_HEADER: &str = "X-OpenTrader-Session";
+pub const SESSION_HEADER: &str = "X-CandleCraft-Session";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pass {

@@ -47,7 +47,7 @@ export type EmbedHighlight = { from: EmbedTime; to: EmbedTime; color?: string; l
 export const MAX_MARKERS = 500;
 export const MAX_HIGHLIGHTS = 50;
 
-/** Colours and font of the page around the embed (its `--opentrader-*` CSS properties). */
+/** Colours and font of the page around the embed (its `--candlecraft-*` CSS properties). */
 export type EmbedColors = Partial<Record<"background" | "text" | "accent" | "up" | "down" | "border" | "font", string>>;
 const COLOR_KEYS = ["background", "text", "accent", "up", "down", "border"] as const;
 

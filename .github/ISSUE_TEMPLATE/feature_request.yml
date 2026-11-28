@@ -11,7 +11,7 @@ body:
         - **Describe the behaviour, not the code:** what you see and do in the app. Leave implementation plans out unless you are sending the change yourself.
         - **Show it:** a screenshot of another app doing it, or a sketch, saves a round of questions.
 
-        Please search the [open issues](https://github.com/deepentropy/opentrader/issues) first: if it is there, add a 👍 or a comment instead.
+        Please search the [open issues](https://github.com/mahfujchowdhury/TradingView-Rust/issues) first: if it is there, add a 👍 or a comment instead.
 
   - type: textarea
     id: problem

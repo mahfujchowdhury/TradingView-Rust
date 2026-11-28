@@ -1,5 +1,5 @@
 {
-  "name": "opentrader",
+  "name": "candlecraft",
   "version": "0.5.2",
   "description": "Free, open-source desktop charting and trading app (Rust + SolidJS).",
   "private": true,
@@ -26,10 +26,10 @@
     "i18n:walk": "node scripts/i18n-walk.mjs"
   },
   "license": "MIT",
-  "author": "OpenTrader contributors",
+  "author": "CandleCraft contributors",
   "repository": {
     "type": "git",
-    "url": "https://github.com/deepentropy/opentrader.git"
+    "url": "https://github.com/mahfujchowdhury/TradingView-Rust.git"
   },
   "config": {
     "drawingRef": "v0.11.1"

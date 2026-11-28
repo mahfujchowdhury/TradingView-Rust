@@ -7,7 +7,7 @@
   "api": 2,
   "provides": ["datafeed", "broker"],
   "exchange": "TEMPLATE",
-  "runtime": { "type": "external", "connectionFile": "{localAppData}/OpenTraderPlugins/template-dev.json" },
+  "runtime": { "type": "external", "connectionFile": "{localAppData}/CandleCraftPlugins/template-dev.json" },
   "settings": [
     { "key": "apiKey", "label": "API key", "type": "text", "default": "" }
   ]

@@ -1,7 +1,7 @@
 /*
  * The posting API: the project's replies and posts from a script of ours
  * (scripts/bot.mjs) with the key BOT_TOKEN, never from a page. They are written
- * as OpenTrader-bot (a labelled account, never passed off as a member), or as
+ * as CandleCraft-bot (a labelled account, never passed off as a member), or as
  * one of the accounts API_AUTHORS lists (`as`: its name), the project's own.
  * The members' rules apply: limits, locked posts, repeated texts; an account
  * changes or deletes only what it wrote.

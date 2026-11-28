@@ -1,10 +1,10 @@
 /*
- * The AI assistant panel's connection to OpenTrader's model, which runs on this computer (local_model.rs: its llama.cpp
+ * The AI assistant panel's connection to CandleCraft's model, which runs on this computer (local_model.rs: its llama.cpp
  * server on 127.0.0.1, started with the first chat). A chat streams the server's events to the window as they come
  * (a Channel); the window runs the agent loop and the tools (src/data/assistant/).
  */
-use opentrader_core::net::SharedClient;
-use opentrader_core::sync::LockExt;
+use candlecraft_core::net::SharedClient;
+use candlecraft_core::sync::LockExt;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::Duration;

@@ -12,7 +12,7 @@
 
 // Landing pages: pick the visitor's installer and show the latest release details.
 (function () {
-  // Installer names carry the version (OpenTrader_0.5.1_windows_x64-setup.exe): each file is found by its end.
+  // Installer names carry the version (CandleCraft_0.5.1_windows_x64-setup.exe): each file is found by its end.
   var FILES = {
     "windows-exe": /_windows_x64-setup\.exe$/,
     "windows-msi": /_windows_x64\.msi$/,
@@ -60,7 +60,7 @@
   // "latest" release may be one of them. Version, date, sizes and direct links; the static text and the
   // links to the release page stay if this fails.
   if (!document.querySelector("[data-version], [data-file], [data-download]")) return;
-  fetch("https://api.github.com/repos/deepentropy/opentrader/releases?per_page=30")
+  fetch("https://api.github.com/repos/mahfujchowdhury/TradingView-Rust/releases?per_page=30")
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (list) {
       var rel = (list || []).filter(function (r) { return !r.draft && !r.prerelease && /^v\d+\.\d+\.\d+$/.test(r.tag_name); })[0];

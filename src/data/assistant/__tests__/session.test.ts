@@ -127,7 +127,7 @@ describe("assistant agent loop", () => {
     const id = trace.$ai_trace_id;
     expect(sent.events.every((e) => e.props.$ai_trace_id === id && e.props.$ai_session_id === activeChat()!.id)).toBe(true);
     // The system prompt goes by its name; the model's calls go as tool calls.
-    expect(gen).toMatchObject({ $ai_model: "opentrader-assistant-v2", $ai_provider: "local", $ai_stop_reason: "tool_use", $ai_is_error: false });
+    expect(gen).toMatchObject({ $ai_model: "candlecraft-assistant-v2", $ai_provider: "local", $ai_stop_reason: "tool_use", $ai_is_error: false });
     expect(gen.$ai_input[0]).toEqual({ role: "system", content: "[compact-v1]" });
     expect(gen.$ai_output_choices[0].tool_calls[0].function).toEqual({ name: "set_symbol", arguments: '{"symbol":"MU"}' });
     expect(span).toMatchObject({ $ai_span_name: "set_symbol", $ai_parent_id: gen.$ai_span_id, $ai_output_state: '{"symbol":"NASDAQ:MU"}', tool_status: "done" });

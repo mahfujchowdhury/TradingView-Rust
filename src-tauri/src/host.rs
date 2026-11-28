@@ -3,7 +3,7 @@
  * to the alert engine.
  */
 use crate::data::types::Candle;
-use opentrader_core::host::Host;
+use candlecraft_core::host::Host;
 use tauri::{AppHandle, Emitter};
 
 pub struct DesktopHost(pub AppHandle);
@@ -25,8 +25,8 @@ mod tests {
     /// The core's wire names are the ones the generated bindings listen to.
     #[test]
     fn event_names_match_bindings() {
-        fn same<E: opentrader_core::host::Event + tauri_specta::Event>() {
-            assert_eq!(<E as opentrader_core::host::Event>::NAME, <E as tauri_specta::Event>::NAME);
+        fn same<E: candlecraft_core::host::Event + tauri_specta::Event>() {
+            assert_eq!(<E as candlecraft_core::host::Event>::NAME, <E as tauri_specta::Event>::NAME);
         }
         same::<crate::data::types::ChartAggregate>();
         same::<crate::data::types::SecondAggregate>();

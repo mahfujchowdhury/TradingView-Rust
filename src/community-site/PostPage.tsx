@@ -25,7 +25,7 @@ import {
   Avatar, DirTag, FOG, OriginTag, Pills, STATUS_LABEL, StatusTag, TYPE_LABEL, UserLink, age, communityHref, date, dateTime, day, fmtPct, fmtR, ideaState, outcome, price, rColor, recordLine, recordLong, signInPath, tfLong, tfShort, tickerName,
 } from "./ui";
 
-const APP_URL = "https://opentrader.markets/download.html";
+const APP_URL = "https://candlecraft.markets/download.html";
 
 const THUMBS: Reason[] = ["up", "down"];
 
@@ -69,7 +69,7 @@ export function PostPage(props: { id: string }) {
   const [composing, setComposing] = createSignal(false);
   const [supported, setSupported] = createSignal(false);
   const [why, setWhy] = createSignal("");
-  // "Open in OpenTrader" (#233): the browser hands opentrader:// to the app; a page that keeps the focus means none answered.
+  // "Open in CandleCraft" (#233): the browser hands candlecraft:// to the app; a page that keeps the focus means none answered.
   const [noApp, setNoApp] = createSignal(false);
   const openInApp = () => {
     setNoApp(false);
@@ -86,7 +86,7 @@ export function PostPage(props: { id: string }) {
     const d = data();
     if (!d) return;
     setSupported(!!d.supported);
-    document.title = `${d.post.title} · ${tickerName(d.post.community.id)} · OpenTrader Community`;
+    document.title = `${d.post.title} · ${tickerName(d.post.community.id)} · CandleCraft Community`;
   });
 
   const [authorIdeas] = createResource(
@@ -242,7 +242,7 @@ export function PostPage(props: { id: string }) {
         </Show>
         <Show when={c().image_url}>
           <div class="cs-reply-snap">
-            <div class="cs-reply-snap-head"><strong>{c().chart ? c().chart!.symbol.split(":").pop() : tickerName(post.p!.community.id)}</strong>{c().chart ? ` · ${tfShort(c().chart!.interval)}` : ""} · OpenTrader snapshot</div>
+            <div class="cs-reply-snap-head"><strong>{c().chart ? c().chart!.symbol.split(":").pop() : tickerName(post.p!.community.id)}</strong>{c().chart ? ` · ${tfShort(c().chart!.interval)}` : ""} · CandleCraft snapshot</div>
             <a href={imageUrl(c().image_url!)} target="_blank" rel="noopener"><img src={imageUrl(c().image_url!)} alt="Snapshot attached to the reply" loading="lazy" /></a>
           </div>
         </Show>
@@ -469,13 +469,13 @@ export function PostPage(props: { id: string }) {
                     <strong>{ticker()}</strong>
                     <Show when={p().chart}> · {tfLong(p().chart!.interval)}</Show> · Snapshot {dateTime(p().created_at)}
                   </span>
-                  <a href={`opentrader://post/${p().id}`} onClick={openInApp} title="Opens the post and its chart in the OpenTrader app">
-                    Open in OpenTrader
+                  <a href={`candlecraft://post/${p().id}`} onClick={openInApp} title="Opens the post and its chart in the CandleCraft app">
+                    Open in CandleCraft
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10" /><path d="M7 17 17 7" /></svg>
                   </a>
                 </div>
                 <Show when={noApp()}>
-                  <div class="cs-figure-hint">Nothing opened? The chart opens in the OpenTrader app, free: <a href={APP_URL}>get OpenTrader</a>, then open this link again.</div>
+                  <div class="cs-figure-hint">Nothing opened? The chart opens in the CandleCraft app, free: <a href={APP_URL}>get CandleCraft</a>, then open this link again.</div>
                 </Show>
                 <a class="cs-figure-img" href={imageUrl(p().image_url!)} target="_blank" rel="noopener"><img src={imageUrl(p().image_url!)} alt={`Chart shared with "${p().title}"`} /></a>
               </figure>
@@ -575,7 +575,7 @@ export function PostPage(props: { id: string }) {
                   <div class="cs-row">
                     <button type="button" class="cs-btn is-primary" disabled={busy() || !draft().trim()} onClick={needUser(() => void send(null, draft()))}>Reply</button>
                     <Show when={!p().suggestion}>
-                      <button type="button" class="cs-btn" onClick={needUser(() => setPicking((x) => !x))}>{snap() ? "Snapshot attached" : "Attach OpenTrader snapshot"}</button>
+                      <button type="button" class="cs-btn" onClick={needUser(() => setPicking((x) => !x))}>{snap() ? "Snapshot attached" : "Attach CandleCraft snapshot"}</button>
                     </Show>
                     <button type="button" class="cs-btn" onClick={() => setComposing(false)}>Cancel</button>
                   </div>

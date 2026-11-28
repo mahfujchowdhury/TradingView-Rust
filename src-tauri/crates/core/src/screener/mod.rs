@@ -177,9 +177,9 @@ impl Screener {
 }
 
 /// The live feed address: the gateway's, or the one given in
-/// `OPENTRADER_SCREENER_FEED` (`off` = REST polling only).
+/// `CANDLECRAFT_SCREENER_FEED` (`off` = REST polling only).
 fn feed_url() -> Option<String> {
-    match std::env::var("OPENTRADER_SCREENER_FEED") {
+    match std::env::var("CANDLECRAFT_SCREENER_FEED") {
         Ok(v) if v.eq_ignore_ascii_case("off") => None,
         Ok(v) if !v.trim().is_empty() => Some(v.trim().to_string()),
         _ => Some(gateway::SCREENER_LIVE_URL.to_string()),

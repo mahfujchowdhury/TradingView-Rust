@@ -13,7 +13,7 @@ import { openLink, plugins, type Result } from "./io";
 import { ConfirmButton, Section } from "./parts";
 import { PluginToastsSetting } from "./PluginToastsSetting";
 
-const PROTOCOL = "https://github.com/deepentropy/opentrader/blob/main/plugins/PROTOCOL.md";
+const PROTOCOL = "https://github.com/mahfujchowdhury/TradingView-Rust/blob/main/plugins/PROTOCOL.md";
 const capabilityLabel = (c: string) => (c === "broker" ? translate("Broker") : translate("Data"));
 /** The pages of a plugin card, one open at a time. */
 type Page = "setup" | "settings" | "symbols" | "logs";
@@ -70,7 +70,7 @@ export function PluginsTab() {
     <div class="app-settings-network app-settings-plugins">
       <Section label="PLUGINS">
         <div class="app-settings-note app-settings-local-note">
-          Plugins connect OpenTrader to other applications on this computer. A plugin runs with your rights: install only the ones you trust.
+          Plugins connect CandleCraft to other applications on this computer. A plugin runs with your rights: install only the ones you trust.
         </div>
       </Section>
       <Show when={st()}>
@@ -104,7 +104,7 @@ export function PluginsTab() {
                   </Show>
                   <Show when={!pv().verified}>
                     <div class="app-settings-field-error">
-                      This package is not signed by OpenTrader. Install it only if you trust where it comes from: a plugin runs on your computer with your
+                      This package is not signed by CandleCraft. Install it only if you trust where it comes from: a plugin runs on your computer with your
                       rights.
                     </div>
                   </Show>
@@ -239,7 +239,7 @@ function PluginCard(props: { plugin: PluginInfo; busy: string | null; take: (wha
         </span>
         <Capabilities list={m().provides} />
         <Show when={!p().verified}>
-          <span class="app-settings-plugin-badge is-warning" title={translate("Not signed by OpenTrader")}>
+          <span class="app-settings-plugin-badge is-warning" title={translate("Not signed by CandleCraft")}>
             Unverified
           </span>
         </Show>

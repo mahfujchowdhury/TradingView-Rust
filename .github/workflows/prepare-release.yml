@@ -5,7 +5,7 @@ name: Prepare release
 #      (package.json config.drawingRef) to their latest release;
 #   2. bumps the app version (patch, or minor on a manual run);
 #   3. runs the CI checks on the result;
-#   4. commits "OpenTrader <version>" to main, tags v<version>, pushes both;
+#   4. commits "CandleCraft <version>" to main, tags v<version>, pushes both;
 #   5. runs the Release workflow for that tag, which publishes the release
 #      once all installers are built.
 # Triggers: nightly (patch) and manual (Actions tab -> "Run workflow", patch
@@ -36,10 +36,10 @@ jobs:
       release: ${{ steps.bump.outputs.release }}
       version: ${{ steps.bump.outputs.version }}
     steps:
-      - name: Checkout OpenTrader
+      - name: Checkout CandleCraft
         uses: actions/checkout@v7
         with:
-          path: opentrader
+          path: candlecraft
           ref: main
           fetch-depth: 0         # tags, for the commits since the last one
           fetch-tags: true
@@ -49,16 +49,16 @@ jobs:
         with:
           node-version: 24
           cache: 'npm'
-          cache-dependency-path: opentrader/package-lock.json
+          cache-dependency-path: candlecraft/package-lock.json
 
       - name: Install npm dependencies
-        working-directory: opentrader
+        working-directory: candlecraft
         run: npm ci
 
       - name: Bump libraries and version
         id: bump
         shell: bash
-        working-directory: opentrader
+        working-directory: candlecraft
         run: node scripts/release-bump.mjs ${{ inputs.part || 'patch' }}
 
       # The CI checks (ci.yml) on the bumped tree.
@@ -66,7 +66,7 @@ jobs:
         if: steps.bump.outputs.release == 'true'
         id: refs
         shell: bash
-        working-directory: opentrader
+        working-directory: candlecraft
         run: echo "drawing=$(node -p "require('./package.json').config.drawingRef")" >> "$GITHUB_OUTPUT"
 
       - name: Checkout drawing core
@@ -85,21 +85,21 @@ jobs:
         if: steps.bump.outputs.release == 'true'
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: 'opentrader/src-tauri -> target'
+          workspaces: 'candlecraft/src-tauri -> target'
 
       - name: Rust tests
         if: steps.bump.outputs.release == 'true'
-        working-directory: opentrader/src-tauri
+        working-directory: candlecraft/src-tauri
         run: cargo test --workspace --lib
 
       - name: Type check
         if: steps.bump.outputs.release == 'true'
-        working-directory: opentrader
+        working-directory: candlecraft
         run: npx tsc --noEmit -p .
 
       - name: Unit tests
         if: steps.bump.outputs.release == 'true'
-        working-directory: opentrader
+        working-directory: candlecraft
         run: npm test
 
       # Pushed with the workflow token: this triggers neither CI nor the tag
@@ -107,13 +107,13 @@ jobs:
       - name: Commit, tag and push
         if: steps.bump.outputs.release == 'true'
         shell: bash
-        working-directory: opentrader
+        working-directory: candlecraft
         run: |
           version="${{ steps.bump.outputs.version }}"
-          git config user.name "OpenTrader"
+          git config user.name "CandleCraft"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json src-tauri/Cargo.toml src-tauri/Cargo.lock src-tauri/tauri.conf.json
-          git commit -m "OpenTrader $version"
+          git commit -m "CandleCraft $version"
           git tag "v$version"
           git push --atomic origin HEAD:main "v$version"
 

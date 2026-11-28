@@ -1,6 +1,6 @@
 /*
  * The project's replies and posts from the command line (the posting API, src/bot-api.ts), written as the account
- * AUTHOR names (deploy/community/.dev.vars.bot), or `--as <name>`; `--as bot` writes as OpenTrader-bot.
+ * AUTHOR names (deploy/community/.dev.vars.bot), or `--as <name>`; `--as bot` writes as CandleCraft-bot.
  *
  *   node scripts/bot.mjs comment <post id> <text file | ->  [--parent <comment id>]  [--as <name>]
  *   node scripts/bot.mjs post <community: c:general, t:AAPL> "<title>" <text file | ->
@@ -10,7 +10,7 @@
  *   node scripts/bot.mjs backtest <folder> --post <id> [--app strategy:<key>] replace a backtest's summary and files
  *
  * A backtest's folder: post.json (the summary without the rules), rules.txt, stocks.json, s/<SYMBOL>.json. --app: the
- * app's strategy that runs the script ("Open in OpenTrader").
+ * app's strategy that runs the script ("Open in CandleCraft").
  *
  * The key is BOT_TOKEN, from the environment or deploy/community/.dev.vars.bot (never in git).
  * COMMUNITY_URL points it at a local server.
@@ -18,7 +18,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-const url = (process.env.COMMUNITY_URL ?? "https://community.opentrader.markets").replace(/\/+$/, "");
+const url = (process.env.COMMUNITY_URL ?? "https://community.candlecraft.markets").replace(/\/+$/, "");
 const vars = new URL("../.dev.vars.bot", import.meta.url);
 const saved = existsSync(vars) ? readFileSync(vars, "utf8") : "";
 const token = process.env.BOT_TOKEN ?? /^BOT_TOKEN=(\S+)$/m.exec(saved)?.[1];

@@ -14,9 +14,9 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { appUpdateStatus, installDisabled, installUpdate, updateRequired } from "../../data/app-update";
 import { translateWith } from "../../i18n/translator";
 
-const SUPPORT = "support@opentrader.markets";
+const SUPPORT = "support@candlecraft.markets";
 
-const DOWNLOAD_URL = "https://opentrader.markets";
+const DOWNLOAD_URL = "https://candlecraft.markets";
 
 export function UpdateRequiredBanner() {
   const state = () => appUpdateStatus().state;
@@ -25,7 +25,7 @@ export function UpdateRequiredBanner() {
     <Show when={installDisabled()}>
       {(code) => (
         <div class="ot-update-required" role="alert">
-          <span>{translateWith("This copy of OpenTrader has been disabled. If you think this is a mistake, write to {0} with the code:", SUPPORT)}</span>
+          <span>{translateWith("This copy of CandleCraft has been disabled. If you think this is a mistake, write to {0} with the code:", SUPPORT)}</span>
           <code>{code()}</code>
           <button type="button" onClick={() => void navigator.clipboard.writeText(code()).catch((e) => console.warn("[install] copy code failed", e))}>
             Copy code

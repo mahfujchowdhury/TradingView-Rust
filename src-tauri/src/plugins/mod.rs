@@ -1,6 +1,6 @@
 /*
  * Settings > Plugins: the plugins installed on this computer, from the catalog or from a file, and the Plugin API they
- * connect to (`opentrader_core::plugins::hub`, plugins/PROTOCOL.md).
+ * connect to (`candlecraft_core::plugins::hub`, plugins/PROTOCOL.md).
  *
  * A plugin lives in `<app data>/plugins/<id>/` (its package unpacked) and keeps its own files in
  * `<app data>/plugin-data/<id>/`; its state (enabled, token, settings, the files its installation copied elsewhere) in
@@ -15,11 +15,11 @@ pub mod events;
 pub mod fields;
 mod package;
 
-use opentrader_core::files;
-use opentrader_core::plugins::hub::{Allowed, Hub, HubEvent};
-use opentrader_core::plugins::manifest::{self, Capability, Manifest, Runtime, SettingKind};
-use opentrader_core::plugins::API_VERSION;
-use opentrader_core::sync::LockExt;
+use candlecraft_core::files;
+use candlecraft_core::plugins::hub::{Allowed, Hub, HubEvent};
+use candlecraft_core::plugins::manifest::{self, Capability, Manifest, Runtime, SettingKind};
+use candlecraft_core::plugins::API_VERSION;
+use candlecraft_core::sync::LockExt;
 use package::CatalogEntry;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, VecDeque};
@@ -33,7 +33,7 @@ use tokio::sync::oneshot;
 
 const FILE: &str = "plugins.json";
 pub const DEFAULT_PORT: u16 = 47_822;
-const CATALOG_URL: &str = "https://raw.githubusercontent.com/deepentropy/opentrader/main/plugins/catalog.json";
+const CATALOG_URL: &str = "https://raw.githubusercontent.com/mahfujchowdhury/TradingView-Rust/main/plugins/catalog.json";
 const LOG_LINES: usize = 300;
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -201,7 +201,7 @@ fn plugins_dir(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().app_data_dir().map(|d| d.join("plugins")).map_err(|e| e.to_string())
 }
 
-/// The plugin's own files (`OPENTRADER_PLUGIN_DATA`), kept across updates and removed with the plugin.
+/// The plugin's own files (`CANDLECRAFT_PLUGIN_DATA`), kept across updates and removed with the plugin.
 fn data_dir(app: &AppHandle, id: &str) -> Result<PathBuf, String> {
     app.path().app_data_dir().map(|d| d.join("plugin-data").join(id)).map_err(|e| e.to_string())
 }
@@ -390,7 +390,7 @@ pub fn init(app: &AppHandle) {
                 Ok(HubEvent::Notification { method, params, .. }) if method == "data.serverTime" => {
                     // A plugin's server time (Plugin API 12): the clock takes it when the gateway gave none.
                     if let Some(ms) = params.get("time").and_then(|v| v.as_f64()) {
-                        opentrader_core::clock::observe(ms, opentrader_core::clock::Source::Plugin);
+                        candlecraft_core::clock::observe(ms, candlecraft_core::clock::Source::Plugin);
                     }
                 }
                 Ok(HubEvent::Notification { plugin, method, params }) if method == "log" => {
@@ -433,7 +433,7 @@ fn clock_to(app: &AppHandle, id: &str) {
     if state.hub.connected(id).is_none_or(|h| h.api < 12) {
         return;
     }
-    let r = opentrader_core::clock::reading();
+    let r = candlecraft_core::clock::reading();
     let params = serde_json::json!({ "time": r.now.round(), "offset": r.offset.round(), "source": r.source });
     let _ = state.hub.notify(id, "plugin.clock", params);
 }
@@ -554,10 +554,10 @@ fn start_process(app: &AppHandle, m: &Manifest, entry: &str, args: &[String], po
             let mut cmd = tokio::process::Command::new(&exe);
             cmd.args(&args)
                 .current_dir(&dir)
-                .env("OPENTRADER_PLUGIN_ADDR", format!("127.0.0.1:{port}"))
-                .env("OPENTRADER_PLUGIN_ID", &id)
-                .env("OPENTRADER_PLUGIN_TOKEN", &token)
-                .env("OPENTRADER_PLUGIN_DATA", &data)
+                .env("CANDLECRAFT_PLUGIN_ADDR", format!("127.0.0.1:{port}"))
+                .env("CANDLECRAFT_PLUGIN_ID", &id)
+                .env("CANDLECRAFT_PLUGIN_TOKEN", &token)
+                .env("CANDLECRAFT_PLUGIN_DATA", &data)
                 .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::piped())
                 .stderr(std::process::Stdio::piped())
@@ -714,8 +714,8 @@ fn verified(app: &AppHandle, bytes: &[u8], signature: Option<&str>) -> bool {
     signature.is_some_and(|s| crate::app_update::verify(app, bytes, s).is_ok())
 }
 
-static CLIENT: opentrader_core::net::SharedClient =
-    opentrader_core::net::SharedClient::new(|b| b.connect_timeout(Duration::from_secs(20)).timeout(Duration::from_secs(300)));
+static CLIENT: candlecraft_core::net::SharedClient =
+    candlecraft_core::net::SharedClient::new(|b| b.connect_timeout(Duration::from_secs(20)).timeout(Duration::from_secs(300)));
 
 async fn download(url: &str) -> Result<Vec<u8>, String> {
     let res = CLIENT.get().get(url).send().await.map_err(|e| format!("Download failed: {e}"))?;

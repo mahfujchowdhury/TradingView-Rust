@@ -1,7 +1,7 @@
 {
-  "name": "opentrader-web-deploy",
+  "name": "candlecraft-web-deploy",
   "private": true,
-  "description": "Cloudflare deployment of the OpenTrader web version",
+  "description": "Cloudflare deployment of the CandleCraft web version",
   "scripts": {
     "deploy": "wrangler deploy",
     "check": "tsc -p ."

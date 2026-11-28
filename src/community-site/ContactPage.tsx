@@ -71,7 +71,7 @@ export function ContactPage(props: { onBack: () => void }) {
             )}
           </For>
           <label class="cm-label">Link to the post or comment (if any)</label>
-          <input class="cm-input" placeholder="https://community.opentrader.markets/p/…" maxLength={500} value={url()} onInput={(e) => setUrl(e.currentTarget.value)} />
+          <input class="cm-input" placeholder="https://community.candlecraft.markets/p/…" maxLength={500} value={url()} onInput={(e) => setUrl(e.currentTarget.value)} />
           <label class="cm-label">Your e-mail address (to get an answer; optional)</label>
           <input class="cm-input" type="email" maxLength={200} value={email()} onInput={(e) => setEmail(e.currentTarget.value)} />
           <label class="cm-label">Message</label>

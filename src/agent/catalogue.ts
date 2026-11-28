@@ -8,7 +8,7 @@ import type { AgentResource } from "./mcp";
 
 export function indicatorCatalogueResource(): AgentResource {
   return {
-    uri: "opentrader://indicators/catalogue",
+    uri: "candlecraft://indicators/catalogue",
     name: "indicators/catalogue",
     description: "Every built-in indicator and strategy id with its name, by group (ids for add_indicator)",
     mimeType: "text/markdown",

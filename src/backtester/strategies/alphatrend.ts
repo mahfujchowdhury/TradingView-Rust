@@ -11,7 +11,7 @@ export interface AlphaTrendInputs {
   coeff: number;
   period: number;
   src: string;
-  /** Plot shapes only (OpenTrader does not draw strategy plots). */
+  /** Plot shapes only (CandleCraft does not draw strategy plots). */
   showSignals: boolean;
   noVolumeData: boolean;
 }

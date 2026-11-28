@@ -289,7 +289,7 @@ function StockDetail(props: { post: Post; symbol: string; setting: Setting; peri
   const appLink = () => {
     const inputs = Object.fromEntries(b().inputs.map((i) => [i.title, props.setting === "default" ? i.default : i.optimized]));
     const q = new URLSearchParams({ symbol: props.symbol, interval: b().interval, study: b().app_study!, inputs: JSON.stringify(inputs) });
-    return `opentrader://chart?${q}`;
+    return `candlecraft://chart?${q}`;
   };
   return (
     <div class="cs-bt-detail" id="cs-bt-detail">
@@ -301,7 +301,7 @@ function StockDetail(props: { post: Post; symbol: string; setting: Setting; peri
         </div>
         <div class="cs-row">
           <Show when={b().app_study}>
-            <a class="cs-btn" href={appLink()} title="Opens the stock in the OpenTrader app with the strategy and its Strategy Tester">Open in OpenTrader</a>
+            <a class="cs-btn" href={appLink()} title="Opens the stock in the CandleCraft app with the strategy and its Strategy Tester">Open in CandleCraft</a>
           </Show>
           <button type="button" class="cs-btn" onClick={() => props.onClose()}>Close</button>
         </div>
@@ -492,7 +492,7 @@ export function BacktestStrip(props: { backtest: Backtest }) {
 
 /** The Backtests page: every backtest, newest first. */
 export function BacktestsPage() {
-  createEffect(() => { document.title = "Backtests · OpenTrader Community"; });
+  createEffect(() => { document.title = "Backtests · CandleCraft Community"; });
   const [posts] = createResource(() => api.posts(BACKTESTS, "new", 0).then((r) => r.posts));
   return (
     <>

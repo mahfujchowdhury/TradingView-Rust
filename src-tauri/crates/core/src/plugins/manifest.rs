@@ -1,5 +1,5 @@
 /*
- * The manifest a plugin package carries (`opentrader-plugin.json` at the root of its zip): who it is, what it provides,
+ * The manifest a plugin package carries (`candlecraft-plugin.json` at the root of its zip): who it is, what it provides,
  * how it runs, what its installation copies outside the app and the settings the user fills in. Everything a plugin
  * needs on this computer is described here, so the app keeps no code of its own for any one plugin.
  */
@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 
-pub const FILE: &str = "opentrader-plugin.json";
+pub const FILE: &str = "candlecraft-plugin.json";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "lowercase")]
@@ -33,7 +33,7 @@ impl Capability {
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Runtime {
     /// A program in the package the app starts and stops (`entry`, relative to the package folder). It finds the API
-    /// in its environment: `OPENTRADER_PLUGIN_ADDR`, `OPENTRADER_PLUGIN_ID`, `OPENTRADER_PLUGIN_TOKEN`.
+    /// in its environment: `CANDLECRAFT_PLUGIN_ADDR`, `CANDLECRAFT_PLUGIN_ID`, `CANDLECRAFT_PLUGIN_TOKEN`.
     Process {
         entry: String,
         #[serde(default)]
@@ -177,7 +177,7 @@ impl Manifest {
             return Err("The plugin gives no API version".into());
         }
         if self.api > super::API_VERSION {
-            return Err(format!("The plugin needs a newer OpenTrader (Plugin API {})", self.api));
+            return Err(format!("The plugin needs a newer CandleCraft (Plugin API {})", self.api));
         }
         if self.provides.is_empty() {
             return Err("The plugin provides neither data nor a broker".into());
@@ -334,7 +334,7 @@ mod tests {
         serde_json::json!({
             "id": "mt5", "name": "MetaTrader 5", "version": "0.1.0", "api": 1,
             "provides": ["datafeed", "broker"], "exchange": "MT5",
-            "runtime": { "type": "external", "connectionFile": "{appData}/X/Common/Files/OpenTrader/mt5.json" },
+            "runtime": { "type": "external", "connectionFile": "{appData}/X/Common/Files/CandleCraft/mt5.json" },
             "install": [{ "copy": "Bridge.ex5", "to": { "title": "Experts folder", "suggest": "{appData}/X/*/MQL5/Experts", "expect": "MQL5/Experts" } }],
             "settings": [{ "key": "port", "label": "Port", "type": "number", "default": "4002" }]
         })

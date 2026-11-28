@@ -1,5 +1,5 @@
 /*
- * OpenTrader Community: posts per ticker ($AAPL, US stocks and ETFs) and in
+ * CandleCraft Community: posts per ticker ($AAPL, US stocks and ETFs) and in
  * General, ideas settled against price, members' feature suggestions
  * (suggestions.ts), served from one Worker and one D1 database, with its
  * website (./site, see pages.ts) at the same address.
@@ -103,7 +103,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   ["POST", /^\/check\/start$/, ({ env, user }) => check.startCheck(env, user)],
   ["GET", /^\/check$/, ({ env, url }) => check.checkPage(env, url)],
   ["POST", /^\/check\/verify$/, ({ env, request }) => check.verifyCheck(env, request)],
-  // OpenTrader-bot's own posts and replies (its key, not a sign-in).
+  // CandleCraft-bot's own posts and replies (its key, not a sign-in).
   ["POST", /^\/bot\/posts\/([a-z0-9]+)\/comments$/, ({ env, request, params, body, ctx }) => botApi.comment(env, request, params[0], body, ctx)],
   ["POST", /^\/bot\/communities\/([^/]+)\/posts$/, ({ env, request, params, body }) => botApi.post(env, request, params[0], body)],
   ["PATCH", /^\/bot\/(comments|posts)\/([a-z0-9]+)$/, ({ env, request, params, body }) => botApi.change(env, request, params[0], params[1], body)],
@@ -163,7 +163,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   ["PATCH", /^\/comments\/([a-z0-9]+)$/, ({ env, user, params, body }) => api.editComment(env, user, params[0], body)],
   ["DELETE", /^\/comments\/([a-z0-9]+)$/, ({ env, user, params }) => api.deleteComment(env, user, params[0])],
   // Apps from before the ratings: votes are gone.
-  ["POST", /^\/(posts|comments)\/[a-z0-9]+\/vote$/, async () => json({ error: "Votes were replaced by \"useful\" ratings. Update OpenTrader to rate posts." }, 410)],
+  ["POST", /^\/(posts|comments)\/[a-z0-9]+\/vote$/, async () => json({ error: "Votes were replaced by \"useful\" ratings. Update CandleCraft to rate posts." }, 410)],
   ["POST", /^\/comments\/([a-z0-9]+)\/useful$/, ({ env, user, params, body }) => api.rateComment(env, user, params[0], body)],
 
   ["POST", /^\/reports$/, ({ env, user, body }) => api.report(env, user, body)],

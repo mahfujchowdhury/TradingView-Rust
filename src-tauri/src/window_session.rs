@@ -23,9 +23,9 @@
  *
  * Tabs themselves stay in the frontend's localStorage (tabs.ts).
  */
-use opentrader_core::files;
+use candlecraft_core::files;
 use serde::{Deserialize, Serialize};
-use opentrader_core::sync::LockExt;
+use candlecraft_core::sync::LockExt;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -339,7 +339,7 @@ pub fn init(app: &AppHandle) {
 /// no native file drop.
 fn build_window(app: &AppHandle, st: &WindowState) -> tauri::Result<WebviewWindow> {
     let win = WebviewWindowBuilder::new(app, &st.label, WebviewUrl::App("index.html".into()))
-        .title("OpenTrader")
+        .title("CandleCraft")
         .inner_size(st.width, st.height)
         .decorations(false)
         .shadow(true)

@@ -39,7 +39,7 @@ describe("diagnostic info", () => {
       [
         "### Diagnostic info",
         "",
-        "- App: OpenTrader 0.4.28 (built 18/11/2026), desktop",
+        "- App: CandleCraft 0.4.28 (built 18/11/2026), desktop",
         "- System: Windows 11 Pro 24H2 (26100), x86_64, Intel i9-13900KF (32 threads), 68.5 GB RAM, web view 131.0.2903.112",
         "- Window: 1920×1040 at 150% scaling (screen 2560×1440), app zoom 100%, language en",
         "- Tabs: 3 open; this tab: layout 2h, 2 charts",
@@ -58,7 +58,7 @@ describe("diagnostic info", () => {
 
   it("shows the browser and no plugins line on the web version", () => {
     const text = formatDiagnostics({ ...base, app: { version: "0.4.28", desktop: false }, system: null, plugins: [], errors: [], replay: { on: false } });
-    expect(text).toContain("- App: OpenTrader 0.4.28, web");
+    expect(text).toContain("- App: CandleCraft 0.4.28, web");
     expect(text).toContain("- Browser: Mozilla/5.0");
     expect(text).toContain("- Bar Replay: off");
     expect(text).toContain("- Recent errors: none");

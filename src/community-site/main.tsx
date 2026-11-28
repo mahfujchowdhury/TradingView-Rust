@@ -1,5 +1,5 @@
 /*
- * OpenTrader Community website (community.opentrader.markets): a community
+ * CandleCraft Community website (community.candlecraft.markets): a community
  * that informs, then lets you go. Every post declares a type; ideas carry
  * levels and settle against price, so authors build a track record, not a
  * following; readers say why a post was useful instead of voting. The home
@@ -34,20 +34,20 @@ import { go, navigate, route, type Route } from "./router";
 import { communityHref } from "./ui";
 import "./site.css";
 
-const APP_URL = "https://opentrader.markets";
+const APP_URL = "https://candlecraft.markets";
 
 const TITLES: Partial<Record<Route["page"], string>> = {
-  home: "OpenTrader Community",
-  tickers: "Tickers · OpenTrader Community",
-  suggestions: "Suggestions · OpenTrader Community",
-  suggest: "Suggest a feature · OpenTrader Community",
-  submit: "New post · OpenTrader Community",
-  notifications: "Notifications · OpenTrader Community",
-  account: "Account · OpenTrader Community",
-  queue: "Moderation queue · OpenTrader Community",
-  contact: "Contact and reports · OpenTrader Community",
-  signin: "Sign in · OpenTrader Community",
-  notfound: "Page not found · OpenTrader Community",
+  home: "CandleCraft Community",
+  tickers: "Tickers · CandleCraft Community",
+  suggestions: "Suggestions · CandleCraft Community",
+  suggest: "Suggest a feature · CandleCraft Community",
+  submit: "New post · CandleCraft Community",
+  notifications: "Notifications · CandleCraft Community",
+  account: "Account · CandleCraft Community",
+  queue: "Moderation queue · CandleCraft Community",
+  contact: "Contact and reports · CandleCraft Community",
+  signin: "Sign in · CandleCraft Community",
+  notfound: "Page not found · CandleCraft Community",
 };
 
 function back(): void {

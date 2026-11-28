@@ -9,7 +9,7 @@ const sha256 = async (s: string) =>
   [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 describe("the prompt of each fine-tune", () => {
-  it("is the one it was trained with, byte for byte (opentrader-llm/prompts/*.sha256)", async () => {
+  it("is the one it was trained with, byte for byte (candlecraft-llm/prompts/*.sha256)", async () => {
     expect(await sha256(PROMPTS[2].text)).toBe("4c2056112f7b16cad48a1be0a75eead5e5afbd6a6bc5d66a42a2e8778941bc54");
     expect(await sha256(PROMPTS[3].text)).toBe("a199b2a20e579b304469f8b37fde375cf4ba8c0eeeb3a4bebf2756e525c1f723");
     expect(PROMPTS[3].text).not.toContain("write_script(");

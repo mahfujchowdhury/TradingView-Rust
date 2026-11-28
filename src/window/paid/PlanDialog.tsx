@@ -71,7 +71,7 @@ function PaymentFrame(props: { address: string; onPaid: () => void; onBrowser: (
     const origin = new URL(props.address).origin;
     const onMessage = (e: MessageEvent) => {
       // Of this frame and its server only.
-      if (e.source !== frame.contentWindow || e.origin !== origin || e.data?.type !== "opentrader-billing") return;
+      if (e.source !== frame.contentWindow || e.origin !== origin || e.data?.type !== "candlecraft-billing") return;
       if (e.data.event === "complete") props.onPaid();
       else if (e.data.event === "ready" || e.data.event === "failed") setState(e.data.event);
     };

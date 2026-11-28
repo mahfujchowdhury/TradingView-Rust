@@ -584,7 +584,7 @@ function App() {
         if (link.study) void addLinkStudy(link.study, link.inputs ?? {});
       });
   };
-  /** The strategy a link adds (a community backtest's "Open in OpenTrader"), its inputs given by id or title, at
+  /** The strategy a link adds (a community backtest's "Open in CandleCraft"), its inputs given by id or title, at
    *  once: no confirm points, as the settings are given. */
   const addLinkStudy = async (typeId: string, inputs: NonNullable<ChartLink["inputs"]>) => {
     await loadIndicatorLibrary();

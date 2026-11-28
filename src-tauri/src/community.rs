@@ -6,7 +6,7 @@
  * lasts until the app closes.
  */
 use std::sync::Mutex;
-use opentrader_core::sync::LockExt;
+use candlecraft_core::sync::LockExt;
 use std::time::Duration;
 use tauri::AppHandle;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -34,7 +34,7 @@ pub fn community_auth_listen() -> Result<u16, String> {
 
 fn page(ok: bool) -> String {
     let (title, text) = if ok {
-        ("Signed in", "You are signed in to OpenTrader Community. You can close this tab and return to the app.")
+        ("Signed in", "You are signed in to CandleCraft Community. You can close this tab and return to the app.")
     } else {
         ("Sign-in cancelled", "The sign-in did not complete. You can close this tab and try again from the app.")
     };

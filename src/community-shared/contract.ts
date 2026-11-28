@@ -138,7 +138,7 @@ export type Backtest = {
   /** How the optimized setting was chosen. */
   selection: string;
   summary: { default: ByPeriod<BacktestSummary>; optimized: ByPeriod<BacktestSummary> };
-  /** The app's strategy that runs the script (`strategy:<key>`): "Open in OpenTrader" adds it with the inputs. */
+  /** The app's strategy that runs the script (`strategy:<key>`): "Open in CandleCraft" adds it with the inputs. */
   app_study: string | null;
   /** When the files were last uploaded: their addresses carry it, so a reader never gets a cached older file. */
   files_version?: number;
@@ -184,7 +184,7 @@ export type Post = {
   source_url: string | null;
   /** "journal": trades from the author's trade journal, self-reported (never in a track record). */
   origin?: "journal" | null;
-  /** Posted by the automatic threads' account (OpenTrader-bot). */
+  /** Posted by the automatic threads' account (CandleCraft-bot). */
   author_bot?: boolean;
   idea: Idea | null;
   /** A suggestion's status and issue (useful_count: its supporters). */
@@ -207,7 +207,7 @@ export type Comment = {
   parent_id: string | null;
   author: string | null;
   author_record: TrackRecord | null;
-  /** Posted by the automatic account (OpenTrader-bot). */
+  /** Posted by the automatic account (CandleCraft-bot). */
   author_bot?: boolean;
   /** Written by the post's author. */
   by_op: boolean;

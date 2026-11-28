@@ -1,34 +1,34 @@
 /*
- * OpenTrader charts and widgets for other websites (#338, #339).
+ * CandleCraft charts and widgets for other websites (#338, #339).
  *
  * Two ways to use it:
  *
- *   <div class="opentrader-embed" style="height: 500px">
- *     <script src="https://demo.opentrader.markets/embed.js" async>
+ *   <div class="candlecraft-embed" style="height: 500px">
+ *     <script src="https://demo.candlecraft.markets/embed.js" async>
  *     { "symbol": "NASDAQ:AAPL", "interval": "1D", "theme": "dark" }
  *     </script>
  *   </div>
  *
- *   <script src="https://demo.opentrader.markets/embed.js" async></script>
- *   <opentrader-chart symbol="NASDAQ:AAPL" interval="1D" theme="dark" style="height: 500px"></opentrader-chart>
+ *   <script src="https://demo.candlecraft.markets/embed.js" async></script>
+ *   <candlecraft-chart symbol="NASDAQ:AAPL" interval="1D" theme="dark" style="height: 500px"></candlecraft-chart>
  *
- * The widgets: <opentrader-ticker-tape symbols="…">, <opentrader-mini-chart
- * symbol="…">, <opentrader-quote symbol="…"> (or "widget": "ticker-tape",
+ * The widgets: <candlecraft-ticker-tape symbols="…">, <candlecraft-mini-chart
+ * symbol="…">, <candlecraft-quote symbol="…"> (or "widget": "ticker-tape",
  * "mini-chart", "quote" in the script tag's settings).
  *
  * Each is the web version in an iframe (`/?view=embed#<settings>`); the
  * settings are read and checked there (src/embed/config.ts). The page's
- * --opentrader-background, -text, -accent, -up, -down, -border and -font CSS
+ * --candlecraft-background, -text, -accent, -up, -down, -border and -font CSS
  * properties on the element (or inherited) become its colours and font. The
  * chart's symbol, interval, chart-type, the layout's symbols, its markers,
  * highlights and from/to span, and any embed's theme change in place; any
  * other change reloads it. markers and highlights are JSON lists in an
  * attribute (#366):
  *
- *   <opentrader-chart symbol="NASDAQ:AAPL" from="2026-01-02" to="2026-03-31"
+ *   <candlecraft-chart symbol="NASDAQ:AAPL" from="2026-01-02" to="2026-03-31"
  *     markers='[{"time": "2026-02-03", "text": "Earnings"}]'
- *     highlights='[{"from": "2026-02-10", "to": "2026-02-20", "label": "Rally"}]'></opentrader-chart>
- *   <opentrader-chart layout="2h" symbols="NASDAQ:AAPL,NASDAQ:MSFT" interval="1D"></opentrader-chart> The element (or the script's container)
+ *     highlights='[{"from": "2026-02-10", "to": "2026-02-20", "label": "Rally"}]'></candlecraft-chart>
+ *   <candlecraft-chart layout="2h" symbols="NASDAQ:AAPL,NASDAQ:MSFT" interval="1D"></candlecraft-chart> The element (or the script's container)
  * dispatches ot-ready, ot-symbol-change (detail.symbol) and ot-interval-change
  * (detail.interval) for the chart, ot-symbol-click (detail.symbol) for a
  * widget's symbol.
@@ -38,15 +38,15 @@
   var script =
     document.currentScript ||
     Array.prototype.slice.call(document.querySelectorAll('script[src*="/embed.js"]')).pop();
-  var ORIGIN = script && script.src ? new URL(script.src, location.href).origin : "https://demo.opentrader.markets";
-  var FROM_CHART = "opentrader-embed";
-  var FROM_PAGE = "opentrader-embed-host";
+  var ORIGIN = script && script.src ? new URL(script.src, location.href).origin : "https://demo.candlecraft.markets";
+  var FROM_CHART = "candlecraft-embed";
+  var FROM_PAGE = "candlecraft-embed-host";
   // Each embed: its element, the height it takes when the page sets none, the settings changed in place, its credit.
   var WIDGETS = {
-    chart: { tag: "opentrader-chart", height: "500px", live: ["symbol", "interval", "chartType", "theme", "symbols", "markers", "highlights", "from", "to"], credit: "Chart by OpenTrader" },
-    "ticker-tape": { tag: "opentrader-ticker-tape", height: "70px", live: ["theme"], credit: "Quotes by OpenTrader" },
-    "mini-chart": { tag: "opentrader-mini-chart", height: "244px", live: ["theme"], credit: "Chart by OpenTrader" },
-    quote: { tag: "opentrader-quote", height: "96px", live: ["theme"], credit: "Quotes by OpenTrader" },
+    chart: { tag: "candlecraft-chart", height: "500px", live: ["symbol", "interval", "chartType", "theme", "symbols", "markers", "highlights", "from", "to"], credit: "Chart by CandleCraft" },
+    "ticker-tape": { tag: "candlecraft-ticker-tape", height: "70px", live: ["theme"], credit: "Quotes by CandleCraft" },
+    "mini-chart": { tag: "candlecraft-mini-chart", height: "244px", live: ["theme"], credit: "Chart by CandleCraft" },
+    quote: { tag: "candlecraft-quote", height: "96px", live: ["theme"], credit: "Quotes by CandleCraft" },
   };
   var ATTRIBUTES = [
     "symbol", "symbols", "direction", "hide-logos", "interval", "range", "chart-type", "theme", "locale", "timezone",
@@ -60,7 +60,7 @@
     ":host{display:block;position:relative}" +
     ".frame{display:block;width:100%;height:calc(100% - 24px);border:0;background:transparent}" +
     ".credit{height:24px;line-height:24px;font:12px/24px system-ui,sans-serif;text-align:center}" +
-    ".credit a{color:var(--opentrader-accent,#2962ff);text-decoration:none}.credit a:hover{text-decoration:underline}";
+    ".credit a{color:var(--candlecraft-accent,#2962ff);text-decoration:none}.credit a:hover{text-decoration:underline}";
 
   var camel = function (name) {
     return name.replace(/-([a-z])/g, function (_, c) { return c.toUpperCase(); });
@@ -69,12 +69,12 @@
     return WIDGETS[settings.widget] ? settings.widget : "chart";
   };
 
-  /** The settings with the page's --opentrader-* properties on `el` as colours (the settings' own colours win). */
+  /** The settings with the page's --candlecraft-* properties on `el` as colours (the settings' own colours win). */
   function withColors(el, settings) {
     var css = getComputedStyle(el);
     var colors = {};
     for (var i = 0; i < COLORS.length; i++) {
-      var v = css.getPropertyValue("--opentrader-" + COLORS[i]).trim();
+      var v = css.getPropertyValue("--candlecraft-" + COLORS[i]).trim();
       if (v) colors[COLORS[i]] = v;
     }
     var own = settings.colors && typeof settings.colors === "object" ? settings.colors : {};
@@ -103,7 +103,7 @@
     var credit = document.createElement("div");
     credit.className = "credit";
     var link = document.createElement("a");
-    link.href = "https://opentrader.markets/";
+    link.href = "https://candlecraft.markets/";
     link.target = "_blank";
     link.rel = "noopener";
     link.textContent = widget.credit;
@@ -172,19 +172,19 @@
     try {
       settings = JSON.parse(script.textContent);
     } catch (e) {
-      console.error("[OpenTrader] the settings inside the script tag are not valid JSON:", e);
+      console.error("[CandleCraft] the settings inside the script tag are not valid JSON:", e);
     }
     var container = script.parentElement;
-    if (!container || !container.classList.contains("opentrader-embed")) {
+    if (!container || !container.classList.contains("candlecraft-embed")) {
       container = document.createElement("div");
-      container.className = "opentrader-embed";
+      container.className = "candlecraft-embed";
       script.parentNode.insertBefore(container, script);
     }
     new Embed(container, container.attachShadow({ mode: "open" }), settings);
   }
 
-  // ── <opentrader-…> elements ───────────────────────────────────────────────
-  if (!window.customElements || customElements.get("opentrader-chart")) return;
+  // ── <candlecraft-…> elements ───────────────────────────────────────────────
+  if (!window.customElements || customElements.get("candlecraft-chart")) return;
 
   /** The element's settings, from its attributes. */
   function settingsOf(el, widget) {
@@ -197,7 +197,7 @@
         try {
           value = JSON.parse(value);
         } catch (e) {
-          console.error("[OpenTrader] attribute " + name + " is not valid JSON:", e);
+          console.error("[CandleCraft] attribute " + name + " is not valid JSON:", e);
           continue;
         }
       }

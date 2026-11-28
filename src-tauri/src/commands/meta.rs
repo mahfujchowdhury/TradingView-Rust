@@ -5,7 +5,7 @@
  */
 use crate::data::provider::capabilities::ProviderCapabilities;
 use crate::data::provider::Provider;
-use opentrader_core::commands as core;
+use candlecraft_core::commands as core;
 use tauri::State;
 
 #[tauri::command]
@@ -24,10 +24,10 @@ pub fn get_provider_capabilities(provider: State<'_, Provider>) -> ProviderCapab
     core::provider_capabilities(&provider)
 }
 
-/// The server clock (#422), see `opentrader_core::clock`.
+/// The server clock (#422), see `candlecraft_core::clock`.
 #[tauri::command]
 #[specta::specta]
-pub fn server_clock() -> opentrader_core::clock::Reading {
+pub fn server_clock() -> candlecraft_core::clock::Reading {
     core::server_clock()
 }
 
@@ -43,8 +43,8 @@ pub struct ServerClockChanged {
 pub fn init_server_clock(app: &tauri::AppHandle) {
     use tauri_specta::Event as _;
     let app = app.clone();
-    opentrader_core::clock::on_change(move || {
-        let _ = ServerClockChanged { offset: opentrader_core::clock::reading().offset }.emit(&app);
+    candlecraft_core::clock::on_change(move || {
+        let _ = ServerClockChanged { offset: candlecraft_core::clock::reading().offset }.emit(&app);
         crate::plugins::tell_clock(&app);
     });
 }
@@ -67,11 +67,11 @@ pub fn open_snapshot(app: tauri::AppHandle, png_base64: String) -> Result<(), St
     // reference opens its snapshot page in a new browser tab), not the image
     // viewer the bare PNG would open in.
     let dir = std::env::temp_dir();
-    let png = format!("opentrader-snapshot-{stamp}.png");
+    let png = format!("candlecraft-snapshot-{stamp}.png");
     std::fs::write(dir.join(&png), bytes).map_err(|e| e.to_string())?;
-    let html = dir.join(format!("opentrader-snapshot-{stamp}.html"));
+    let html = dir.join(format!("candlecraft-snapshot-{stamp}.html"));
     let page = format!(
-        "<!doctype html><html><head><meta charset=\"utf-8\"><title>OpenTrader snapshot</title>         <style>html,body{{margin:0;height:100%}}body{{display:flex;align-items:center;justify-content:center}}         img{{max-width:100%;max-height:100%}}</style></head><body><img src=\"{png}\" alt=\"Chart snapshot\"></body></html>"
+        "<!doctype html><html><head><meta charset=\"utf-8\"><title>CandleCraft snapshot</title>         <style>html,body{{margin:0;height:100%}}body{{display:flex;align-items:center;justify-content:center}}         img{{max-width:100%;max-height:100%}}</style></head><body><img src=\"{png}\" alt=\"Chart snapshot\"></body></html>"
     );
     std::fs::write(&html, page).map_err(|e| e.to_string())?;
     app.opener()

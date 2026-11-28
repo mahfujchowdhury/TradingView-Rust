@@ -1,13 +1,13 @@
 // Embed page (embed.html): the settings form, the live preview and the code to copy.
 (function () {
   "use strict";
-  var LOADER = "https://demo.opentrader.markets";
+  var LOADER = "https://demo.candlecraft.markets";
   // A local web build to try the page against (?loader=http://localhost:1431).
   var asked = new URLSearchParams(location.search).get("loader");
   if (asked && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(asked)) LOADER = asked;
   var SCRIPT = LOADER + "/embed.js";
 
-  var TAGS = { chart: "opentrader-chart", "ticker-tape": "opentrader-ticker-tape", "mini-chart": "opentrader-mini-chart", quote: "opentrader-quote" };
+  var TAGS = { chart: "candlecraft-chart", "ticker-tape": "candlecraft-ticker-tape", "mini-chart": "candlecraft-mini-chart", quote: "candlecraft-quote" };
   var HEIGHTS = { chart: 500, "ticker-tape": 70, "mini-chart": 244, quote: 96 };
   // The settings each widget takes, in the order they are written.
   var FIELDS = {
@@ -97,7 +97,7 @@
   function styleText() {
     var parts = ["height: " + (Number(form.elements.height.value) || HEIGHTS[kind]) + "px"];
     var c = colors();
-    if (c) COLORS.forEach(function (k) { parts.push("--opentrader-" + k + ": " + c[k]); });
+    if (c) COLORS.forEach(function (k) { parts.push("--candlecraft-" + k + ": " + c[k]); });
     return parts.join("; ");
   }
 
@@ -122,7 +122,7 @@
     // "<" escaped: a text holding "</script>" cannot end the tag.
     var json = JSON.stringify(s, null, 2).replace(/</g, "\\u003c").replace(/\n/g, "\n  ");
     var h = Number(form.elements.height.value) || HEIGHTS[kind];
-    return '<div class="opentrader-embed" style="height: ' + h + 'px">\n  <script src="' + SCRIPT + '" async>\n  ' + json + "\n  </script>\n</div>";
+    return '<div class="candlecraft-embed" style="height: ' + h + 'px">\n  <script src="' + SCRIPT + '" async>\n  ' + json + "\n  </script>\n</div>";
   }
 
   function format() {

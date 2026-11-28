@@ -607,7 +607,7 @@ select.cs-input { padding-inline-end: 8px; }
   .cs-item-title { font-size: 17px; }
   .cs-post-title { font-size: 24px; }
 }
-/* "Open in OpenTrader" found no app (#233). */
+/* "Open in CandleCraft" found no app (#233). */
 .cs-figure-hint { padding: 8px 12px; border: 1px solid var(--cs-rule); border-top: 0; background: var(--ot-tint-blue-8); color: var(--cs-dim); font-size: 13px; }
 
 /* ── Suggestions ─────────────────────────────────────────────────────── */

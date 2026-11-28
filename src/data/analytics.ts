@@ -10,7 +10,7 @@
  * Cloudflare Worker), which adds the city, region and country Cloudflare
  * reports, and the IP address. One switch covers it all (Settings > Service >
  * Privacy > Send usage statistics, on by default).
- * See https://opentrader.markets/privacy.html.
+ * See https://candlecraft.markets/privacy.html.
  *
  * Off in development builds and when the build has no project key
  * (`VITE_POSTHOG_KEY`).
@@ -29,9 +29,9 @@ const KEY = (import.meta.env.VITE_POSTHOG_KEY as string | undefined) ?? "";
 const WEB = import.meta.env.MODE === "web";
 const VERSION = (import.meta.env.VITE_APP_VERSION as string | undefined) ?? "";
 /** The relay: same origin on the web, the web version's address on the desktop. */
-const HOST = WEB ? "/ingest" : "https://demo.opentrader.markets/ingest";
+const HOST = WEB ? "/ingest" : "https://demo.candlecraft.markets/ingest";
 
-export const PRIVACY_URL = "https://opentrader.markets/privacy.html";
+export const PRIVACY_URL = "https://candlecraft.markets/privacy.html";
 
 const ID_KEY = "ot:analytics-id";
 const ENABLED_KEY = "ot:analytics-enabled";

@@ -294,7 +294,7 @@ function withProfile(entry: Compiled, whole: boolean, fn: () => OakResponse): Oa
   return res.ok && (res.type === "run" || res.type === "backtest") ? { ...res, profile: profile.snapshot() } : res;
 }
 
-/** Backtest of a compiled strategy script on the OpenTrader broker. */
+/** Backtest of a compiled strategy script on the CandleCraft broker. */
 function handleBacktest(req: Extract<OakRequest, { type: "backtest" }>): OakResponse {
   const entry = compiled.get(req.scriptId);
   if (!entry || entry.kind !== "script") {

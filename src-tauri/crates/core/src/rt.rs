@@ -20,7 +20,7 @@ fn handle() -> Handle {
     Handle::try_current()
         .ok()
         .or_else(|| HANDLE.get().cloned())
-        .expect("no Tokio runtime: call opentrader_core::rt::set_handle first")
+        .expect("no Tokio runtime: call candlecraft_core::rt::set_handle first")
 }
 
 pub fn spawn<F>(future: F) -> JoinHandle<F::Output>
