@@ -1053,13 +1053,18 @@ export function createChart(container: HTMLElement | string, options?: base.Char
           entry.options = { ...entry.options, ...next };
           host.invalidate();
         },
-        options: () => entry.options,
+        options: () => ({ priceFormat: { type: "price" }, ...entry.options }),
         data: () => entry.rows.map((row) => row.data),
         dataByIndex: (index: number) => entry.rows[index]?.data ?? null,
-        priceScale: () => basePriceScale("right", paneIndex),
+        priceScale: () => extendPriceScale(basePriceScale("right", paneIndex), chart, host, paneIndex),
         priceToCoordinate: (price: number) => host.priceToY(price),
         coordinateToPrice: (y: number) => host.priceAtY(y),
-        getPane: () => ({ getHeight: () => host.paneSize().height }),
+        getPane: () => ({
+          paneIndex: () => paneIndex,
+          getHeight: () => Math.max(1, Math.round(host.paneSize().height / Math.max(1, series.length || 1))),
+          preserveEmptyPane: () => false,
+          setPreserveEmptyPane: () => {},
+        }),
         createPriceLine(options: base.PriceLineOptions) {
           const line: PendingLine = { options, handle: null };
           lines.push(line);
@@ -1098,6 +1103,8 @@ export function createChart(container: HTMLElement | string, options?: base.Char
         },
       };
       host.addCustom(entry);
+      // `removeSeries` finds the view and its price columns here.
+      (api as any).__custom = { entry, columns };
       return api as unknown as ISeriesApi<"Custom">;
     },
     priceScale: (id?: string, pane?: number) => extendPriceScale(basePriceScale(id, pane), chart, host, pane ?? 0),
@@ -1110,6 +1117,12 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       };
     },
     removeSeries: (s: ISeriesApi) => {
+      const custom = (s as any).__custom as { entry: CustomEntry; columns: base.ISeriesApi<base.SeriesType>[] } | undefined;
+      if (custom) {
+        host.removeCustom(custom.entry);
+        for (const column of custom.columns) baseRemoveSeries(column as any);
+        return;
+      }
       baseRemoveSeries(s as any);
       const i = series.indexOf(s);
       if (i >= 0) series.splice(i, 1);

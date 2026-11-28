@@ -4,7 +4,7 @@
 
 # CandleCraft
 
-**Website:** [candlecraft.markets](https://candlecraft.markets/) · [Download](https://candlecraft.markets/download.html) · [Online demo](https://demo.candlecraft.markets/) · [Community](https://community.candlecraft.markets/)
+**Downloads and releases:** [GitHub Releases](https://github.com/mahfujchowdhury/TradingView-Rust/releases)
 
 **An attempt at an open trading app.** CandleCraft is a free, open-source desktop charting application built for speed. It is an open-source alternative to commercial trading software, out in the open for anyone to read, run, and extend.
 
@@ -14,8 +14,9 @@ It is an early work in progress: some features are stubbed or partially wired. C
 
 > **Disclaimer:** CandleCraft is an independent project, not affiliated with any commercial trading platform, broker or data provider. It is for charting and research and is **not financial advice**. Trading through a broker plugin you install sends real orders to your broker: you do it at your own risk, CandleCraft is not a broker and does not check your orders. Trading is off until you turn it on, and orders to a live account are confirmed first. Provided "as is", without warranty. See [LICENSE](LICENSE).
 
-> [!WARNING]
-> **Market data is delayed by 15 minutes.** Live data, with tick charts, is a paid plan at $10 a month, cancel any time. It is in beta in the desktop app and free until 31/12/2026: sign in with a Community account to get it.
+> [!NOTE]
+> **Market data:** crypto pairs come from the public Binance and Hyperliquid endpoints (no account, no API key, no token).
+> Other markets need a gateway token in a build from source (see below).
 >
 > **Second and minute history is limited to 5 years.** Daily history goes back to 2003.
 
@@ -25,11 +26,11 @@ Download the installer for your system and run it. Nothing else to set up: no ac
 
 | OS | Download |
 |---|---|
-| Windows | [Installer (.exe)](https://candlecraft.markets/download.html) or [.msi](https://candlecraft.markets/download.html) |
-| macOS (Intel and Apple Silicon) | [Disk image (.dmg)](https://candlecraft.markets/download.html) |
-| Linux | [.AppImage](https://candlecraft.markets/download.html), [.deb](https://candlecraft.markets/download.html) or [.rpm](https://candlecraft.markets/download.html). Flatpak: [FlatPark](https://flatpark.org/apps/com.candlecraft.app) (community-maintained) |
+| Windows | [Installer (.exe)](https://github.com/mahfujchowdhury/TradingView-Rust/releases) or [.msi](https://github.com/mahfujchowdhury/TradingView-Rust/releases) |
+| macOS (Intel and Apple Silicon) | [Disk image (.dmg)](https://github.com/mahfujchowdhury/TradingView-Rust/releases) |
+| Linux | [.AppImage](https://github.com/mahfujchowdhury/TradingView-Rust/releases), [.deb](https://github.com/mahfujchowdhury/TradingView-Rust/releases) or [.rpm](https://github.com/mahfujchowdhury/TradingView-Rust/releases). |
 
-The installers' names carry their version (`CandleCraft_0.5.1_windows_x64-setup.exe`). All versions and release notes: [GitHub Releases](https://github.com/mahfujchowdhury/TradingView-Rust/releases).
+The installers' names carry their version (`CandleCraft_0.5.2_x64-setup.exe`). All versions and release notes: [GitHub Releases](https://github.com/mahfujchowdhury/TradingView-Rust/releases).
 
 The installers are not signed with a paid certificate:
 
@@ -87,9 +88,13 @@ cd TradingView-Rust
 npm ci
 ```
 
-### Market data token (source builds only)
+### Market data
 
-The released installers already contain the gateway token. Only a build from source needs one: market data goes through the CandleCraft gateway, and the app token is compiled into the build. Copy `.env.example` to `.env` and set `CANDLECRAFT_GATEWAY_TOKEN`, or set it as an environment variable. A build without a token runs, but charts get no data. `.env` is gitignored: never commit it.
+Crypto pairs need nothing: the app uses the public Binance and Hyperliquid endpoints.
+Lists, history and other markets go through the CandleCraft gateway, whose token is compiled into a build.
+A source build without one still runs: crypto charts work, the rest is empty.
+Copy `.env.example` to `.env` and set `CANDLECRAFT_GATEWAY_TOKEN` only if you need those.
+`.env` is gitignored: never commit it.
 
 ### Run and build
 
