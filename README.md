@@ -128,13 +128,6 @@ The workflow needs the repository secrets `CANDLECRAFT_GATEWAY_TOKEN`, `TAURI_SI
 
 ## Third-party notices
 
-CandleCraft uses [TradingView Lightweight Charts™](https://github.com/tradingview/lightweight-charts), licensed under the Apache License 2.0:
+CandleCraft draws its charts with [FerroChart](https://ferrochart.com/), licensed under the Apache License 2.0.
 
-> TradingView Lightweight Charts™  
-> Copyright (с) 2025 TradingView, Inc. https://www.tradingview.com/
-
-Emoji images: [Twemoji](https://github.com/jdecked/twemoji) graphics, Copyright 2019 Twitter, Inc and other contributors, licensed under [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) (from the `@twemoji/svg` package).
-
-## License
-
-[MIT](LICENSE)
+Market data: public Binance and Hyperliquid endpoints. The app is not affiliated with them.
