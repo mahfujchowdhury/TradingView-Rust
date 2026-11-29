@@ -193,26 +193,31 @@ function shapeConfigOf(visual: PineVisualWire, slot: number) {
 function strategyPropertiesOf(strategy: NonNullable<PineCompileWire['meta']>['metadata']['strategy']) {
   if (!strategy) return undefined;
   return {
-    title: strategy.title,
-    shortTitle: strategy.shorttitle,
-    overlay: strategy.overlay,
-    initialCapital: strategy.initial_capital,
-    defaultQtyType: strategy.default_qty_type,
-    defaultQtyValue: strategy.default_qty_value,
-    commissionType: strategy.commission_type,
-    commissionValue: strategy.commission_value,
+    // The Strategy Tester reads this through `brokerProperties`, which expects the OakScript/Pine
+    // `ScriptStrategyProperties` spelling (snake_case).
+    initial_capital: strategy.initial_capital,
+    default_qty_type: strategy.default_qty_type,
+    default_qty_value: strategy.default_qty_value,
+    commission_type: strategy.commission_type,
+    commission_value: strategy.commission_value,
     slippage: strategy.slippage,
     pyramiding: strategy.pyramiding,
-    processOrdersOnClose: strategy.process_orders_on_close,
-    closeEntriesRule: strategy.close_entries_rule,
+    process_orders_on_close: strategy.process_orders_on_close,
+    close_entries_rule: strategy.close_entries_rule,
     currency: strategy.currency,
-    marginLong: strategy.margin_long,
-    marginShort: strategy.margin_short,
-    calcOnEveryTick: strategy.calc_on_every_tick,
-    calcOnOrderFills: strategy.calc_on_order_fills,
-    calcBarsCount: strategy.calc_bars_count,
-    useBarMagnifier: strategy.use_bar_magnifier,
-    fillOrdersOnStandardOhlc: strategy.fill_orders_on_standard_ohlc,
+    margin_long: strategy.margin_long,
+    margin_short: strategy.margin_short,
+    calc_on_every_tick: strategy.calc_on_every_tick,
+    calc_on_order_fills: strategy.calc_on_order_fills,
+    calc_on_every_history_tick: false,
+    calc_bars_count: strategy.calc_bars_count,
+    backtest_fill_limits_assumption: 0,
+    risk_free_rate: 0,
+    use_bar_magnifier: strategy.use_bar_magnifier,
+    fill_orders_on_standard_ohlc: strategy.fill_orders_on_standard_ohlc,
+    title: strategy.title,
+    shorttitle: strategy.shorttitle,
+    overlay: strategy.overlay,
   };
 }
 

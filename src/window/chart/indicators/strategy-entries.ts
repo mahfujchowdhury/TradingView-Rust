@@ -35,6 +35,8 @@ import type { BacktestError, BacktestOutput } from "../../../backtester/worker-t
 import * as scripts from "../../../data/oakscript-store";
 import { strategyTester } from "../../../data/strategy-tester-store";
 import { getOakEngine, OakEngineError } from "../../oakscript/engine";
+import { pineEngineHost } from "../../pine/engine";
+import { pineStrategyOutput } from "../../pine/strategy";
 import { typeIdOf } from "./study-id";
 import { addRequests, enterScope, noRequests, readRequests, seriesOf, type SymbolRequests } from "./symbol-requests";
 import { emitAppEvent, type AppEvents } from "../../../data/app-events";
@@ -204,6 +206,10 @@ function makeCalculate(
  *  cache dies with the worker). */
 const compiledGen = new Map<string, number>();
 
+/** Source each Pine user strategy was compiled with (the Pine host's compile
+ *  cache moves with the source). */
+const pineSource = new Map<string, string>();
+
 function applyUserMeta(entry: IndicatorRegistryEntry, name: string, meta: OakCompiledMeta | undefined): void {
   const e = entry as unknown as Record<string, unknown>;
   e.name = name;
@@ -247,10 +253,29 @@ type DrawingConfigs = {
 
 function userExecute(scriptId: string, entry: IndicatorRegistryEntry): Execute {
   return async (channel, bars, inputs, properties, chart, heikinAshi, symbols) => {
+    const script = scripts.loadScript(scriptId);
+    if (!script) throw new OakEngineError({ message: "Script no longer exists." });
+    if (scripts.scriptLanguage(script) === "pine") {
+      // The Pine host keeps the last compiled surface of each script: compile
+      // again only when the stored source moved.
+      if (pineSource.get(scriptId) !== script.source) {
+        const compiled = await pineEngineHost.compile(scriptId, script.source);
+        if (!compiled.success || !compiled.meta) {
+          const message = compiled.diagnostics.map((d) => d.message).join("\n");
+          throw new Error(message || "pine_compile_failed");
+        }
+        pineSource.set(scriptId, script.source);
+        scripts.saveCompiledMeta(scriptId, compiled.meta);
+        applyUserMeta(entry, script.name, compiled.meta);
+      }
+      const startedAt = performance.now();
+      const run = await pineEngineHost.backtest(scriptId, script.source, bars, inputs);
+      const out = pineStrategyOutput(run, bars, script.name, properties, performance.now() - startedAt);
+      noteDrawingKinds(entry, out.visuals);
+      return out;
+    }
     const engine = getOakEngine();
     if (compiledGen.get(scriptId) !== engine.generation) {
-      const script = scripts.loadScript(scriptId);
-      if (!script) throw new OakEngineError({ message: "Script no longer exists." });
       const meta = await engine.compile(scriptId, script.source);
       compiledGen.set(scriptId, engine.generation);
       scripts.saveCompiledMeta(scriptId, meta);
@@ -288,6 +313,8 @@ function userStrategyEntry(id: string, scriptId: string): IndicatorRegistryEntry
  *  entry (name, inputs) and reruns its backtest on every chart holding it. */
 export function notifyUserStrategyCompiled(scriptId: string, meta: OakCompiledMeta): void {
   compiledGen.set(scriptId, getOakEngine().generation);
+  // The next run compiles the Pine source again: an edit may have moved it.
+  pineSource.delete(scriptId);
   const entry = entries.get(userStrategyId(scriptId));
   if (!entry) return;
   applyUserMeta(entry, scripts.loadScript(scriptId)?.name ?? meta.title, meta);
@@ -317,6 +344,7 @@ export function userStrategyFullRunReason(scriptId: string): string | null {
 export function dropUserStrategy(scriptId: string): void {
   entries.delete(userStrategyId(scriptId));
   compiledGen.delete(scriptId);
+  pineSource.delete(scriptId);
 }
 
 // A plugin sent another version of its script, or took it back: its strategy entry is built again from the new source.

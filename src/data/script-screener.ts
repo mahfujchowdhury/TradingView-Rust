@@ -1,7 +1,9 @@
 /*
- * Script screener scan: one indicator of the Indicators dialog (a built-in or
- * the user's own OakScript) run over every symbol of a list, read on the
- * newest bar (./script-screen).
+ * Script screener scan: one indicator of the Indicators dialog (a built-in, a
+ * Pine script or the user's own OakScript) run over every symbol of a list,
+ * read on the newest bar (./script-screen). A user script is compiled once
+ * (Pine through the PineWASM host, OakScript in the script worker) and run on
+ * every symbol; the compile is reused while the source does not change.
  *
  * Bars and gateway load:
  *  - daily, weekly, monthly: the daily history comes from the same command
@@ -32,6 +34,8 @@ import { scriptChartContext } from "../window/chart/indicators/script-chart";
 import { OtherSymbolBars } from "../window/chart/indicators/other-symbols";
 import { USER_INDICATOR_PREFIX, isUserIndicatorId } from "../window/chart/indicators/user-scripts";
 import { getOakEngine, OakEngineError } from "../window/oakscript/engine";
+import { pineEngineHost, type PineRunResult } from "../window/pine/engine";
+import type { OakCompiledMeta } from "../window/oakscript/engine-types";
 import { scriptBars, type OtherSymbolData } from "../backtester/oakscript";
 import { localDay } from "./session/zone";
 import {
@@ -120,6 +124,18 @@ export type ScanEvents = {
   wanted: () => boolean;
 };
 
+/** How a user script runs during the scan: compiled once, then run on every symbol's bars. */
+type UserPlan = {
+  scriptId: string;
+  language: "oakscript" | "pine";
+  source: string;
+  /** The declarative surface the cells are read with (a Pine script's fresh compile, an OakScript's stored one). */
+  entry: IndicatorRegistryEntry;
+};
+
+/** Compiled Pine sources by script id: a scan, or a later one, reuses the compile while the source is the same. */
+const pineCompiled = new Map<string, { source: string; plan: Promise<UserPlan> }>();
+
 /** Waiters for bars of other symbols: every run waiting is woken when some arrive. */
 class Arrivals {
   private waiters = new Set<() => void>();
@@ -150,18 +166,19 @@ export async function runScriptScan(spec: ScanSpec, ev: ScanEvents): Promise<voi
   // once for the whole scan; a run that needs bars not loaded yet waits for them.
   const arrivals = new Arrivals();
   const others = new OtherSymbolBars(arrivals.notify, "script-screener");
-  // A user script runs in the script worker: compiled once for the scan.
-  let compiled: Promise<void> | null = null;
+  // A user script is compiled once for the scan (Pine: once per source, shared by later scans); every symbol then
+  // runs on that compile.
+  let user: Promise<UserPlan> | null = null;
   if (isUserIndicatorId(spec.entry.id)) {
     const scriptId = spec.entry.id.slice(USER_INDICATOR_PREFIX.length);
     const script = scripts.loadScript(scriptId);
-    compiled = script ? getOakEngine().compile(scriptId, script.source).then(() => undefined) : Promise.reject(new Error("Script no longer exists."));
-    compiled.catch(() => undefined);
+    user = script ? compileUser(spec.entry, scriptId, script) : Promise.reject(new Error("Script no longer exists."));
+    user.catch(() => undefined);
   }
   const queue = [...spec.symbols];
   const worker = async () => {
     for (let symbol = queue.shift(); symbol !== undefined && ev.wanted(); symbol = queue.shift()) {
-      const row = await scanSymbol(symbol, spec, live, others, arrivals, compiled, marks, ev);
+      const row = await scanSymbol(symbol, spec, live, others, arrivals, user, marks, ev);
       if (ev.wanted()) ev.onRow(row);
     }
   };
@@ -170,6 +187,57 @@ export async function runScriptScan(spec: ScanSpec, ev: ScanEvents): Promise<voi
   } finally {
     others.dispose();
   }
+}
+
+/** Compile a user script the way its language runs: Pine in the PineWASM host, an OakScript in the script worker. */
+function compileUser(baseEntry: IndicatorRegistryEntry, scriptId: string, script: scripts.OakScript): Promise<UserPlan> {
+  if (scripts.scriptLanguage(script) === "pine") return compilePine(baseEntry, scriptId, script.source);
+  return getOakEngine()
+    .compile(scriptId, script.source)
+    .then(() => ({ scriptId, language: "oakscript" as const, source: script.source, entry: baseEntry }));
+}
+
+/** The compile of a Pine source, done once per script id and source (the host keeps the compiled surface too). */
+function compilePine(baseEntry: IndicatorRegistryEntry, scriptId: string, source: string): Promise<UserPlan> {
+  const cached = pineCompiled.get(scriptId);
+  if (cached?.source === source) return cached.plan;
+  const plan = pineEngineHost.compile(scriptId, source).then((compiled) => {
+    if (!compiled.success || !compiled.meta) throw new Error(pineDiagnosticText(compiled.diagnostics));
+    return { scriptId, language: "pine" as const, source, entry: pineEntry(baseEntry, compiled.meta) };
+  });
+  const record = { source, plan };
+  pineCompiled.set(scriptId, record);
+  // A failure is not cached: the next scan retries (the engine may have been unavailable).
+  plan.catch(() => {
+    if (pineCompiled.get(scriptId) === record) pineCompiled.delete(scriptId);
+  });
+  return plan;
+}
+
+/** The messages of a failed compile, as the row's error (an empty list still names the failure). */
+function pineDiagnosticText(diagnostics: readonly { severity: string; message: string }[]): string {
+  const errors = diagnostics.filter((d) => d.severity === "error").map((d) => d.message);
+  return errors.join("\n") || diagnostics.map((d) => d.message).join("\n") || "pine_compile_failed";
+}
+
+/** The entry a Pine run is read with: the plain surface the compile just declared. */
+function pineEntry(base: IndicatorRegistryEntry, meta: OakCompiledMeta): IndicatorRegistryEntry {
+  return {
+    ...base,
+    plotConfig: meta.plotConfig ?? [],
+    plotCandleConfig: meta.candleConfig,
+    outputs: meta.outputs,
+    alertConditions: meta.alertConditions,
+    defaultInputs: meta.defaultInputs ?? {},
+  } as unknown as IndicatorRegistryEntry;
+}
+
+/** The error of a Pine run (compile or runtime), null when it produced a result. */
+function pineRunError(out: PineRunResult): string | null {
+  const diagnostics = out.diagnostics.filter((d) => d.severity === "error").map((d) => d.message);
+  if (diagnostics.length) return diagnostics.join("\n");
+  const runtime = out.runtimeErrors.map((e) => e.message);
+  return runtime.length ? runtime.join("\n") : null;
 }
 
 /** Bars of a symbol on the interval, regular session, oldest first; `forming`: the newest one is not closed yet. */
@@ -208,7 +276,7 @@ async function scanSymbol(
   live: Map<string, SessionBar>,
   others: OtherSymbolBars,
   arrivals: Arrivals,
-  compiled: Promise<void> | null,
+  user: Promise<UserPlan> | null,
   marks: Map<string, string>,
   ev: ScanEvents,
 ): Promise<ScriptRow> {
@@ -226,11 +294,11 @@ async function scanSymbol(
     };
     const dense: Bar[] = recent.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume ?? 0 }) as Bar);
     const given = scriptBars(dense, context);
-    const result = compiled
-      ? await runUserScript(spec, symbol, given, context, others, arrivals, compiled, ev)
-      : await runBuiltIn(spec, given, context, others, arrivals, ev);
+    const run = user
+      ? await runUserScript(spec, symbol, given, context, others, arrivals, user, ev)
+      : { entry: spec.entry, result: await runBuiltIn(spec, given, context, others, arrivals, ev) };
     const before = marks.size;
-    const cells = readRun(spec.entry, result, given, dense.map((b) => b.time as number), spec.inputs, marks);
+    const cells = readRun(run.entry, run.result, given, dense.map((b) => b.time as number), spec.inputs, marks);
     if (marks.size > before) for (const [k, t] of marks) ev.onMark(k, t);
     return { symbol, cells };
   } catch (e) {
@@ -258,7 +326,8 @@ async function runBuiltIn(spec: ScanSpec, given: Bar[], context: object, others:
   }
 }
 
-/** A user script: run in the script worker; the bars of the other symbols it asks for go with the next run. */
+/** A user script: Pine runs in the PineWASM host, an OakScript in the script worker (a run asking for bars of other
+ *  symbols waits for them, a few times). */
 async function runUserScript(
   spec: ScanSpec,
   symbol: string,
@@ -266,15 +335,21 @@ async function runUserScript(
   context: object,
   others: OtherSymbolBars,
   arrivals: Arrivals,
-  compiled: Promise<void>,
+  user: Promise<UserPlan>,
   ev: ScanEvents,
-): Promise<unknown> {
-  await compiled;
-  const scriptId = spec.entry.id.slice(USER_INDICATOR_PREFIX.length);
+): Promise<{ entry: IndicatorRegistryEntry; result: unknown }> {
+  const plan = await user;
+  if (plan.language === "pine") {
+    const out = await pineEngineHost.run(plan.scriptId, plan.source, given, structuredClone(spec.inputs));
+    const error = pineRunError(out);
+    if (error) throw new Error(error);
+    return { entry: plan.entry, result: out.result };
+  }
   const symbols: OtherSymbolData = { bars: {}, info: {} };
   for (let attempt = 0; ; attempt++) {
     try {
-      return await getOakEngine().run(scriptId, given, structuredClone(spec.inputs), { ...context, studyId: symbol } as never, symbols);
+      const result = await getOakEngine().run(plan.scriptId, given, structuredClone(spec.inputs), { ...context, studyId: symbol } as never, symbols);
+      return { entry: plan.entry, result };
     } catch (e) {
       const missing = e instanceof OakEngineError ? e.detail.missing : undefined;
       if (!missing?.length || attempt >= 3 || !ev.wanted()) throw e;

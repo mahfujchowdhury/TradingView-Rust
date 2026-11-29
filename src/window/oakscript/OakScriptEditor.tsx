@@ -19,6 +19,13 @@
 import { Show, createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { monaco, setupMonaco, applyOakTheme } from "./monaco-setup";
 import { PINE_LANGUAGE_ID, registerPineLanguage } from "./pine-language";
+import type { PineDiagnostic } from "./pine-language";
+import {
+  applyPineMarkers,
+  clearPineMarkers,
+  pineDiagnosticsFromCompile,
+  type PineDiagnosticsBridge,
+} from "./pine-diagnostics";
 import { scriptLanguage } from "../../data/oakscript-store";
 import * as scripts from "../../data/oakscript-store";
 import { onAppEvent } from "../../data/app-events";
@@ -49,8 +56,8 @@ type Props = {
   profile?: OakProfile | null;
   /** Bumped to show the slowest line of the next profile (profiler mode turned on). */
   revealSlowest?: number;
-  /** The editor's commands the panel calls (its More menu). */
-  onReady?: (api: { commandPalette: () => void }) => void;
+  /** The editor's commands the panel calls (its More menu) and the Pine diagnostics bridge. */
+  onReady?: (api: { commandPalette: () => void } & PineDiagnosticsBridge) => void;
   /** Under the chart: the editor's "New window" (Alt+Shift+W) and "New tab" (Alt+Shift+T) commands (#325), in its
    *  context menu and command palette as the reference's. */
   onOpenEditor?: (where: "window" | "tab") => void;
@@ -72,6 +79,8 @@ export default function OakScriptEditor(props: Props) {
   let lastSaved: string | undefined;
   /** The current model is a read-only source (never saved). */
   let readOnlyActive = false;
+  /** The last compile diagnostics of each Pine script, so a switch back shows them again. */
+  const pineDiagnostics = new Map<string, PineDiagnostic[]>();
 
   const flushSave = () => {
     if (saveTimer !== undefined) {
@@ -86,6 +95,21 @@ export default function OakScriptEditor(props: Props) {
     scripts.saveSource(activeId, source);
     props.onSaved?.(activeId, source);
   };
+
+  function pineModel(scriptId: string): monaco.editor.ITextModel | undefined {
+    return monaco.editor.getModel(monaco.Uri.parse(`file:///oakscript/${scriptId}.pine`));
+  }
+
+  function showPineDiagnostics(scriptId: string): void {
+    const model = pineModel(scriptId);
+    if (!model) return;
+    const diagnostics = pineDiagnostics.get(scriptId);
+    if (!diagnostics || diagnostics.length === 0) {
+      clearPineMarkers(monaco.editor, model);
+      return;
+    }
+    applyPineMarkers(monaco.editor, model, diagnostics);
+  }
 
   onMount(() => {
     setupMonaco();
@@ -109,6 +133,15 @@ export default function OakScriptEditor(props: Props) {
       commandPalette: () => {
         editor?.focus();
         editor?.trigger("menu", "editor.action.quickCommand", null);
+      },
+      setPineDiagnostics: (scriptId, diagnostics, source) => {
+        pineDiagnostics.set(scriptId, pineDiagnosticsFromCompile(diagnostics, source));
+        showPineDiagnostics(scriptId);
+      },
+      clearPineDiagnostics: (scriptId) => {
+        pineDiagnostics.delete(scriptId);
+        const model = pineModel(scriptId);
+        if (model) clearPineMarkers(monaco.editor, model);
       },
     });
 
@@ -179,13 +212,14 @@ export default function OakScriptEditor(props: Props) {
     if (!editor || id === activeId) return;
     flushSave(); // persist the outgoing script before rebinding
     let model: monaco.editor.ITextModel;
+    let pine = false;
     if (ro) {
       const uri = monaco.Uri.parse(`file:///oakscript/${ro.id.replace(/[^\w-]/g, "_")}.js`);
       model = monaco.editor.getModel(uri) ?? monaco.editor.createModel(ro.source, "javascript", uri);
     } else {
       const script = scripts.loadScript(id);
       if (!script) return;
-      const pine = scriptLanguage(script) === "pine";
+      pine = scriptLanguage(script) === "pine";
       const uri = monaco.Uri.parse(`file:///oakscript/${id}.${pine ? "pine" : "js"}`);
       model =
         monaco.editor.getModel(uri) ??
@@ -197,6 +231,13 @@ export default function OakScriptEditor(props: Props) {
     editor.updateOptions({ readOnly: readOnlyActive, readOnlyMessage: { value: READ_ONLY_MESSAGE } });
     DiffDecorations.opened(model);
     editor.setModel(model);
+    if (pine) showPineDiagnostics(id);
+    else {
+      pineDiagnostics.delete(id);
+      const stale = pineModel(id);
+      if (stale) clearPineMarkers(monaco.editor, stale);
+      clearPineMarkers(monaco.editor, model);
+    }
     const pos = editor.getPosition();
     if (pos) props.onCursor?.(pos.lineNumber, pos.column);
     revealAsked();

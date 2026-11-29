@@ -35,6 +35,11 @@ import * as kv from "../../data/kv";
 import * as scripts from "../../data/oakscript-store";
 import { getOakEngine, OakEngineError } from "./engine";
 import { pineEngineHost } from "../pine/engine";
+import {
+  pineDiagnosticsFromCompile,
+  type PineCompileDiagnostic,
+  type PineDiagnosticsBridge,
+} from "./pine-diagnostics";
 import { OakScriptMenu } from "./OakScriptMenu";
 import {
   notifyScriptCompiled,
@@ -141,7 +146,9 @@ export function OakScriptPanel(props: Props) {
   const [moreOpen, setMoreOpen] = createSignal(false);
   const [settingsOpen, setSettingsOpen] = createSignal(false);
   let moreBtn!: HTMLButtonElement;
-  let editorApi: { commandPalette: () => void } | undefined;
+  let editorApi: ({ commandPalette: () => void } & PineDiagnosticsBridge) | undefined;
+  /** The last compile's diagnostics per Pine script, replayed if the editor was not ready yet. */
+  const pineCompiled = new Map<string, { diagnostics: readonly PineCompileDiagnostic[]; source: string }>();
   let importInputRef: HTMLInputElement | undefined;
 
   /** A stored script to hold while a built-in is current (the current id stays the built-in's); none stored: an
@@ -356,6 +363,12 @@ export function OakScriptPanel(props: Props) {
     closeHeavyWarning();
   }
 
+  /** The editor was not ready for the last Pine compile: show those markers now. */
+  function replayPineDiagnostics(scriptId: string): void {
+    const compiled = pineCompiled.get(scriptId);
+    if (compiled) editorApi?.setPineDiagnostics(scriptId, compiled.diagnostics, compiled.source);
+  }
+
   async function compileScript(scriptId: string, source: string): Promise<void> {
     const script = scripts.loadScript(scriptId);
     const name = script?.name ?? "script";
@@ -366,9 +379,17 @@ export function OakScriptPanel(props: Props) {
     try {
       if (pine) {
         const compiled = await pineEngineHost.compile(scriptId, source);
+        pineCompiled.set(scriptId, { diagnostics: compiled.diagnostics, source });
+        editorApi?.setPineDiagnostics(scriptId, compiled.diagnostics, source);
         if (!compiled.success || !compiled.meta) {
           const first = compiled.diagnostics.find((d) => d.severity === "error") ?? compiled.diagnostics[0];
-          throw new Error(first?.message ?? "pine_compile_failed");
+          if (first) {
+            const [positioned] = pineDiagnosticsFromCompile([first], source);
+            log("error", positioned?.message ?? first.message, positioned ? { line: positioned.line, col: positioned.column ?? 1 } : undefined);
+          } else {
+            log("error", "pine_compile_failed");
+          }
+          return;
         }
         const meta = compiled.meta;
         notifyScriptCompiled(scriptId, meta);
@@ -378,6 +399,8 @@ export function OakScriptPanel(props: Props) {
         log("info", translateWith("\"{0}\" compiled.", name));
         return;
       }
+      pineCompiled.delete(scriptId);
+      editorApi?.clearPineDiagnostics(scriptId);
       const meta = await engine.compile(scriptId, source);
       // Persist the compiled shape and redraw the study on any chart using it.
       notifyScriptCompiled(scriptId, meta);
@@ -841,7 +864,10 @@ export function OakScriptPanel(props: Props) {
               onSaved={(scriptId, source) => void compileScript(scriptId, source)}
               profile={profiler() && !builtin() ? profile() : null}
               revealSlowest={revealSlowest()}
-              onReady={(api) => (editorApi = api)}
+              onReady={(api) => {
+                editorApi = api;
+                replayPineDiagnostics(shownId());
+              }}
               onOpenScript={() => setOpenDialog(true)}
               onOpenEditor={!detached() && props.onOpenEditor ? (where) => props.onOpenEditor?.(where) : undefined}
               canOpenWindow={isTauri()}
