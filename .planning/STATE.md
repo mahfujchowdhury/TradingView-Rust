@@ -5,8 +5,8 @@ progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 29
-  completed_plans: 0
-  percent: 0
+  completed_plans: 2
+  percent: 7
 ---
 
 # Project State
@@ -22,11 +22,11 @@ chart/report experience — while every shipped built-in indicator keeps working
 ## Current Position
 
 Phase: 1 of 8 (Rust Pine foundation)
-Plan: 0 of 3 in current phase
-Status: Ready to plan
-Last activity: 2026-11-29 — Codebase mapped, requirements and roadmap created
+Plan: 3 of 3 in current phase
+Status: Verifying on GitHub Actions
+Last activity: 2026-11-29 — CI run 46244779562 passed; Pine command seam added
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█░░░░░░░░░] 7%
 
 ## Performance Metrics
 
@@ -82,8 +82,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29 08:46
-Stopped at: Phase 1 started — `candlecraft-pine` crate added with PineWASM pinned to v26.1.0
-(`eb388bd10dd96015f2109b7127d8a2999a482c3c`); 3 crate tests passed once before the no-local-build instruction.
-No further local builds; verification is GitHub Actions only.
+Last session: 2026-11-29 09:10
+Stopped at: Phase 1 — `candlecraft-pine` crate (PineWASM v26.1.0, `eb388bd`) and the Rust command seam
+(`candlecraft_core::pine`, `pine_compile|diagnostics|run|update|backtest|cancel`) are written. First CI run
+passed; the seam is being verified by the next CI run. No local builds; verification is GitHub Actions only.
 Resume file: None

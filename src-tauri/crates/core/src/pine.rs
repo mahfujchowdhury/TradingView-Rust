@@ -1,0 +1,612 @@
+/*
+ * Pine Script v6 engine commands, shared by the desktop app and (once the web
+ * execution policy is decided) the web server. PineWASM lives in the
+ * `candlecraft-pine` crate; this module owns the app-facing DTOs, the compiled
+ * program cache and the run/backtest entry points. It never renders: the
+ * frontend maps these lanes to `IndicatorResult`.
+ *
+ * Runs are synchronous inside PineWASM and cannot be interrupted. The VM's
+ * instruction, string, collection and memory budgets are the guard; callers run
+ * this on a blocking thread so the window/async runtime stays responsive.
+ */
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use candlecraft_pine::{
+    compile, run_program, CompileOptions, Diagnostic, InputValue, MarketData, Program, RunOptions,
+    RunResult, Severity, Value,
+};
+use serde::{Deserialize, Serialize};
+
+/// One OHLCV bar as the window sends it: `time` is the bar open in UNIX
+/// seconds (the app's unit); Pine reads milliseconds.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PineBar {
+    pub time: i64,
+    pub open: f64,
+    pub high: f64,
+    pub low: f64,
+    pub close: f64,
+    #[serde(default)]
+    pub volume: Option<f64>,
+}
+
+impl From<&PineBar> for candlecraft_pine::PineBar {
+    fn from(b: &PineBar) -> Self {
+        candlecraft_pine::PineBar {
+            time: b.time,
+            open: b.open,
+            high: b.high,
+            low: b.low,
+            close: b.close,
+            volume: b.volume,
+        }
+    }
+}
+
+/// An `input.*` override from the Settings dialog. `kind` is the input's
+/// declared kind (`int`, `float`, `bool`, `string`); `value` is its text.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PineInputOverride {
+    pub id: u32,
+    pub kind: String,
+    pub value: String,
+}
+
+/// A compile/runtime diagnostic positioned in the user's source. `line` and
+/// `column` are 1-based; `None` means the diagnostic has no source range.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PineDiagnostic {
+    pub severity: String,
+    pub code: Option<String>,
+    pub message: String,
+    pub line: Option<u32>,
+    pub column: Option<u32>,
+    pub end_line: Option<u32>,
+    pub end_column: Option<u32>,
+    #[serde(default)]
+    pub notes: Vec<String>,
+}
+
+/// One `input.*` declaration, enough for the first Settings mapping.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PineInputMeta {
+    pub id: u32,
+    pub kind: String,
+    pub widget: String,
+    pub title: Option<String>,
+    pub group: Option<String>,
+    pub tooltip: Option<String>,
+}
+
+/// One plot/visual/fill declaration. `slot` is its index in the program.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PinePlotMeta {
+    pub slot: u32,
+    pub title: Option<String>,
+}
+
+/// The declarative surface of a compiled script. The full mapping to
+/// `OakCompiledMeta`/`IndicatorResult` is the next phase; this carries the
+/// parts the cache and the first Settings screen need.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PineCompiledMeta {
+    pub title: Option<String>,
+    pub overlay: bool,
+    pub strategy: bool,
+    pub inputs: Vec<PineInputMeta>,
+    pub plots: Vec<PinePlotMeta>,
+    pub visuals: Vec<PinePlotMeta>,
+    pub fills: Vec<PinePlotMeta>,
+}
+
+/// The result of a compile request: a cached program's metadata, or the
+/// diagnostics that stopped it.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PineCompiled {
+    pub success: bool,
+    pub meta: Option<PineCompiledMeta>,
+    pub diagnostics: Vec<PineDiagnostic>,
+}
+
+/// One numeric plot lane, aligned with the bars of the run. `None` is Pine's
+/// `na` and non-numeric values; exact integer lanes arrive in the next phase.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PinePlotRun {
+    pub slot: u32,
+    pub title: Option<String>,
+    pub values: Vec<Option<f64>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PineRuntimeError {
+    pub kind: String,
+    pub message: String,
+    pub bar: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PineLog {
+    pub bar: u32,
+    pub level: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PineAlert {
+    pub bar: u32,
+    pub message: String,
+    pub freq: String,
+}
+
+/// The first strategy summary. `BacktestReport` mapping (trades, orders,
+/// performance, margin) is Phase 4.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PineStrategySummary {
+    pub initial_capital: f64,
+    pub trades: u32,
+    pub net_profit: f64,
+    pub equity: Vec<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PineRunOutcome {
+    pub diagnostics: Vec<PineDiagnostic>,
+    pub runtime_errors: Vec<PineRuntimeError>,
+    pub bars_executed: u32,
+    pub plots: Vec<PinePlotRun>,
+    pub logs: Vec<PineLog>,
+    pub alerts: Vec<PineAlert>,
+    pub strategy: Option<PineStrategySummary>,
+    pub run_ms: Option<f64>,
+    /// Why a live update calculated every bar instead of the newest ones.
+    pub full_run_reason: Option<String>,
+}
+
+#[derive(Default)]
+struct EngineState {
+    generation: u64,
+    compiled: HashMap<String, CachedProgram>,
+}
+
+struct CachedProgram {
+    source: String,
+    program: Program,
+    #[allow(dead_code)]
+    generation: u64,
+}
+
+/// App-wide Pine engine: a compiled-program cache shared by the editor, every
+/// chart and the screener. Cloneable; the cache is behind one mutex.
+#[derive(Clone, Default)]
+pub struct PineEngine {
+    state: Arc<Mutex<EngineState>>,
+}
+
+impl PineEngine {
+    fn lock(&self) -> std::sync::MutexGuard<'_, EngineState> {
+        self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Cache generation. A future restart drops compiled programs and bumps it.
+    pub fn generation(&self) -> u64 {
+        self.lock().generation
+    }
+
+    /// Compile `source` and cache the program under `script_id`.
+    pub fn compile(&self, script_id: &str, source: &str) -> PineCompiled {
+        let result = compile(source, CompileOptions::default());
+        let diagnostics = diagnostics_of(&result.diagnostics, source);
+        let meta = result.program.as_ref().map(meta_of);
+        if let Some(program) = result.program {
+            let mut state = self.lock();
+            let generation = state.generation;
+            state.compiled.insert(
+                script_id.to_string(),
+                CachedProgram {
+                    source: source.to_string(),
+                    program,
+                    generation,
+                },
+            );
+        }
+        PineCompiled {
+            success: result.success,
+            meta,
+            diagnostics,
+        }
+    }
+
+    /// Compile without running, for the editor and the agent's syntax check.
+    pub fn diagnostics(&self, source: &str) -> Vec<PineDiagnostic> {
+        diagnostics_of(&compile(source, CompileOptions::default()).diagnostics, source)
+    }
+
+    /// Run a cached script (or compile `source` first) over `bars`.
+    pub fn run(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        bars: &[PineBar],
+        inputs: Vec<PineInputOverride>,
+    ) -> PineRunOutcome {
+        self.run_with_reason(script_id, source, bars, inputs, None)
+    }
+
+    /// A live update. Incremental sessions arrive in Phase 4; this is a full
+    /// run with an explicit reason so callers do not pretend it was incremental.
+    pub fn update(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        bars: &[PineBar],
+        inputs: Vec<PineInputOverride>,
+    ) -> PineRunOutcome {
+        self.run_with_reason(
+            script_id,
+            source,
+            bars,
+            inputs,
+            Some("full run (incremental Pine sessions are not wired yet)".to_string()),
+        )
+    }
+
+    /// Run a `strategy()` script. The report adapter is Phase 4; this returns
+    /// the broker's summary and equity so the seam can be exercised.
+    pub fn backtest(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        bars: &[PineBar],
+        inputs: Vec<PineInputOverride>,
+    ) -> PineRunOutcome {
+        self.run_with_reason(script_id, source, bars, inputs, None)
+    }
+
+    /// PineWASM runs are synchronous and cannot be interrupted; the VM budgets
+    /// are the guard. Kept for the command surface until a process-level guard
+    /// is added in the hardening phase.
+    pub fn cancel(&self, _run_id: String) -> bool {
+        false
+    }
+
+    fn run_with_reason(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        bars: &[PineBar],
+        inputs: Vec<PineInputOverride>,
+        full_run_reason: Option<String>,
+    ) -> PineRunOutcome {
+        let id = script_id.unwrap_or("__adhoc__");
+        let cached = {
+            let state = self.lock();
+            state
+                .compiled
+                .get(id)
+                .filter(|c| source.is_none_or(|s| c.source == s))
+                .map(|c| (c.program.clone(), c.source.clone()))
+        };
+        let (program, source_text) = match cached {
+            Some((program, source_text)) => (program, source_text),
+            None => {
+                let Some(source) = source else {
+                    return PineRunOutcome::failure(vec![PineDiagnostic {
+                        severity: "error".into(),
+                        code: None,
+                        message: "Script is not compiled; save it first.".into(),
+                        line: None,
+                        column: None,
+                        end_line: None,
+                        end_column: None,
+                        notes: Vec::new(),
+                    }]);
+                };
+                let compiled = self.compile(id, source);
+                if !compiled.success {
+                    return PineRunOutcome::failure(compiled.diagnostics);
+                }
+                let program = made_program(id, self);
+                (program, source.to_string())
+            }
+        };
+
+        let mut options = RunOptions::default();
+        for input in &inputs {
+            if let Some(value) = input_value(input) {
+                options.inputs.insert(input.id, value);
+            }
+        }
+        let market = market_data(bars);
+        let result = run_program(&program, &market, &options);
+        outcome_of(result, &source_text, full_run_reason)
+    }
+}
+
+impl PineRunOutcome {
+    fn failure(diagnostics: Vec<PineDiagnostic>) -> Self {
+        PineRunOutcome {
+            diagnostics,
+            runtime_errors: Vec::new(),
+            bars_executed: 0,
+            plots: Vec::new(),
+            logs: Vec::new(),
+            alerts: Vec::new(),
+            strategy: None,
+            run_ms: None,
+            full_run_reason: None,
+        }
+    }
+}
+
+/// Read the program just cached by `compile`. A missing program is a bug in the
+/// cache path, not a script error; return an empty program is impossible, so
+/// the caller handles it as a compile failure before reaching here.
+fn made_program(id: &str, engine: &PineEngine) -> Program {
+    let state = engine.lock();
+    state
+        .compiled
+        .get(id)
+        .map(|c| c.program.clone())
+        .expect("a successful compile caches its program")
+}
+
+fn market_data(bars: &[PineBar]) -> MarketData {
+    candlecraft_pine::market_data(&bars.iter().map(candlecraft_pine::PineBar::from).collect::<Vec<_>>())
+}
+
+fn input_value(input: &PineInputOverride) -> Option<InputValue> {
+    match input.kind.as_str() {
+        "int" => input.value.trim().parse::<i64>().ok().map(InputValue::Int),
+        "float" => input.value.trim().parse::<f64>().ok().map(InputValue::Float),
+        "bool" => input.value.trim().parse::<bool>().ok().map(InputValue::Bool),
+        "string" => Some(InputValue::String(input.value.clone())),
+        _ => None,
+    }
+}
+
+fn meta_of(program: &Program) -> PineCompiledMeta {
+    PineCompiledMeta {
+        title: program.metadata.title.clone(),
+        overlay: program.metadata.overlay,
+        strategy: program.metadata.strategy.is_some(),
+        inputs: program
+            .inputs
+            .iter()
+            .map(|input| PineInputMeta {
+                id: input.id,
+                kind: input.kind.describe().to_string(),
+                widget: format!("{:?}", input.widget).to_lowercase(),
+                title: input.title.clone(),
+                group: input.group.clone(),
+                tooltip: input.tooltip.clone(),
+            })
+            .collect(),
+        plots: program
+            .plots
+            .iter()
+            .enumerate()
+            .map(|(slot, plot)| PinePlotMeta {
+                slot: slot as u32,
+                title: plot.title.clone(),
+            })
+            .collect(),
+        visuals: program
+            .visuals
+            .iter()
+            .enumerate()
+            .map(|(slot, visual)| PinePlotMeta {
+                slot: slot as u32,
+                title: visual.title.clone(),
+            })
+            .collect(),
+        fills: program
+            .fills
+            .iter()
+            .enumerate()
+            .map(|(slot, fill)| PinePlotMeta {
+                slot: slot as u32,
+                title: fill.title.clone(),
+            })
+            .collect(),
+    }
+}
+
+fn outcome_of(result: RunResult, source: &str, full_run_reason: Option<String>) -> PineRunOutcome {
+    PineRunOutcome {
+        diagnostics: diagnostics_of(&result.diagnostics, source),
+        runtime_errors: result
+            .runtime_errors
+            .iter()
+            .map(|error| PineRuntimeError {
+                kind: format!("{:?}", error.kind).to_lowercase(),
+                message: error.message.clone(),
+                bar: error.bar_index,
+            })
+            .collect(),
+        bars_executed: result.bars_executed,
+        plots: result
+            .plots
+            .iter()
+            .map(|plot| PinePlotRun {
+                slot: plot.slot,
+                title: plot.title.clone(),
+                values: plot.values.iter().map(numeric).collect(),
+            })
+            .collect(),
+        logs: result
+            .logs
+            .iter()
+            .map(|log| PineLog {
+                bar: log.bar,
+                level: format!("{:?}", log.level).to_lowercase(),
+                message: log.message.clone(),
+            })
+            .collect(),
+        alerts: result
+            .alerts
+            .iter()
+            .map(|alert| PineAlert {
+                bar: alert.bar,
+                message: alert.message.clone(),
+                freq: alert.freq.clone(),
+            })
+            .collect(),
+        strategy: result.strategy.as_ref().map(|strategy| PineStrategySummary {
+            initial_capital: strategy.initial_capital,
+            trades: strategy.closed_trades,
+            net_profit: strategy.net_profit,
+            equity: strategy.equity.clone(),
+        }),
+        run_ms: result.run_ms,
+        full_run_reason,
+    }
+}
+
+fn numeric(value: &Value) -> Option<f64> {
+    match value {
+        Value::Float(value) if value.is_finite() => Some(*value),
+        Value::Int(value) => Some(*value as f64),
+        Value::Bool(value) => Some(if *value { 1.0 } else { 0.0 }),
+        _ => None,
+    }
+}
+
+fn diagnostics_of(diagnostics: &[Diagnostic], source: &str) -> Vec<PineDiagnostic> {
+    diagnostics
+        .iter()
+        .map(|diagnostic| {
+            let primary = diagnostic.labels.first();
+            let (line, column) = primary
+                .filter(|label| label.span.source.0 == 0)
+                .map(|label| line_col(source, label.span.start))
+                .unwrap_or((None, None));
+            let (end_line, end_column) = primary
+                .filter(|label| label.span.source.0 == 0)
+                .map(|label| line_col(source, label.span.end))
+                .unwrap_or((None, None));
+            PineDiagnostic {
+                severity: match diagnostic.severity {
+                    Severity::Error => "error".to_string(),
+                    Severity::Warning => "warning".to_string(),
+                },
+                code: diagnostic.code.clone(),
+                message: diagnostic.message.clone(),
+                line,
+                column,
+                end_line,
+                end_column,
+                notes: diagnostic.notes.clone(),
+            }
+        })
+        .collect()
+}
+
+/// 1-based line and column of a UTF-8 byte offset. Columns count characters,
+/// which is what Monaco expects.
+fn line_col(source: &str, byte_offset: u32) -> (Option<u32>, Option<u32>) {
+    let offset = byte_offset as usize;
+    if offset > source.len() {
+        return (None, None);
+    }
+    let Some(prefix) = source.get(..offset) else {
+        return (None, None);
+    };
+    let line = prefix.bytes().filter(|b| *b == b'\n').count() as u32 + 1;
+    let column = prefix.rsplit('\n').next().unwrap_or("").chars().count() as u32 + 1;
+    (Some(line), Some(column))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn bars(closes: &[f64]) -> Vec<PineBar> {
+        closes
+            .iter()
+            .enumerate()
+            .map(|(i, close)| PineBar {
+                time: 1_700_000_000 + i as i64 * 86_400,
+                open: *close,
+                high: *close,
+                low: *close,
+                close: *close,
+                volume: Some(1.0),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn compiles_and_runs_a_pine_sma() {
+        let engine = PineEngine::default();
+        let source = "//@version=6\nindicator(\"SMA\")\nplot(ta.sma(close, 2), \"SMA\")";
+        let compiled = engine.compile("sma", source);
+        assert!(compiled.success, "{:?}", compiled.diagnostics);
+        let meta = compiled.meta.expect("metadata");
+        assert_eq!(meta.title.as_deref(), Some("SMA"));
+        assert_eq!(meta.plots.len(), 1);
+
+        let run = engine.run(Some("sma"), Some(source), &bars(&[1.0, 2.0, 3.0, 4.0]), Vec::new());
+        assert!(run.runtime_errors.is_empty(), "{:?}", run.runtime_errors);
+        assert_eq!(run.plots.len(), 1);
+        let values = &run.plots[0].values;
+        assert_eq!(values.len(), 4);
+        assert_eq!(values[0], None);
+        assert_eq!(values[1], Some(1.5));
+        assert_eq!(values[2], Some(2.5));
+        assert_eq!(values[3], Some(3.5));
+    }
+
+    #[test]
+    fn a_compile_error_has_a_position() {
+        let engine = PineEngine::default();
+        let compiled = engine.compile("broken", "//@version=6\nindicator(\"Broken\"\nplot(close)");
+        assert!(!compiled.success);
+        let error = compiled
+            .diagnostics
+            .iter()
+            .find(|d| d.severity == "error")
+            .expect("an error");
+        assert!(error.line.is_some(), "{error:?}");
+        assert!(error.column.is_some(), "{error:?}");
+    }
+
+    #[test]
+    fn an_override_reaches_the_program() {
+        let engine = PineEngine::default();
+        let source = "//@version=6\nindicator(\"SMA\")\nlen = input.int(2, \"Length\")\nplot(ta.sma(close, len))";
+        let run = engine.run(
+            None,
+            Some(source),
+            &bars(&[1.0, 2.0, 3.0, 4.0]),
+            vec![PineInputOverride { id: 0, kind: "int".into(), value: "3".into() }],
+        );
+        assert!(run.runtime_errors.is_empty(), "{:?}", run.runtime_errors);
+        assert_eq!(run.plots[0].values[2], Some(2.0));
+    }
+
+    #[test]
+    fn a_run_outcome_serializes_without_bigints() {
+        let engine = PineEngine::default();
+        let run = engine.run(
+            None,
+            Some("//@version=6\nstrategy(\"S\")\nif close > close[1]\n    strategy.entry(\"L\", strategy.long)"),
+            &bars(&[1.0, 2.0, 1.0, 3.0]),
+            Vec::new(),
+        );
+        serde_json::to_string(&run).expect("a run outcome must serialize");
+    }
+}

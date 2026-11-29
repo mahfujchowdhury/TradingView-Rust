@@ -14,6 +14,9 @@ publish = false
 tauri = ["dep:tauri-specta"]
 
 [dependencies]
+# PineWASM is AGPL-3.0-only; it is isolated in the candlecraft-pine crate and
+# reached from here only through its plain-data API.
+candlecraft-pine = { path = "../pine" }
 tauri-specta = { version = "2.0.0-rc.25", features = ["derive"], optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

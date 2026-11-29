@@ -160,6 +160,12 @@ fn specta_builder() -> Builder<tauri::Wry> {
             plugins::broker::broker_set_symbol_map,
             plugins::broker::broker_refresh_state,
             plugins::broker::broker_instrument,
+            commands::pine::pine_compile,
+            commands::pine::pine_diagnostics,
+            commands::pine::pine_run,
+            commands::pine::pine_update,
+            commands::pine::pine_backtest,
+            commands::pine::pine_cancel,
         ])
         .events(collect_events![
             data::types::ChartAggregate,
@@ -297,6 +303,7 @@ pub fn run() {
             let screener = screener::Screener::default();
             screener.start_prefetch();
             app.manage(screener);
+            app.manage(candlecraft_core::pine::PineEngine::default());
             app.manage(app_menu::Zoom::default());
             // Update check at startup, then hourly (app_update).
             app_update::init(app.handle());

@@ -5,6 +5,7 @@ pub mod history;
 pub mod images;
 pub mod local_series;
 pub mod meta;
+pub mod pine;
 pub mod realtime;
 pub mod screener;
 pub mod ticker;

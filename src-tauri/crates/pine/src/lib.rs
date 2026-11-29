@@ -11,8 +11,10 @@ use pinewasm_compiler::{
 };
 
 pub use pinewasm_compiler::{
-    compile as compile_pine, CompileResult as PineCompileResult, Diagnostic, MarketData as PineMarketData,
-    RunOptions as PineRunOptions, RunResult as PineRunResult, Severity as PineSeverity,
+    compile as compile_pine, compile_and_run as compile_and_run_pine, run_program,
+    CompileResult as PineCompileResult, Diagnostic, IncrementalSession, InputDecl, InputValue,
+    Label, LogEntry, MarketData as PineMarketData, Program, RunOptions as PineRunOptions,
+    RunResult as PineRunResult, RuntimeError, Severity as PineSeverity, Span, StrategyOutcome, Value,
 };
 
 /// One OHLCV bar as CandleCraft keeps it: `time` is the bar open in UNIX
