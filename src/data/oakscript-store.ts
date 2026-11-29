@@ -14,12 +14,18 @@
 import * as kv from "./kv";
 import { isPluginScriptId, pluginScript, pluginScriptMeta, setPluginScriptMeta } from "./plugin-scripts";
 
+/** The language a stored script's source is written in. Scripts stored before Pine support have no
+ *  `language` field: their source is JavaScript and is left as it is. */
+export type OakScriptLanguage = "javascript" | "pine";
+
 export type OakScript = {
   id: string;
   name: string;
   source: string;
   createdAt: number;
   updatedAt: number;
+  /** Missing means legacy JavaScript (see {@link scriptLanguage}). */
+  language?: OakScriptLanguage;
   /** Declarative surface captured at the last successful compile
    *  (OakCompiledMeta shape) — lets a chart build the indicator entry
    *  synchronously at startup, before the worker has compiled anything. */
@@ -32,13 +38,19 @@ const INDEX_KEY = "ot:oakscript:scripts";
 const CURRENT_KEY = "ot:oakscript:currentScript";
 const SCRIPT_PREFIX = "ot:oakscript:script:";
 
-/** New-script template — the PineScript-style script API, used as implicit
- *  globals (no import; the worker injects them). An explicit
- *  `import … from "oakscriptjs/script"` still works, and the
- *  lightweight-charts-indicators convention (export calculate() + configs)
- *  also works: any indicator source from that repo is valid starting
- *  content. */
 export const DEFAULT_SCRIPT_NAME = "Untitled script";
+
+/** New-script template in Pine v6: an indicator that plots the close. Pine source is data, not interface text. */
+export const DEFAULT_PINE_TEMPLATE = `//@version=6
+indicator("My Script")
+
+plot(close)
+`;
+
+/** JavaScript template of the OakScript (PineScript-style) API, for a new script explicitly created as JavaScript.
+ *  The API (indicator, plot, ta, close, …) is available as implicit globals, no import; an explicit
+ *  `import … from "oakscriptjs/script"` still works, and the lightweight-charts-indicators convention
+ *  (export calculate() + configs) also works. */
 const DEFAULT_TEMPLATE = `// OakScript indicator — PineScript-style API.
 // The API (indicator, plot, ta, close, …) is available globally, no import.
 
@@ -61,6 +73,26 @@ plotshape(ta.crossover(close, sma), "Cross Up", {
 // Tint the chart background by trend.
 bgcolor(color.when(close.gt(sma), "rgba(38,166,154,0.08)", "rgba(239,83,80,0.08)"));
 `;
+
+/** The language a stored value names, JavaScript when it is missing or unknown (legacy scripts). */
+export function normalizeScriptLanguage(language: OakScriptLanguage | null | undefined): OakScriptLanguage {
+  return language === "pine" ? "pine" : "javascript";
+}
+
+/** The language of a stored script; a script stored before Pine support is JavaScript. */
+export function scriptLanguage(script: Pick<OakScript, "language">): OakScriptLanguage {
+  return normalizeScriptLanguage(script.language);
+}
+
+/** True when the script is Pine (the stored field says so). */
+export function isPineScript(script: Pick<OakScript, "language">): boolean {
+  return script.language === "pine";
+}
+
+/** True for a script stored before scripts had a language: it is JavaScript and its source is kept as it is. */
+export function isLegacyScript(script: Pick<OakScript, "language">): boolean {
+  return script.language == null;
+}
 
 function readIndex(): OakScriptMeta[] {
   try {
@@ -126,19 +158,28 @@ export function saveScript(script: OakScript): void {
   writeIndex(index);
 }
 
-/** A new stored script: `name` (default "Untitled script", numbered when taken), `source` (default the template). */
-export function createScript(name?: string, source: string = DEFAULT_TEMPLATE): OakScript {
+/** A new stored script: `name` (default "Untitled script", numbered when taken), `source` (default the
+ *  language's template), `language` (default Pine for a new blank script; a supplied source is JavaScript
+ *  unless told otherwise, so copies of JavaScript sources stay JavaScript). */
+export function createScript(
+  name?: string,
+  source?: string,
+  language?: OakScriptLanguage,
+): OakScript {
   if (!name) {
     // "Untitled script", "Untitled script 2", ... (new scripts are numbered).
     const taken = new Set(readIndex().map((m) => m.name));
     name = DEFAULT_SCRIPT_NAME;
     for (let n = 2; taken.has(name); n++) name = `${DEFAULT_SCRIPT_NAME} ${n}`;
   }
+  const chosenLanguage = language ?? (source === undefined ? "pine" : "javascript");
+  const chosenSource = source ?? (chosenLanguage === "pine" ? DEFAULT_PINE_TEMPLATE : DEFAULT_TEMPLATE);
   const now = Date.now();
   const script: OakScript = {
     id: crypto.randomUUID(),
     name,
-    source,
+    source: chosenSource,
+    language: chosenLanguage,
     createdAt: now,
     updatedAt: now,
   };

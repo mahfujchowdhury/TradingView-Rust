@@ -12,7 +12,7 @@ worker throughout; `oakscriptjs` is retained for it and never removed.
 ## Phases
 
 - [x] **Phase 1: Rust Pine foundation** — Pin PineWASM, build the engine crate and command seam, add AGPL artifacts.
-- [ ] **Phase 2: Data-shape mapping** — Compile metadata, run lanes and inputs map to the existing contracts.
+- [x] **Phase 2: Data-shape mapping** — Compile metadata, run lanes and inputs map to the existing contracts.
 - [ ] **Phase 3: Pine indicators and editor** — Stored Pine scripts, chart rendering, live updates, Pine editor.
 - [ ] **Phase 4: Strategy Tester on Pine** — Report adapter, live strategies, full Strategy Tester verification.
 - [ ] **Phase 5: Convert the 50 strategies** — Move built-in and community strategy bodies from JS to Pine.
@@ -187,7 +187,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8.
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Rust Pine foundation | 3/3 | Complete (CI 46248740225) | 2026-11-29 |
-| 2. Data-shape mapping | 0/3 | Not started | - |
+| 2. Data-shape mapping | 3/3 | Complete (CI 46252275965) | 2026-11-29 |
 | 3. Pine indicators and editor | 0/4 | Not started | - |
 | 4. Strategy Tester on Pine | 0/4 | Not started | - |
 | 5. Convert the 50 strategies | 0/3 | Not started | - |

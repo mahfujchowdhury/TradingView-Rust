@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 8
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 29
-  completed_plans: 4
-  percent: 14
+  completed_plans: 6
+  percent: 21
 ---
 
 # Project State
@@ -21,12 +21,12 @@ chart/report experience — while every shipped built-in indicator keeps working
 
 ## Current Position
 
-Phase: 2 of 8 (Data-shape mapping)
-Plan: 2 of 3 in current phase
-Status: Executing
-Last activity: 2026-11-29 — Phase 1 passed CI (run 46248740225); compile-meta and run-lane mapping added
+Phase: 3 of 8 (Pine indicators and editor)
+Plan: 1 of 4 in current phase
+Status: Executing with workers A–D
+Last activity: 2026-11-29 — Phase 2 passed CI (run 46252275965); Phase 3 workers started
 
-Progress: [█░░░░░░░░░] 14%
+Progress: [██░░░░░░░░] 21%
 
 ## Performance Metrics
 
@@ -71,6 +71,8 @@ None yet.
   `ci.yml` runs `cargo test --workspace --lib` on `windows-latest`; push a branch to trigger it.
 - Confirm the web build Pine execution policy (browser WASM vs server quotas) in Phase 8; the desktop path is Rust.
 - `request.security` external symbols are host-lane based; define the retry/limitation behavior in Phase 2/3.
+- MAPPING-03 done for numeric/bool/string overrides; source/color/enum overrides and study-on-study sources arrive
+  with the Phase 3 adapter wiring.
 
 ## Deferred Items
 
