@@ -214,22 +214,52 @@ impl PineEngine {
         let diagnostics = diagnostics_of(&result.diagnostics, source);
         let meta = result.program.as_ref().map(meta_of);
         if let Some(program) = result.program {
-            let mut state = self.lock();
-            let generation = state.generation;
-            state.compiled.insert(
-                script_id.to_string(),
-                CachedProgram {
-                    source: source.to_string(),
-                    program,
-                    generation,
-                },
-            );
+            self.cache(script_id, source, program);
         }
         PineCompiled {
             success: result.success,
             meta,
             diagnostics,
         }
+    }
+
+    /// Compile for the window's adapter, which needs the full declaration
+    /// surface (inputs, plots, visuals, fills) as plain JSON. The program is
+    /// cached here; the response never carries the opaque program.
+    pub fn compile_json(&self, script_id: &str, source: &str) -> String {
+        let result = compile(source, CompileOptions::default());
+        let meta = result.program.as_ref().map(|program| {
+            serde_json::json!({
+                "metadata": &program.metadata,
+                "inputs": &program.inputs,
+                "plots": &program.plots,
+                "visuals": &program.visuals,
+                "fills": &program.fills,
+            })
+        });
+        let diagnostics = result.diagnostics;
+        if let Some(program) = result.program {
+            self.cache(script_id, source, program);
+        }
+        serde_json::json!({
+            "success": result.success,
+            "diagnostics": diagnostics,
+            "meta": meta,
+        })
+        .to_string()
+    }
+
+    fn cache(&self, script_id: &str, source: &str, program: Program) {
+        let mut state = self.lock();
+        let generation = state.generation;
+        state.compiled.insert(
+            script_id.to_string(),
+            CachedProgram {
+                source: source.to_string(),
+                program,
+                generation,
+            },
+        );
     }
 
     /// Compile without running, for the editor and the agent's syntax check.
@@ -285,6 +315,74 @@ impl PineEngine {
         false
     }
 
+    /// Run for the window's adapter as plain JSON: the complete PineWASM
+    /// `RunResult` (minus the opaque program) plus the full-run reason. The
+    /// TypeScript side maps this to `IndicatorResult`/`BacktestReport`.
+    pub fn run_json(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        bars: &[PineBar],
+        inputs: Vec<PineInputOverride>,
+    ) -> String {
+        self.execute_json(script_id, source, bars, inputs, None)
+    }
+
+    pub fn update_json(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        bars: &[PineBar],
+        inputs: Vec<PineInputOverride>,
+    ) -> String {
+        self.execute_json(
+            script_id,
+            source,
+            bars,
+            inputs,
+            Some("full run (incremental Pine sessions are not wired yet)".to_string()),
+        )
+    }
+
+    pub fn backtest_json(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        bars: &[PineBar],
+        inputs: Vec<PineInputOverride>,
+    ) -> String {
+        self.execute_json(script_id, source, bars, inputs, None)
+    }
+
+    fn execute_json(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        bars: &[PineBar],
+        inputs: Vec<PineInputOverride>,
+        full_run_reason: Option<String>,
+    ) -> String {
+        match self.execute(script_id, source, bars, inputs) {
+            Ok((mut result, _source)) => {
+                if let Some(compile) = result.compile.as_mut() {
+                    compile.program = None;
+                }
+                serde_json::json!({ "result": result, "fullRunReason": full_run_reason }).to_string()
+            }
+            Err(diagnostics) => serde_json::json!({
+                "result": {
+                    "diagnostics": diagnostics,
+                    "runtimeErrors": [],
+                    "plots": [],
+                    "barsExecuted": 0,
+                    "compile": null
+                },
+                "fullRunReason": full_run_reason
+            })
+            .to_string(),
+        }
+    }
+
     fn run_with_reason(
         &self,
         script_id: Option<&str>,
@@ -293,6 +391,19 @@ impl PineEngine {
         inputs: Vec<PineInputOverride>,
         full_run_reason: Option<String>,
     ) -> PineRunOutcome {
+        match self.execute(script_id, source, bars, inputs) {
+            Ok((result, source_text)) => outcome_of(result, &source_text, full_run_reason),
+            Err(diagnostics) => PineRunOutcome::failure(diagnostics),
+        }
+    }
+
+    fn execute(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        bars: &[PineBar],
+        inputs: Vec<PineInputOverride>,
+    ) -> Result<(RunResult, String), Vec<PineDiagnostic>> {
         let id = script_id.unwrap_or("__adhoc__");
         let cached = {
             let state = self.lock();
@@ -306,7 +417,7 @@ impl PineEngine {
             Some((program, source_text)) => (program, source_text),
             None => {
                 let Some(source) = source else {
-                    return PineRunOutcome::failure(vec![PineDiagnostic {
+                    return Err(vec![PineDiagnostic {
                         severity: "error".into(),
                         code: None,
                         message: "Script is not compiled; save it first.".into(),
@@ -319,7 +430,7 @@ impl PineEngine {
                 };
                 let compiled = self.compile(id, source);
                 if !compiled.success {
-                    return PineRunOutcome::failure(compiled.diagnostics);
+                    return Err(compiled.diagnostics);
                 }
                 let program = made_program(id, self);
                 (program, source.to_string())
@@ -333,8 +444,7 @@ impl PineEngine {
             }
         }
         let market = market_data(bars);
-        let result = run_program(&program, &market, &options);
-        outcome_of(result, &source_text, full_run_reason)
+        Ok((run_program(&program, &market, &options), source_text))
     }
 }
 

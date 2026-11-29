@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 8
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 29
-  completed_plans: 2
-  percent: 7
+  completed_plans: 4
+  percent: 14
 ---
 
 # Project State
@@ -21,12 +21,12 @@ chart/report experience — while every shipped built-in indicator keeps working
 
 ## Current Position
 
-Phase: 1 of 8 (Rust Pine foundation)
-Plan: 3 of 3 in current phase
-Status: Verifying on GitHub Actions
-Last activity: 2026-11-29 — CI run 46244779562 passed; Pine command seam added
+Phase: 2 of 8 (Data-shape mapping)
+Plan: 2 of 3 in current phase
+Status: Executing
+Last activity: 2026-11-29 — Phase 1 passed CI (run 46248740225); compile-meta and run-lane mapping added
 
-Progress: [█░░░░░░░░░] 7%
+Progress: [█░░░░░░░░░] 14%
 
 ## Performance Metrics
 
@@ -82,8 +82,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29 09:10
-Stopped at: Phase 1 — `candlecraft-pine` crate (PineWASM v26.1.0, `eb388bd`) and the Rust command seam
-(`candlecraft_core::pine`, `pine_compile|diagnostics|run|update|backtest|cancel`) are written. First CI run
-passed; the seam is being verified by the next CI run. No local builds; verification is GitHub Actions only.
+Last session: 2026-11-29 09:52
+Stopped at: Phase 1 complete (CI run 46248740225 green). Phase 2 in progress: raw JSON commands
+(`pine_compile_json`, `pine_run_json`, `pine_update_json`, `pine_backtest_json`), the Pine wire types, the
+compiled-surface mapper (`src/window/pine/meta.ts`) and the run-lane mapper (`src/window/pine/result.ts`).
+Drawings/table mapping and the TS wiring remain. No local builds; verification is GitHub Actions only.
 Resume file: None

@@ -161,10 +161,14 @@ fn specta_builder() -> Builder<tauri::Wry> {
             plugins::broker::broker_refresh_state,
             plugins::broker::broker_instrument,
             commands::pine::pine_compile,
+            commands::pine::pine_compile_json,
             commands::pine::pine_diagnostics,
             commands::pine::pine_run,
+            commands::pine::pine_run_json,
             commands::pine::pine_update,
+            commands::pine::pine_update_json,
             commands::pine::pine_backtest,
+            commands::pine::pine_backtest_json,
             commands::pine::pine_cancel,
         ])
         .events(collect_events![

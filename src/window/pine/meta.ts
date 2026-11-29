@@ -1,0 +1,317 @@
+/*
+ * PineWASM declarations -> the declarative surface the chart, settings and
+ * alerts already understand (`OakCompiledMeta`). The ids are ours and stay
+ * stable across compiles: `plot-<slot>`, `fill-<slot>`, `visual-<slot>`, and
+ * the numeric input declaration id for inputs.
+ */
+import type { OakCompiledMeta } from '../oakscript/engine-types';
+import type {
+  PineCompileWire,
+  PineDisplayStyleWire,
+  PineInputWire,
+  PinePlotWire,
+  PineValue,
+  PineVisualWire,
+} from './pine-wire';
+
+export const PINE_DEFAULT_COLOR = '#2962FF';
+
+export const pinePlotId = (slot: number) => `plot-${slot}`;
+export const pineFillId = (slot: number) => `fill-${slot}`;
+export const pineVisualId = (slot: number) => `visual-${slot}`;
+export const pineCandleId = (base: string) => `candle-${base}`;
+export const pineBarId = (base: string) => `bar-${base}`;
+
+/** A Pine scalar as a JavaScript value. Exact integers become numbers (inputs
+ *  and plot values are within the safe range in practice); callers that need
+ *  exact 64-bit values read them from the typed command instead. */
+export function pineValue(value: PineValue | undefined): unknown {
+  if (typeof value === 'bigint') return Number(value);
+  return value;
+}
+
+function inputType(input: PineInputWire): string {
+  switch (input.kind) {
+    case 'Int':
+      return 'int';
+    case 'Float':
+    case 'Price':
+      return 'float';
+    case 'Bool':
+      return 'bool';
+    case 'Color':
+      return 'color';
+    case 'Source':
+      return 'source';
+    case 'Time':
+      return 'time';
+    case 'Enum':
+    case 'String':
+      return 'string';
+    default:
+      return 'string';
+  }
+}
+
+function inputName(input: PineInputWire): string {
+  return String(input.id);
+}
+
+function inputTitle(input: PineInputWire): string {
+  return input.title ?? `Input ${input.id}`;
+}
+
+function mapPlotStyle(style: string): string | undefined {
+  switch (style) {
+    case 'line':
+      return 'line';
+    case 'line_break':
+      return 'linebr';
+    case 'step_line':
+      return 'stepline';
+    case 'step_line_break':
+      return 'steplinebr';
+    case 'step_line_diamond':
+      return 'stepline_diamond';
+    case 'histogram':
+      return 'histogram';
+    case 'cross':
+      return 'cross';
+    case 'area':
+      return 'area';
+    case 'area_break':
+      return 'areabr';
+    case 'columns':
+      return 'columns';
+    case 'circles':
+      return 'circles';
+    default:
+      return undefined;
+  }
+}
+
+function mapLineStyle(style: string): string | undefined {
+  switch (style) {
+    case 'solid':
+      return 'solid';
+    case 'dotted':
+      return 'dotted';
+    case 'dashed':
+      return 'dashed';
+    default:
+      return undefined;
+  }
+}
+
+function paletteColor(style: PineDisplayStyleWire, role = 'color'): string | undefined {
+  const entry = style.colorPalette?.find((e) => e.role === role && e.resolvedColor);
+  return entry?.resolvedColor ?? style.colorPalette?.find((e) => e.resolvedColor)?.resolvedColor;
+}
+
+export const pineMarkerShape = (shape: string | null): string => {
+  switch (shape) {
+    case 'x_cross':
+      return 'xcross';
+    case 'cross':
+      return 'cross';
+    case 'circle':
+      return 'circle';
+    case 'triangle_up':
+      return 'triangleUp';
+    case 'triangle_down':
+      return 'triangleDown';
+    case 'flag':
+      return 'flag';
+    case 'arrow_up':
+      return 'arrowUp';
+    case 'arrow_down':
+      return 'arrowDown';
+    case 'square':
+      return 'square';
+    case 'diamond':
+      return 'diamond';
+    case 'label_up':
+      return 'labelUp';
+    case 'label_down':
+      return 'labelDown';
+    default:
+      return 'circle';
+  }
+};
+
+export const pineMarkerPosition = (location: string | null): string => {
+  switch (location) {
+    case 'AboveBar':
+      return 'aboveBar';
+    case 'BelowBar':
+      return 'belowBar';
+    case 'InBar':
+      return 'inBar';
+    case 'Top':
+      return 'top';
+    case 'Bottom':
+      return 'bottom';
+    case 'Absolute':
+      return 'atPriceMiddle';
+    default:
+      return 'aboveBar';
+  }
+};
+
+function plotConfigOf(plot: PinePlotWire, slot: number) {
+  const style = plot.style;
+  return {
+    id: pinePlotId(slot),
+    title: plot.title ?? `Plot ${slot}`,
+    color: paletteColor(style) ?? PINE_DEFAULT_COLOR,
+    lineWidth: style.lineWidth || undefined,
+    style: mapPlotStyle(style.plotStyle),
+    linestyle: mapLineStyle(style.lineStyle),
+    display: style.display || 'all',
+    offset: style.offset || undefined,
+    histbase: style.histogramBase || undefined,
+    forceOverlay: style.forceOverlay || undefined,
+    editable: style.editable,
+  };
+}
+
+function shapeConfigOf(visual: PineVisualWire, slot: number) {
+  const style = visual.style;
+  return {
+    id: pineVisualId(slot),
+    title: visual.title ?? `Shape ${slot}`,
+    style: pineMarkerShape(style.markerShape),
+    location: pineMarkerPosition(style.markerLocation),
+    size: style.markerSize ?? 'auto',
+    char: style.character ?? undefined,
+    text: style.text ?? undefined,
+    color: paletteColor(style) ?? PINE_DEFAULT_COLOR,
+    forceOverlay: style.forceOverlay || undefined,
+  };
+}
+
+function strategyPropertiesOf(strategy: NonNullable<PineCompileWire['meta']>['metadata']['strategy']) {
+  if (!strategy) return undefined;
+  return {
+    title: strategy.title,
+    shortTitle: strategy.shorttitle,
+    overlay: strategy.overlay,
+    initialCapital: strategy.initial_capital,
+    defaultQtyType: strategy.default_qty_type,
+    defaultQtyValue: strategy.default_qty_value,
+    commissionType: strategy.commission_type,
+    commissionValue: strategy.commission_value,
+    slippage: strategy.slippage,
+    pyramiding: strategy.pyramiding,
+    processOrdersOnClose: strategy.process_orders_on_close,
+    closeEntriesRule: strategy.close_entries_rule,
+    currency: strategy.currency,
+    marginLong: strategy.margin_long,
+    marginShort: strategy.margin_short,
+    calcOnEveryTick: strategy.calc_on_every_tick,
+    calcOnOrderFills: strategy.calc_on_order_fills,
+    calcBarsCount: strategy.calc_bars_count,
+    useBarMagnifier: strategy.use_bar_magnifier,
+    fillOrdersOnStandardOhlc: strategy.fill_orders_on_standard_ohlc,
+  };
+}
+
+/**
+ * Build the compiled surface for the registry. `undefined` when compilation
+ * failed; diagnostics travel separately.
+ */
+export function pineMetaToOakMeta(wire: PineCompileWire): OakCompiledMeta | undefined {
+  if (!wire.success || !wire.meta) return undefined;
+  const { metadata, inputs, plots, visuals, fills } = wire.meta;
+  const indicator = metadata.indicator;
+  const strategy = metadata.strategy;
+  const title = indicator?.title ?? strategy?.title ?? metadata.title ?? 'Untitled script';
+  const shortTitle = indicator?.shorttitle ?? strategy?.shorttitle ?? undefined;
+
+  const plotConfig = plots
+    .map((plot, slot) => ({ plot, slot }))
+    .filter(({ plot }) => plot.style.kind === 'Plot')
+    .map(({ plot, slot }) => plotConfigOf(plot, slot));
+
+  const fillConfig = fills.map((fill, slot) => ({
+    id: pineFillId(slot),
+    title: fill.title ?? `Fill ${slot}`,
+    plot1: pinePlotId(fill.plot1),
+    plot2: pinePlotId(fill.plot2),
+    color: paletteColor(fill.style) ?? PINE_DEFAULT_COLOR,
+    transp: undefined,
+  }));
+
+  const shapeConfig = visuals
+    .map((visual, slot) => ({ visual, slot }))
+    .filter(({ visual }) => visual.style.kind === 'PlotShape' || visual.style.kind === 'PlotChar')
+    .map(({ visual, slot }) => shapeConfigOf(visual, slot));
+
+  const barColorConfig = visuals
+    .map((visual, slot) => ({ visual, slot }))
+    .filter(({ visual }) => visual.style.kind === 'Barcolor')
+    .map(({ visual, slot }) => ({ id: pineVisualId(slot), title: visual.title ?? `Bar color ${slot}` }));
+
+  const candleConfig = plots
+    .map((plot, slot) => ({ plot, slot }))
+    .filter(({ plot }) => plot.style.kind === 'PlotCandle' || plot.style.kind === 'PlotBar')
+    .map(({ plot, slot }) => ({ plot, slot }))
+    .reduce<{ id: string; title: string; style: string }[]>((rows, { plot, slot }) => {
+      const base = (plot.title ?? 'candle').replace(/\.(open|high|low|close)$/, '');
+      const kind = plot.style.kind === 'PlotBar' ? 'bar' : 'candle';
+      if (!rows.some((row) => row.title === base)) {
+        rows.push({ id: kind === 'bar' ? pineBarId(base) : pineCandleId(base), title: base, style: kind });
+      }
+      void slot;
+      return rows;
+    }, []);
+
+  const outputs = [
+    ...plots.map((plot, slot) => ({ plot, slot })),
+    ...visuals.map((visual, slot) => ({ plot: visual, slot })),
+  ]
+    .sort((a, b) => (a.plot.style.sourceOrder ?? a.slot) - (b.plot.style.sourceOrder ?? b.slot))
+    .map(({ plot, slot }) => {
+      const kind = plot.style.kind;
+      if (kind === 'Plot') return { kind: 'plot' as const, id: pinePlotId(slot), title: plot.title ?? undefined };
+      if (kind === 'PlotShape' || kind === 'PlotChar') {
+        return { kind: 'shape' as const, id: pineVisualId(slot), title: plot.title ?? undefined };
+      }
+      if (kind === 'PlotArrow') return { kind: 'arrow' as const, id: pinePlotId(slot), title: plot.title ?? undefined };
+      if (kind === 'PlotCandle') return { kind: 'candle' as const, id: pineCandleId((plot.title ?? 'candle').replace(/\.[^.]+$/, '')), title: plot.title ?? undefined };
+      if (kind === 'PlotBar') return { kind: 'bar' as const, id: pineBarId((plot.title ?? 'bar').replace(/\.[^.]+$/, '')), title: plot.title ?? undefined };
+      return undefined;
+    })
+    .filter((output): output is NonNullable<typeof output> => output !== undefined);
+
+  const inputConfig = inputs.map((input) => ({
+    id: inputName(input),
+    name: inputName(input),
+    type: inputType(input),
+    title: inputTitle(input),
+    defval: pineValue(input.defval),
+    minval: pineValue(input.constraints.min) as number | undefined,
+    maxval: pineValue(input.constraints.max) as number | undefined,
+    step: pineValue(input.constraints.step) as number | undefined,
+    tooltip: input.tooltip ?? undefined,
+    inline: input.inline ?? undefined,
+    group: input.group ?? undefined,
+    confirm: input.confirm || undefined,
+    options: input.constraints.options.map(pineValue),
+  }));
+
+  return {
+    title,
+    shortTitle,
+    overlay: metadata.overlay,
+    inputConfig,
+    plotConfig,
+    fillConfig,
+    shapeConfig,
+    barColorConfig,
+    candleConfig,
+    outputs,
+    defaultInputs: Object.fromEntries(inputs.map((input) => [inputName(input), pineValue(input.defval)])),
+    strategy: strategyPropertiesOf(strategy),
+  };
+}

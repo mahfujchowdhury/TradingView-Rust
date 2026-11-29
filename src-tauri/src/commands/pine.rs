@@ -21,6 +21,21 @@ pub async fn pine_compile(
         .map_err(|error| error.to_string())
 }
 
+/// Compile and return the full declaration surface as JSON (the window maps
+/// it to the indicator registry shape).
+#[tauri::command]
+#[specta::specta]
+pub async fn pine_compile_json(
+    engine: State<'_, PineEngine>,
+    script_id: String,
+    source: String,
+) -> Result<String, String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || engine.compile_json(&script_id, &source))
+        .await
+        .map_err(|error| error.to_string())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn pine_diagnostics(
@@ -45,6 +60,59 @@ pub async fn pine_run(
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         engine.run(script_id.as_deref(), source.as_deref(), &bars, inputs)
+    })
+    .await
+    .map_err(|error| error.to_string())
+}
+
+/// Raw JSON variants for the mapping layer (plots, visuals, fills, drawings,
+/// alerts, strategy); the typed commands above stay for the seam tests.
+#[tauri::command]
+#[specta::specta]
+pub async fn pine_run_json(
+    engine: State<'_, PineEngine>,
+    script_id: Option<String>,
+    source: Option<String>,
+    bars: Vec<PineBar>,
+    inputs: Vec<PineInputOverride>,
+) -> Result<String, String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        engine.run_json(script_id.as_deref(), source.as_deref(), &bars, inputs)
+    })
+    .await
+    .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn pine_update_json(
+    engine: State<'_, PineEngine>,
+    script_id: Option<String>,
+    source: Option<String>,
+    bars: Vec<PineBar>,
+    inputs: Vec<PineInputOverride>,
+) -> Result<String, String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        engine.update_json(script_id.as_deref(), source.as_deref(), &bars, inputs)
+    })
+    .await
+    .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn pine_backtest_json(
+    engine: State<'_, PineEngine>,
+    script_id: Option<String>,
+    source: Option<String>,
+    bars: Vec<PineBar>,
+    inputs: Vec<PineInputOverride>,
+) -> Result<String, String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        engine.backtest_json(script_id.as_deref(), source.as_deref(), &bars, inputs)
     })
     .await
     .map_err(|error| error.to_string())
