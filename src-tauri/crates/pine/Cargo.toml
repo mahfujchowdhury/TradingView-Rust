@@ -1,0 +1,14 @@
+[package]
+name = "candlecraft-pine"
+version = "0.0.0"
+description = "CandleCraft's Pine Script v6 engine boundary over PineWASM"
+authors = ["CandleCraft contributors"]
+# This crate links PineWASM (AGPL-3.0-only); the rest of CandleCraft stays MIT.
+license = "AGPL-3.0-only"
+edition = "2021"
+publish = false
+
+[dependencies]
+pinewasm_compiler = { git = "https://github.com/artificial-intelligence-edge/PineWASM.git", rev = "eb388bd10dd96015f2109b7127d8a2999a482c3c" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
