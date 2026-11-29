@@ -1,0 +1,27 @@
+//@version=6
+strategy("Bollinger + RSI, Double Strategy (by ChartArt) v1.1", shorttitle="CA_-_RSI_Bol_Strat_1.1", overlay=true, initial_capital=100000, default_qty_type=strategy.fixed, default_qty_value=1, margin_long=0, margin_short=0)
+
+rsiLength = input.int(6, "RSI Period Length")
+bbLength = input.int(200, "Bollinger Period Length", minval=1)
+
+basis = ta.sma(close, bbLength)
+dev = ta.stdev(close, bbLength) * 2
+upper = basis + dev
+lower = basis - dev
+
+vrsi = ta.rsi(close, rsiLength)
+rsiUp = ta.crossover(vrsi, 50)
+priceUp = ta.crossover(close, lower)
+rsiDown = ta.crossunder(vrsi, 50)
+priceDown = ta.crossunder(close, upper)
+
+// The entry is a stop at the band just crossed; the opposite signal cancels it.
+if not na(vrsi)
+    if rsiUp and priceUp
+        strategy.entry("RSI_BB_L", strategy.long, stop=lower)
+    else
+        strategy.cancel("RSI_BB_L")
+    if rsiDown and priceDown
+        strategy.entry("RSI_BB_S", strategy.short, stop=upper)
+    else
+        strategy.cancel("RSI_BB_S")

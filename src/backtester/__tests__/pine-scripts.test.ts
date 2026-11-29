@@ -18,6 +18,11 @@ const KEYS = [
   "outside-bar",
   "price-channel",
   "volty-expan-close",
+  "rsi-mean-reversion",
+  "chartart-bb-rsi",
+  "ema-ma-crossover",
+  "t-ras-pro",
+  "rsi-volume-macd-ema",
 ];
 
 describe("PINE_SCRIPTS", () => {

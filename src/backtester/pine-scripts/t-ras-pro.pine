@@ -1,0 +1,22 @@
+//@version=6
+strategy("Trend Reversal Alerts Strategy [4H/3M]", shorttitle="T-RAS-PRO", overlay=false)
+
+delta = input.float(1.0, "Delta", minval=0.01, maxval=1.0, step=0.01)
+buyResistance = input.float(0.0, "Buy Resistance", minval=0.0, maxval=10.0, step=0.01)
+sellResistance = input.float(0.0, "Sell Resistance", minval=-10.0, maxval=10.0, step=0.01)
+
+topSource = close > open ? close : open
+bottomSource = close < open ? close : open
+bodySize = high - low
+spirit = topSource - bottomSource
+ratio = bodySize / spirit
+resistance = open > close ? -ratio : ratio
+
+buySignal = close[1] * delta > close[2] and close * delta > close[1] and resistance > buyResistance
+sellSignal = close[1] * (2 - delta) < close[2] and close * (2 - delta) < close[1] and resistance < sellResistance
+
+// A buy opens a long; the sell signal only closes that position (long only, as in the original).
+if buySignal
+    strategy.entry("buy", strategy.long)
+if sellSignal
+    strategy.close("buy")

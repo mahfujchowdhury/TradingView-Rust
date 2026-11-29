@@ -1,0 +1,18 @@
+//@version=6
+strategy("EMA & MA Crossover Strategy", shorttitle="EMA&MA", overlay=true)
+
+lengthMA = input.int(10, "LengthMA", minval=1)
+lengthEMA = input.int(10, "LengthEMA", minval=1)
+
+// Both averages read the previous close, and the bias holds until the averages separate.
+xMA = ta.sma(close[1], lengthMA)
+xEMA = ta.ema(xMA[1], lengthEMA)
+var int position = 0
+position := xEMA < xMA ? 1 : xEMA > xMA ? -1 : position
+
+if position == 1
+    strategy.entry("Long", strategy.long)
+if position == -1
+    strategy.entry("Short", strategy.short)
+if position == 0
+    strategy.close_all(comment="Exit")

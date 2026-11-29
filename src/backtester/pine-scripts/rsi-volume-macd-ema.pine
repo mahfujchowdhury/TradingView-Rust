@@ -1,0 +1,32 @@
+//@version=6
+strategy("RSI, Volume, MACD, EMA Combo", overlay=true)
+
+emaLength = input.int(200, "EMA LENGTH")
+rsiLength = input.int(14, "RSI LENGTH")
+overbought = input.int(50, "OB")
+oversold = input.int(50, "OS")
+macdSlow = input.int(26, "MACD Slow Length")
+macdFast = input.int(12, "MACD Fast Length")
+macdSignal = input.int(9, "MACD Signal Length")
+volumeLength = input.int(20, "SMA LENGTH")
+
+[macdLine, signalLine, _] = ta.macd(close, macdFast, macdSlow, macdSignal)
+rsiValue = ta.rsi(close, rsiLength)
+emaValue = ta.ema(close, emaLength)
+volumeAverage = ta.sma(volume, volumeLength)
+
+sell = ta.crossunder(rsiValue, 50)
+cover = ta.crossover(rsiValue, 50)
+volumeOk = volume > volumeAverage
+
+buy = macdLine > signalLine and rsiValue > overbought and close > emaValue and volumeOk
+short = macdLine < signalLine and rsiValue < oversold and close < emaValue and volumeOk
+
+if buy
+    strategy.entry("long", strategy.long)
+if sell
+    strategy.close("long")
+if short
+    strategy.entry("short", strategy.short)
+if cover
+    strategy.close("short")

@@ -1,5 +1,5 @@
 /**
- * Pine Script v6 sources of fifteen built-in strategies.
+ * Pine Script v6 sources of twenty built-in and community strategies.
  *
  * Pilot conversion for the PineWASM engine: the sources are bundled as text
  * through Vite's `?raw` imports (no filesystem at runtime), so the same strings
@@ -10,7 +10,9 @@
 import barUpDnSource from './bar-up-dn.pine?raw';
 import bollingerBandsSource from './bollinger-bands.pine?raw';
 import channelBreakoutSource from './channel-breakout.pine?raw';
+import chartartBbRsiSource from './chartart-bb-rsi.pine?raw';
 import consecutiveUpDownSource from './consecutive-up-down.pine?raw';
+import emaMaCrossoverSource from './ema-ma-crossover.pine?raw';
 import insideBarSource from './inside-bar.pine?raw';
 import keltnerChannelsSource from './keltner-channels.pine?raw';
 import maCrossSource from './ma-cross.pine?raw';
@@ -20,7 +22,10 @@ import momentumSource from './momentum.pine?raw';
 import outsideBarSource from './outside-bar.pine?raw';
 import priceChannelSource from './price-channel.pine?raw';
 import rsiSource from './rsi.pine?raw';
+import rsiMeanReversionSource from './rsi-mean-reversion.pine?raw';
+import rsiVolumeMacdEmaSource from './rsi-volume-macd-ema.pine?raw';
 import supertrendSource from './supertrend.pine?raw';
+import tRasProSource from './t-ras-pro.pine?raw';
 import voltyExpanCloseSource from './volty-expan-close.pine?raw';
 
 export interface PineScriptSource {
@@ -48,4 +53,9 @@ export const PINE_SCRIPTS: readonly PineScriptSource[] = [
   { key: 'outside-bar', title: 'Outside bar strategy', source: outsideBarSource },
   { key: 'price-channel', title: 'Price channel strategy', source: priceChannelSource },
   { key: 'volty-expan-close', title: 'Volatility expansion-close strategy', source: voltyExpanCloseSource },
+  { key: 'rsi-mean-reversion', title: 'RSI Mean Reversion', source: rsiMeanReversionSource },
+  { key: 'chartart-bb-rsi', title: 'Bollinger + RSI, Double Strategy (by ChartArt) v1.1', source: chartartBbRsiSource },
+  { key: 'ema-ma-crossover', title: 'EMA & MA Crossover Strategy', source: emaMaCrossoverSource },
+  { key: 't-ras-pro', title: 'Trend Reversal Alerts Strategy [4H/3M]', source: tRasProSource },
+  { key: 'rsi-volume-macd-ema', title: 'RSI, Volume, MACD, EMA Combo', source: rsiVolumeMacdEmaSource },
 ];

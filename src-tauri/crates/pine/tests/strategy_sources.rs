@@ -1,4 +1,4 @@
-//! The built-in Pine Script v6 strategy sources compile and run on PineWASM.
+//! The bundled Pine Script v6 strategy sources compile and run on PineWASM.
 //!
 //! The `.pine` files are the ones the frontend bundles
 //! (`src/backtester/pine-scripts/`). Embedding the same files here keeps the two
@@ -29,8 +29,17 @@ const PRICE_CHANNEL: &str =
     include_str!("../../../../src/backtester/pine-scripts/price-channel.pine");
 const VOLTY_EXPAN_CLOSE: &str =
     include_str!("../../../../src/backtester/pine-scripts/volty-expan-close.pine");
+const RSI_MEAN_REVERSION: &str =
+    include_str!("../../../../src/backtester/pine-scripts/rsi-mean-reversion.pine");
+const CHARTART_BB_RSI: &str =
+    include_str!("../../../../src/backtester/pine-scripts/chartart-bb-rsi.pine");
+const EMA_MA_CROSSOVER: &str =
+    include_str!("../../../../src/backtester/pine-scripts/ema-ma-crossover.pine");
+const T_RAS_PRO: &str = include_str!("../../../../src/backtester/pine-scripts/t-ras-pro.pine");
+const RSI_VOLUME_MACD_EMA: &str =
+    include_str!("../../../../src/backtester/pine-scripts/rsi-volume-macd-ema.pine");
 
-const SOURCES: [(&str, &str); 15] = [
+const SOURCES: [(&str, &str); 20] = [
     ("bar-up-dn", BAR_UP_DN),
     ("ma2-cross", MA2_CROSS),
     ("rsi", RSI),
@@ -46,6 +55,11 @@ const SOURCES: [(&str, &str); 15] = [
     ("outside-bar", OUTSIDE_BAR),
     ("price-channel", PRICE_CHANNEL),
     ("volty-expan-close", VOLTY_EXPAN_CLOSE),
+    ("rsi-mean-reversion", RSI_MEAN_REVERSION),
+    ("chartart-bb-rsi", CHARTART_BB_RSI),
+    ("ema-ma-crossover", EMA_MA_CROSSOVER),
+    ("t-ras-pro", T_RAS_PRO),
+    ("rsi-volume-macd-ema", RSI_VOLUME_MACD_EMA),
 ];
 
 const DAY: i64 = 86_400;
@@ -156,6 +170,36 @@ fn outside_bars() -> Vec<PineBar> {
     bars
 }
 
+/// Bars for the Bollinger + RSI strategy: a long flat stretch fills its 200-bar
+/// bands, then one bar closes below the lower band and the next closes back
+/// above it while the six-bar RSI crosses 50, its long entry condition.
+fn chartart_bars() -> Vec<PineBar> {
+    let mut bars = Vec::new();
+    for _ in 0..201 {
+        push_bar(&mut bars, 100.0, 101.0, 99.0, 100.0);
+    }
+    push_bar(&mut bars, 100.0, 100.5, 89.0, 90.0);
+    push_bar(&mut bars, 90.0, 100.5, 89.5, 100.0);
+    for _ in 0..10 {
+        push_bar(&mut bars, 100.0, 101.0, 99.0, 100.0);
+    }
+    bars
+}
+
+/// Bars for the RSI, volume, MACD and EMA strategy: enough flat history for the
+/// 200-period EMA, then a steady rise on heavy volume so every entry filter is
+/// true at once.
+fn volume_spike_bars() -> Vec<PineBar> {
+    let closes: Vec<f64> = (0..231)
+        .map(|i| if i < 200 { 100.0 } else { 100.0 + (i - 199) as f64 })
+        .collect();
+    let mut bars = bars_from_closes(&closes);
+    for bar in bars.iter_mut().skip(200) {
+        bar.volume = Some(10.0);
+    }
+    bars
+}
+
 /// A short synthetic series shaped to give each strategy at least one signal.
 fn bars_for(key: &str) -> Vec<PineBar> {
     match key {
@@ -227,6 +271,20 @@ fn bars_for(key: &str) -> Vec<PineBar> {
             100.0,
             &[(20, 0.0), (20, 2.0), (20, -2.0), (20, 2.0)],
         )),
+        "rsi-mean-reversion" => bars_from_closes(&closes_from_legs(
+            120.0,
+            &[(40, -1.0), (40, 1.0), (40, -1.0), (40, 1.0)],
+        )),
+        "chartart-bb-rsi" => chartart_bars(),
+        "ema-ma-crossover" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(30, 1.0), (30, -1.0), (30, 1.0)],
+        )),
+        "t-ras-pro" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(30, 1.0), (30, -1.0), (30, 1.0)],
+        )),
+        "rsi-volume-macd-ema" => volume_spike_bars(),
         other => panic!("no synthetic series for {other}"),
     }
 }

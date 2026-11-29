@@ -1,0 +1,28 @@
+//@version=6
+strategy("RSI Mean Reversion", shorttitle="RSI MR", overlay=true, initial_capital=200000, default_qty_type=strategy.fixed, default_qty_value=2, commission_type=strategy.commission.cash_per_order, commission_value=40)
+
+rsiLength = input.int(3, "RSI Period", minval=1, maxval=50, group="RSI Settings")
+oversold = input.int(40, "Oversold Level", minval=5, maxval=49, group="RSI Settings")
+overbought = input.int(70, "Overbought Level", minval=51, maxval=95, group="RSI Settings")
+tradeDirection = input.string("Both", "Trade Direction", options=["Long Only", "Short Only", "Both"], group="Strategy")
+awaitBarConfirmation = input.bool(true, "Await Bar Confirmation", group="Strategy")
+
+rsiValue = ta.rsi(close, rsiLength)
+longSignal = ta.crossover(rsiValue, oversold)
+shortSignal = ta.crossunder(rsiValue, overbought)
+
+canLong = tradeDirection == "Long Only" or tradeDirection == "Both"
+canShort = tradeDirection == "Short Only" or tradeDirection == "Both"
+confirmed = not awaitBarConfirmation or barstate.isconfirmed
+
+// Leaving an extreme reverses the other side, as in the original script.
+if longSignal and confirmed
+    if canShort
+        strategy.close("Short")
+    if canLong
+        strategy.entry("Long", strategy.long)
+if shortSignal and confirmed
+    if canLong
+        strategy.close("Long")
+    if canShort
+        strategy.entry("Short", strategy.short)
