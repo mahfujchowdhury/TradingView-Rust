@@ -15,6 +15,7 @@
  */
 import * as base from "@ferrochart/core/lightweight-charts";
 import type { PluginCtx } from "@ferrochart/core";
+import { priceAxisArea, priceOfY, priceSamples, timeAxisArea, yOfPrice, type PriceSample, type Rect } from "./pane-geometry";
 // The app's pane views take the old library's rendering target (a fancy-canvas
 // class) and pass it to their own draw helpers typed with it. The adapter hands
 // them an object with the same two scope methods.
@@ -141,8 +142,10 @@ export interface ISeriesPrimitive<_Time = unknown> {
   attached?(param: SeriesAttachedParameter<any>): void;
   detached?(): void;
   paneViews?(): readonly IPrimitivePaneView[];
-  priceAxisPaneViews?(): readonly ISeriesPrimitiveAxisView[];
+  priceAxisPaneViews?(): readonly (ISeriesPrimitiveAxisView | IPrimitivePaneView)[];
   timeAxisPaneViews?(): readonly IPrimitivePaneView[];
+  /** Text labels on the shared time axis (the library's axis-view shape). */
+  timeAxisViews?(): readonly ISeriesPrimitiveAxisView[];
   autoscaleInfo?(startTimePoint: unknown, endTimePoint: unknown): AutoscaleInfo | null;
   updateAllViews?(): void;
   hitTest?(x: number, y: number): PrimitiveHoveredItem | null;
@@ -207,6 +210,9 @@ export interface PriceFormat {
   minMove?: number;
   formatter?: (price: number) => string;
 }
+
+/** The drawing core's v5 name for a price line's options. */
+export type CreatePriceLineOptions = PriceLineOptions;
 
 /** The library's markers type, which the app still gives a time argument. */
 export type SeriesMarker<_Time = base.Time> = base.SeriesMarker;
@@ -389,7 +395,14 @@ type CustomEntry = {
   options: CustomSeriesOptions;
   rows: CustomRow[];
   off: number;
+  /** Pane the custom series draws in. */
+  pane: number;
+  /** The API the app holds, for crosshair `seriesData`. */
+  api: ISeriesApi<"Custom"> | null;
 };
+
+/** A primitive and the pane it draws in (series panes differ). */
+type PrimitiveEntry = { primitive: ISeriesPrimitive<any>; pane: number };
 
 /**
  * One overlay canvas per chart, drawn inside FerroChart's layer plugin: every
@@ -401,16 +414,34 @@ class ChartHost {
   /** FerroChart's own canvas, which the adapter narrows to leave a price gutter. */
   private readonly chartCanvas: HTMLCanvasElement | null;
   private gutter = 0;
-  private layerId: number | null = null;
+  /** One overlay layer per FerroChart pane (pane id → layer id). */
+  private readonly layers = new Map<number, number>();
+  /** Pane id → index, read outside a frame (the build callback may not ask FerroChart). */
+  private readonly paneOrder = new Map<number, number>();
+  /** One transparent proxy element per pane, so `getHTMLElement` gives that pane's box. */
+  private readonly paneEls = new Map<number, HTMLDivElement>();
+  /** Panes FerroChart has (read outside a frame; the API refuses calls inside). */
+  private paneCount = 0;
   private frame: PluginCtx | null = null;
+  private drawingPane = 0;
   private building = false;
   private pending = false;
   private spacing = 6;
+  private logical: { from: number; to: number } | null = null;
+  /** x of logical index 0 and 1 from the last outside call (the build may not ask). */
+  private logicalX: { x0: number | null; x1: number | null } = { x0: null, x1: null };
 
-  private primitives: ISeriesPrimitive<any>[] = [];
+  private primitives: PrimitiveEntry[] = [];
   private customs: CustomEntry[] = [];
   private width = 0;
   private height = 0;
+  private dpr = 1;
+  /** The last frame's plot of each pane. */
+  private readonly paneRects = new Map<number, Rect>();
+  /** The last frame's price mapping of each pane, read outside the build. */
+  private readonly samples = new Map<number, PriceSample[]>();
+  /** The last known price-scale options of each pane (read inside a build). */
+  private readonly scaleOptions = new Map<number, Record<string, any>>();
 
   constructor(
     private readonly el: HTMLElement,
@@ -431,10 +462,40 @@ class ChartHost {
     void chart.whenReady().then(() => this.register());
   }
 
-  /** The plot of the last frame, else the canvas. */
-  paneSize(): { width: number; height: number } {
-    const r = this.frame?.rect;
+  /** The plot of a pane in the last frame (the main pane by default). */
+  paneSize(index = 0): { width: number; height: number } {
+    const r = this.paneRects.get(index) ?? (index === 0 ? this.frame?.rect : undefined);
     return r ? { width: r.width, height: r.height } : { width: this.el.clientWidth, height: this.el.clientHeight };
+  }
+
+  paneRect(index: number): Rect | null {
+    return this.paneRects.get(index) ?? null;
+  }
+
+  /** Height of every pane's plot together. */
+  plotHeight(): number {
+    let bottom = 0;
+    for (const r of this.paneRects.values()) bottom = Math.max(bottom, r.y + r.height);
+    return bottom;
+  }
+
+  /** The time-axis strip's height in the last frame (20 px before the first one). */
+  timeAxisHeight(): number {
+    return this.paneRects.size ? Math.max(0, this.el.clientHeight - this.plotHeight()) : 20;
+  }
+
+  /** The visible price range of a pane, from the last frame. */
+  visibleRange(index: number): { from: number; to: number } | null {
+    const s = this.samples.get(index);
+    return s?.length ? { from: s[0].price, to: s[s.length - 1].price } : null;
+  }
+
+  scaleOptionsOf(index: number): Record<string, any> | null {
+    return this.scaleOptions.get(index) ?? null;
+  }
+
+  rememberScaleOptions(index: number, options: Record<string, any>): void {
+    this.scaleOptions.set(index, { ...(this.scaleOptions.get(index) ?? {}), ...options });
   }
 
   /**
@@ -453,22 +514,90 @@ class ChartHost {
     return this.gutter || Math.max(0, this.el.clientWidth - this.paneSize().width);
   }
 
-  priceToY(price: number): number | null {
+  /** y of `price` in `pane`: exact while that pane is built, else the last frame's. */
+  priceToY(price: number, pane = this.drawingPane): number | null {
     // The frame's closures are only valid while it is built.
-    return this.building && this.frame ? this.frame.priceToY(price) : null;
+    if (this.building && this.frame && pane === this.drawingPane) return this.frame.priceToY(price);
+    return yOfPrice(this.samples.get(pane) ?? [], price);
   }
 
-  priceAtY(y: number): number | null {
-    return this.building && this.frame ? this.frame.yToPrice(y) : null;
+  /** Price at `y` in `pane`: exact while that pane is built, else the last frame's. */
+  priceAtY(y: number, pane = this.drawingPane): number | null {
+    if (this.building && this.frame && pane === this.drawingPane) return this.frame.yToPrice(y);
+    return priceOfY(this.samples.get(pane) ?? [], y);
   }
 
-  add(primitive: ISeriesPrimitive<any>): void {
-    this.primitives.push(primitive);
+  /** Price → y inside the pane (the library's series API is pane-relative). */
+  priceToPaneY(price: number, pane = this.drawingPane): number | null {
+    const y = this.priceToY(price, pane);
+    return y === null ? null : y - (this.paneRects.get(pane)?.y ?? 0);
+  }
+
+  /** Pane-relative y → price. */
+  paneYToPrice(y: number, pane = this.drawingPane): number | null {
+    return this.priceAtY(y + (this.paneRects.get(pane)?.y ?? 0), pane);
+  }
+
+  /** The pane under a chart-element y, from the last frame. */
+  paneAtY(y: number): number | null {
+    for (const [index, r] of this.paneRects) {
+      if (y >= r.y && y < r.y + r.height) return index;
+    }
+    return null;
+  }
+
+  /** What a primitive in `pane` has under a pane point (pane-local hit test). */
+  hitTest(x: number, y: number, pane: number): PrimitiveHoveredItem | null {
+    const r = this.paneRects.get(pane);
+    if (!r) return null;
+    for (const entry of [...this.primitives].reverse()) {
+      if (entry.pane !== pane) continue;
+      const hit = entry.primitive.hitTest?.(x - r.x, y);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  /** The proxy element of a pane (an empty box over its plot, for `getBoundingClientRect`). */
+  paneElement(index: number, id?: number): HTMLElement {
+    let el = this.paneEls.get(index);
+    if (!el) {
+      el = document.createElement("div");
+      Object.assign(el.style, { position: "absolute", left: "0", visibility: "hidden", pointerEvents: "none" });
+      this.el.append(el);
+      this.paneEls.set(index, el);
+    }
+    const r = this.paneRects.get(index);
+    if (r) {
+      el.style.top = `${r.y}px`;
+      el.style.width = `${this.el.clientWidth}px`;
+      el.style.height = `${r.height}px`;
+    }
+    el.dataset.pane = String(id ?? index);
+    return el;
+  }
+
+  /** Drops the pane proxies past the chart's pane count (after a removal). */
+  setPaneCount(count: number): void {
+    this.paneCount = count;
+    for (const [index, el] of [...this.paneEls]) {
+      if (index >= count) {
+        el.remove();
+        this.paneEls.delete(index);
+        this.paneRects.delete(index);
+        this.samples.delete(index);
+      }
+    }
+  }
+
+  add(primitive: ISeriesPrimitive<any>, pane = 0): void {
+    if (this.primitives.some((p) => p.primitive === primitive && p.pane === pane)) return;
+    this.primitives.push({ primitive, pane });
     this.invalidate();
   }
 
-  remove(primitive: ISeriesPrimitive<any>): void {
-    this.primitives = this.primitives.filter((p) => p !== primitive);
+  remove(primitive: ISeriesPrimitive<any>, pane?: number): void {
+    this.primitives = this.primitives.filter((p) => p.primitive !== primitive || (pane !== undefined && p.pane !== pane));
     this.invalidate();
   }
 
@@ -482,6 +611,11 @@ class ChartHost {
     this.invalidate();
   }
 
+  /** The custom series entries (the crosshair adds their data). */
+  customSeries(): readonly CustomEntry[] {
+    return this.customs;
+  }
+
   invalidate(): void {
     // FerroChart refuses re-entrant calls: a primitive that asks for a redraw
     // while the frame is being built waits for the next one.
@@ -489,12 +623,12 @@ class ChartHost {
       this.pending = true;
       return;
     }
-    if (this.layerId === null) {
-      this.register();
+    if (!this.ensureLayers()) {
+      if (!this.chart.ferrochart) this.register();
       return;
     }
     this.refreshGeometry();
-    this.chart.ferrochart?.invalidateLayer(this.layerId);
+    for (const layer of this.layers.values()) this.chart.ferrochart?.invalidateLayer(layer);
   }
 
   /**
@@ -505,6 +639,10 @@ class ChartHost {
     const fc = this.chart.ferrochart;
     if (!fc || this.building) return;
     try {
+      this.logical = this.chart.timeScale().getVisibleLogicalRange();
+      // Prime the logical→x cache the build may read (0 and 1 are enough: uniform).
+      this.chart.timeScale().logicalToCoordinate(0);
+      this.chart.timeScale().logicalToCoordinate(1);
       for (const entry of this.customs) {
         const first = entry.rows[0];
         entry.off = first ? fc.indexOfTime(first.time * 1000) ?? 0 : 0;
@@ -524,6 +662,22 @@ class ChartHost {
     return this.spacing;
   }
 
+  /** The visible logical range of the last frame (the chart API refuses calls while building). */
+  logicalRange(): { from: number; to: number } | null {
+    return this.logical;
+  }
+
+  /** x of a logical index from the cached 0/1 positions (the bar spacing is uniform). */
+  logicalToX(logical: number): number | null {
+    const { x0, x1 } = this.logicalX;
+    return x0 === null || x1 === null ? null : x0 + logical * (x1 - x0);
+  }
+
+  rememberLogicalX(logical: number, x: number | null): void {
+    if (logical === 0) this.logicalX.x0 = x;
+    else if (logical === 1) this.logicalX.x1 = x;
+  }
+
   /** True while a frame is built: the chart API refuses calls then. */
   isBuilding(): boolean {
     return this.building;
@@ -531,6 +685,8 @@ class ChartHost {
 
   destroy(): void {
     this.canvas.remove();
+    for (const el of this.paneEls.values()) el.remove();
+    this.paneEls.clear();
   }
 
   /** The chart's pixels (FerroChart's canvas and the overlay) as one image. */
@@ -549,31 +705,58 @@ class ChartHost {
   }
 
   private register(attempt = 0): void {
-    const fc = this.chart.ferrochart;
-    if (!fc || this.layerId !== null) return;
-    // The chart may be ready before its first series (the compat layer adds them
-    // queued): a chart-wide layer has no time→x, so wait for the pane.
-    const pane = fc.panes()[0];
-    if (pane === undefined) {
+    if (!this.ensureLayers()) {
       if (attempt < 120) requestAnimationFrame(() => this.register(attempt + 1));
       return;
     }
-    this.layerId = fc.addLayer({
-      position: "overlay",
-      pane,
-      build: (ctx) => {
-        this.drawFrame(ctx);
-        return [];
-      },
-    });
     this.invalidate();
   }
 
-  private drawFrame(ctx: PluginCtx): void {
+  /** One layer per pane: a primitive draws with the price mapping of its own pane. */
+  private ensureLayers(): boolean {
+    const fc = this.chart.ferrochart;
+    if (!fc) return false;
+    const ids = fc.panes();
+    if (!ids.length) return false;
+    this.paneOrder.clear();
+    ids.forEach((id, i) => this.paneOrder.set(id, i));
+    const before = this.layers.size;
+    for (const [id, layer] of [...this.layers]) {
+      if (ids.includes(id)) continue;
+      try { fc.removeLayer(layer); } catch { /* pane already gone */ }
+      this.layers.delete(id);
+    }
+    for (const id of ids) {
+      if (this.layers.has(id)) continue;
+      this.layers.set(id, fc.addLayer({
+        position: "overlay",
+        pane: id,
+        build: (ctx) => {
+          const index = this.paneOrder.get(id) ?? -1;
+          if (index >= 0) this.drawFrame(ctx, index);
+          return [];
+        },
+      }));
+    }
+    this.setPaneCount(ids.length);
+    if (before !== this.layers.size) {
+      // Pane count changed: the bands moved, so the previous frame's pixels no
+      // longer belong to a pane.
+      this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    }
+    return true;
+  }
+
+  private drawFrame(ctx: PluginCtx, paneIndex: number): void {
     this.frame = ctx;
+    this.drawingPane = paneIndex;
     this.building = true;
     try {
-      this.paint(ctx);
+      const rect = { x: ctx.rect.x, y: ctx.rect.y, width: ctx.rect.width, height: ctx.rect.height };
+      this.paneRects.set(paneIndex, rect);
+      this.samples.set(paneIndex, priceSamples((y) => ctx.yToPrice(y), rect));
+      this.paint(ctx, paneIndex);
     } finally {
       this.building = false;
       if (this.pending) {
@@ -583,59 +766,93 @@ class ChartHost {
     }
   }
 
-  private paint(ctx: PluginCtx): void {
+  private paint(ctx: PluginCtx, paneIndex: number): void {
     const dpr = ctx.dpr;
     // The canvas covers the whole chart element (axis pane views draw over the
     // price scale); `ctx.rect` is only the plot, for the pane geometry.
     const width = this.el.clientWidth;
     const height = this.el.clientHeight;
-    if (width !== this.width || height !== this.height) {
+    if (width !== this.width || height !== this.height || dpr !== this.dpr) {
       this.width = width;
       this.height = height;
+      this.dpr = dpr;
       this.canvas.width = Math.round(width * dpr);
       this.canvas.height = Math.round(height * dpr);
     }
+    // Each pane clears only its own band: the other panes' drawings stay.
     this.ctx.setTransform(1, 0, 0, 1, 0, 0);
-    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.ctx.clearRect(0, Math.floor(ctx.rect.y * dpr) - 1, this.canvas.width, Math.ceil(ctx.rect.height * dpr) + 2);
+    this.paneElement(paneIndex);
 
     const target: DrawTarget = {
       useBitmapCoordinateSpace: (f) => {
         this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+        this.ctx.translate(0, Math.round(ctx.rect.y * dpr));
         f({
           context: this.ctx,
           horizontalPixelRatio: dpr,
           verticalPixelRatio: dpr,
-          bitmapSize: { width: this.canvas.width, height: this.canvas.height },
-          mediaSize: { width, height },
+          bitmapSize: { width: Math.round(ctx.rect.width * dpr), height: Math.round(ctx.rect.height * dpr) },
+          mediaSize: { width: ctx.rect.width, height: ctx.rect.height },
         });
       },
       useMediaCoordinateSpace: (f) => {
-        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        f({ context: this.ctx, mediaSize: { width, height } });
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, Math.round(ctx.rect.y * dpr));
+        f({ context: this.ctx, mediaSize: { width: ctx.rect.width, height: ctx.rect.height } });
       },
     };
 
-    for (const primitive of [...this.primitives]) {
+    /** A target in an axis strip: its own origin and size, as the library gave axis views. */
+    const axisTarget = (area: Rect): DrawTarget => ({
+      useBitmapCoordinateSpace: (f) => {
+        this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+        this.ctx.translate(Math.round(area.x * dpr), Math.round(area.y * dpr));
+        f({
+          context: this.ctx,
+          horizontalPixelRatio: dpr,
+          verticalPixelRatio: dpr,
+          bitmapSize: { width: Math.round(area.width * dpr), height: Math.round(area.height * dpr) },
+          mediaSize: { width: area.width, height: area.height },
+        });
+      },
+      useMediaCoordinateSpace: (f) => {
+        this.ctx.setTransform(dpr, 0, 0, dpr, Math.round(area.x * dpr), Math.round(area.y * dpr));
+        f({ context: this.ctx, mediaSize: { width: area.width, height: area.height } });
+      },
+    });
+
+    const axis = priceAxisArea(ctx.rect, width);
+    const axisDraw = axis ? axisTarget(axis) : null;
+
+    for (const entry of [...this.primitives]) {
+      if (entry.pane !== paneIndex) continue;
+      const primitive = entry.primitive;
       primitive.updateAllViews?.();
       for (const view of primitive.paneViews?.() ?? []) view.renderer()?.draw(target as unknown as CanvasRenderingTarget2D);
-      // Price-axis views are labels, not renderers: draw them in the price gutter.
       for (const view of primitive.priceAxisPaneViews?.() ?? []) {
+        const renderer = "renderer" in view ? view.renderer() : null;
+        if (renderer) {
+          renderer.draw((axisDraw ?? target) as unknown as CanvasRenderingTarget2D);
+          continue;
+        }
+        // Text labels (the library's axis-view shape).
         const text = typeof view.text === "function" ? view.text() : view.text;
         const shown = typeof view.visible === "function" ? view.visible() : view.visible;
         const y = view.coordinate?.();
         if (!text || shown === false || y === null || y === undefined) continue;
         const color = (typeof view.textColor === "function" ? view.textColor() : view.textColor) ?? "#b8b8b8";
         const back = typeof view.backColor === "function" ? view.backColor() : view.backColor;
-        target.useMediaCoordinateSpace(({ context }) => {
+        const aw = axis?.width ?? width;
+        (axisDraw ?? target).useMediaCoordinateSpace(({ context }) => {
           context.font = "12px -apple-system, \"Trebuchet MS\", sans-serif";
           context.textAlign = "right";
           const w = context.measureText(text).width;
           if (back && back !== "transparent") {
             context.fillStyle = back;
-            context.fillRect(this.width - w - 8, y - 8, w + 8, 16);
+            context.fillRect(aw - w - 8, y - 8, w + 8, 16);
           }
           context.fillStyle = color;
-          context.fillText(text, this.width - 6, y + 4);
+          context.fillText(text, aw - 6, y + 4);
         });
       }
     }
@@ -643,6 +860,7 @@ class ChartHost {
     // Custom series: the view gets the bars placed at this frame's x, then draws
     // itself with the app's canvas code (bar widths, profiles, footprints).
     for (const entry of [...this.customs]) {
+      if (entry.pane !== paneIndex) continue;
       const rows = entry.rows;
       if (!rows.length) continue;
       // Only the frame context may be used here (the chart API is busy): the
@@ -678,34 +896,95 @@ class ChartHost {
         },
         entry.options,
       );
-      entry.view.renderer().draw(target, (price) => ctx.priceToY(price));
+      entry.view.renderer().draw(target, (price) => {
+        const y = ctx.priceToY(price);
+        return y === null ? null : y - ctx.rect.y;
+      });
+    }
+
+    // Time-axis views belong to the shared strip below the bottom pane. Draw
+    // every pane's once, with that strip's own origin and size.
+    if (paneIndex === this.paneCount - 1) {
+      const strip = timeAxisArea(ctx.rect, height);
+      if (strip) {
+        const timeDraw = axisTarget(strip);
+        for (const entry of [...this.primitives]) {
+          for (const view of entry.primitive.timeAxisPaneViews?.() ?? []) view.renderer()?.draw(timeDraw as unknown as CanvasRenderingTarget2D);
+          for (const view of entry.primitive.timeAxisViews?.() ?? []) {
+            const text = typeof view.text === "function" ? view.text() : view.text;
+            const shown = typeof view.visible === "function" ? view.visible() : view.visible;
+            const x = view.coordinate?.();
+            if (!text || shown === false || x === null || x === undefined) continue;
+            const color = (typeof view.textColor === "function" ? view.textColor() : view.textColor) ?? "#b8b8b8";
+            const back = typeof view.backColor === "function" ? view.backColor() : view.backColor;
+            timeDraw.useMediaCoordinateSpace(({ context, mediaSize }) => {
+              context.font = "12px -apple-system, \"Trebuchet MS\", sans-serif";
+              context.textAlign = "center";
+              context.textBaseline = "middle";
+              const w = context.measureText(text).width;
+              if (back && back !== "transparent") {
+                context.fillStyle = back;
+                context.fillRect(x - w / 2 - 4, 0, w + 8, mediaSize.height);
+              }
+              context.fillStyle = color;
+              context.fillText(text, x, mediaSize.height / 2);
+            });
+          }
+        }
+      }
     }
   }
 }
 
 /** A price scale with the calls the main chart makes on it. */
-function extendPriceScale(scale: base.IPriceScaleApi, chart: IChartApi, host: ChartHost, pane: number): IPriceScaleApi {
+function extendPriceScale(scale: base.IPriceScaleApi, chart: IChartApi, host: ChartHost, pane: number, id?: string): IPriceScaleApi {
   const paneId = () => (chart.ferrochart?.panes() ?? [])[pane];
+  const baseApplyOptions = scale.applyOptions.bind(scale);
+  const baseOptions = scale.options.bind(scale);
   return Object.assign(scale, {
     width: () => host.priceScaleWidth(),
     getVisibleRange() {
-      const range = chart.ferrochart?.priceScale(paneId()).range;
-      return range ? { from: range.low, to: range.high } : null;
+      if (host.isBuilding()) return host.visibleRange(pane);
+      const s = chart.ferrochart?.priceScale(paneId());
+      if (s?.range) return { from: s.range.low, to: s.range.high };
+      // Auto-scaling: the range FerroChart computed in the last frame.
+      return host.visibleRange(pane);
     },
     setVisibleRange(range: { from: number; to: number }) {
+      if (host.isBuilding()) return;
       chart.ferrochart?.applyPriceScaleOptions({ range: { low: range.from, high: range.to } }, paneId());
     },
     setAutoScale(on: boolean) {
+      if (host.isBuilding()) return;
       chart.ferrochart?.applyPriceScaleOptions({ autoScale: on }, paneId());
+    },
+    // FerroChart has one price axis for the whole chart; a study's hidden
+    // overlay scale (`visible: false`) must not move or hide the pane's scale.
+    applyOptions(options: Record<string, any>) {
+      if (host.isBuilding()) return;
+      // An overlay/extra scale has no FerroChart equivalent: applying its
+      // options to the pane's only scale would change the whole pane.
+      if (id !== undefined && id !== "right" && id !== "left") return;
+      if (options.visible === false) return;
+      baseApplyOptions(options);
+      host.rememberScaleOptions(pane, options);
+    },
+    options() {
+      if (host.isBuilding()) {
+        return host.scaleOptionsOf(pane) ?? { mode: 0, autoScale: true, invertScale: false, scaleMargins: { top: 0.1, bottom: 0.1 }, visible: true };
+      }
+      const options = baseOptions() as Record<string, any>;
+      host.rememberScaleOptions(pane, options);
+      return options;
     },
   }) as unknown as IPriceScaleApi;
 }
 
 /** The price text of a series (the app localizes it through its prototype). */
 class PriceFormatter {
-  constructor(private readonly precision: number) {}
+  constructor(private readonly formatPrice: (price: number) => string) {}
   format(price: number): string {
-    return price.toFixed(this.precision);
+    return this.formatPrice(price);
   }
 }
 
@@ -714,7 +993,6 @@ function extendSeries<T extends base.SeriesType>(
   chart: IChartApi,
   host: ChartHost,
   pane: number,
-  paneCount: () => number,
   hidden = false,
 ): ISeriesApi<T> {
   const internals = series as unknown as {
@@ -722,6 +1000,7 @@ function extendSeries<T extends base.SeriesType>(
     update: (bar: unknown) => void;
     priceToCoordinate: (price: number) => number | null;
     priceScale: () => base.IPriceScaleApi;
+    _s?: { pane?: number } | null;
   };
   const setData = internals.setData.bind(series);
   const update = internals.update.bind(series);
@@ -729,13 +1008,86 @@ function extendSeries<T extends base.SeriesType>(
   const basePriceToCoordinate = internals.priceToCoordinate.bind(series);
   const data: unknown[] = [];
   const listeners = new Set<() => void>();
+  const primitives = new Set<ISeriesPrimitive<any>>();
+  let preserve = false;
+  /** A hidden overlay scale (Volume): margins, or null on the pane's own scale. */
+  let ownScale: { top: number; bottom: number } | null = null;
+  const histogram: ISeriesPrimitive<any> = {
+    paneViews: () => [{
+      zOrder: () => "top" as const,
+      renderer: () => ({
+        draw: (target: DrawTarget) => {
+          const scale = ownScale;
+          const rect = host.paneRect(paneIndex());
+          if (!scale || !rect || !data.length) return;
+          const left = rect.x;
+          const right = rect.x + rect.width;
+          const xs: (number | null)[] = new Array(data.length).fill(null);
+          let max = 0;
+          for (let i = 0; i < data.length; i++) {
+            const bar = data[i] as { time: base.Time; value?: number };
+            if (typeof bar.value !== "number" || !Number.isFinite(bar.value)) continue;
+            const x = host.timeToX(toSeconds(bar.time) * 1000);
+            if (x === null || x < left - 20 || x > right + 20) continue;
+            xs[i] = x;
+            max = Math.max(max, bar.value);
+          }
+          if (!(max > 0)) return;
+          const bottom = rect.height * (1 - scale.bottom);
+          const room = rect.height * (1 - scale.bottom - scale.top);
+          target.useMediaCoordinateSpace(({ context }) => {
+            context.save();
+            for (let i = 0; i < data.length; i++) {
+              const x = xs[i];
+              if (x === null) continue;
+              const bar = data[i] as { time: base.Time; value?: number; color?: string };
+              const next = i + 1 < data.length ? xs[i + 1] : null;
+              const width = Math.max(1, Math.abs((next ?? x + host.barSpacing()) - x) * 0.6);
+              const y = bottom - (Math.max(0, bar.value ?? 0) / max) * room;
+              context.fillStyle = bar.color ?? "#2962FF";
+              context.fillRect(x - width / 2, y, width, bottom - y);
+            }
+            context.restore();
+          });
+        },
+      }),
+    }],
+  };
+  const setOwnScale = (next: { top: number; bottom: number } | null) => {
+    if (next && ownScale && next.top === ownScale.top && next.bottom === ownScale.bottom) return;
+    if (!next && !ownScale) return;
+    ownScale = next;
+    if (next && !primitives.has(histogram)) {
+      primitives.add(histogram);
+      host.add(histogram, paneIndex());
+    } else if (!next && primitives.has(histogram)) {
+      primitives.delete(histogram);
+      host.remove(histogram);
+    }
+  };
+  /** The series' pane now (indices shift when a pane above it is removed). */
+  const paneIndex = () => {
+    // The chart API refuses calls while a layer builds: keep the pane asked for.
+    if (host.isBuilding()) return pane;
+    const id = internals._s?.pane;
+    if (typeof id === "number") {
+      const list = chart.ferrochart?.panes();
+      const i = list ? list.indexOf(id) : -1;
+      if (i >= 0) return i;
+    }
+    return pane;
+  };
 
   // FerroChart has no `visible` series flag: a hidden series still draws and
   // still scales the pane. The app keeps helper series hidden (its own time
-  // axis, compare helpers), so their values are sent as gaps (NaN) instead.
-  const whitespace = (bars: unknown) =>
-    Array.isArray(bars) ? bars.map((bar) => ({ time: (bar as { time: base.Time }).time })) : bars;
-  const send = () => setData(hidden ? whitespace(data) : data);
+  // axis, compare helpers), so their values are sent as gaps instead: an OHLC
+  // gap is all NaN (the compat layer drops whitespace-only candles).
+  const gap = (bar: unknown) =>
+    bar && typeof bar === "object" && "close" in bar
+      ? { time: (bar as unknown as { time: base.Time }).time, open: NaN, high: NaN, low: NaN, close: NaN }
+      : { time: (bar as unknown as { time: base.Time }).time };
+  const whitespace = (bars: unknown) => (Array.isArray(bars) ? bars.map(gap) : bars);
+  const send = () => setData(hidden || ownScale ? whitespace(data) : data);
 
   internals.setData = (bars: unknown) => {
     data.length = 0;
@@ -746,7 +1098,7 @@ function extendSeries<T extends base.SeriesType>(
   };
   internals.update = (bar: unknown) => {
     if (bar && typeof bar === "object" && "time" in bar) data.push(bar);
-    if (hidden) send();
+    if (hidden || ownScale) send();
     else update(bar);
     for (const l of listeners) l();
     host.invalidate();
@@ -755,7 +1107,8 @@ function extendSeries<T extends base.SeriesType>(
 
   const api = Object.assign(series as unknown as ISeriesApi<T>, {
     attachPrimitive(primitive: ISeriesPrimitive<any>) {
-      host.add(primitive);
+      primitives.add(primitive);
+      host.add(primitive, paneIndex());
       primitive.attached?.({
         chart,
         series: series as unknown as ISeriesApi,
@@ -763,6 +1116,7 @@ function extendSeries<T extends base.SeriesType>(
       });
     },
     detachPrimitive(primitive: ISeriesPrimitive<any>) {
+      primitives.delete(primitive);
       primitive.detached?.();
       host.remove(primitive);
     },
@@ -776,14 +1130,42 @@ function extendSeries<T extends base.SeriesType>(
     },
     getPane() {
       return {
-        paneIndex: () => pane,
-        getHeight: () => Math.max(1, Math.round(host.paneSize().height / Math.max(1, paneCount()))),
-        preserveEmptyPane: () => false,
-        setPreserveEmptyPane: () => {},
+        paneIndex,
+        getHeight: () => Math.max(1, host.paneRect(paneIndex())?.height ?? 1),
+        getHTMLElement: () => host.paneElement(paneIndex()),
+        getStretchFactor: () => {
+          const fc = chart.ferrochart;
+          const id = (fc?.panes() ?? [])[paneIndex()];
+          return fc && id !== undefined ? fc.paneStretch(id) ?? 1 : 1;
+        },
+        setStretchFactor: (n: number) => {
+          const fc = chart.ferrochart;
+          const id = (fc?.panes() ?? [])[paneIndex()];
+          if (fc && id !== undefined) fc.setPaneStretch(id, n);
+        },
+        setHeight: (px: number) => {
+          const fc = chart.ferrochart;
+          const id = (fc?.panes() ?? [])[paneIndex()];
+          if (!fc || id === undefined) return;
+          const count = Math.max(1, fc.panes().length);
+          const unit = Math.max(1, host.plotHeight() / count) || 1;
+          fc.setPaneStretch(id, Math.max(0.02, px / unit));
+        },
+        preserveEmptyPane: () => preserve,
+        setPreserveEmptyPane: (on: boolean) => { preserve = !!on; },
       };
     },
     data() {
       return data;
+    },
+    dataByIndex(logical: number, mismatch?: number) {
+      const items = data as ({ time?: base.Time } & Record<string, unknown>)[];
+      if (!items.length) return null;
+      const i = Math.round(logical);
+      if (i >= 0 && i < items.length) return items[i] as { time: base.Time } & Record<string, unknown>;
+      if (mismatch === MismatchDirection.NearestLeft) return items[Math.min(items.length - 1, Math.max(0, i - 1))] as { time: base.Time } & Record<string, unknown>;
+      if (mismatch === MismatchDirection.NearestRight) return items[Math.min(items.length - 1, Math.max(0, i))] as { time: base.Time } & Record<string, unknown>;
+      return null;
     },
     subscribeDataChanged(listener: () => void) {
       listeners.add(listener);
@@ -792,18 +1174,18 @@ function extendSeries<T extends base.SeriesType>(
       listeners.delete(listener);
     },
     priceToCoordinate(price: number) {
-      const y = host.priceToY(price);
+      const y = host.priceToPaneY(price, paneIndex());
       return y ?? basePriceToCoordinate(price);
     },
     coordinateToPrice(y: number) {
-      return host.priceAtY(y);
+      return host.paneYToPrice(y, paneIndex());
     },
     // `PrettyPriceScale` hides the chart's labels and draws its own in the price
     // gutter: FerroChart cannot hide the text alone, so its axis goes and its
     // canvas is narrowed by the gutter width instead.
     priceScale() {
       const scale = basePriceScale();
-      const extended = extendPriceScale(scale, chart, host, pane);
+      const extended = extendPriceScale(scale, chart, host, paneIndex());
       // FerroChart cannot hide the axis text alone: the app's own price labels
       // (PrettyPriceScale) ask for that, so its axis goes and its canvas is
       // narrowed by the gutter width instead.
@@ -811,8 +1193,19 @@ function extendSeries<T extends base.SeriesType>(
       return Object.assign(extended, {
         applyOptions(options: Record<string, any>) {
           if (options.textColor === "transparent" || options.ticksVisible === false) {
-            chart.ferrochart?.applyOptions({ priceAxis: false });
+            void chart.whenReady().then(() => chart.ferrochart?.applyOptions({ priceAxis: false }));
             host.setGutter(PRICE_GUTTER);
+          }
+          // A hidden overlay scale with margins (Volume): its values leave the
+          // pane's scale and the adapter draws the bars in its margin band.
+          if (options.visible === false && options.scaleMargins && series.seriesType() === "Histogram") {
+            setOwnScale({ top: options.scaleMargins.top ?? 0.75, bottom: options.scaleMargins.bottom ?? 0 });
+            send();
+            return;
+          }
+          if (options.visible === true && ownScale) {
+            setOwnScale(null);
+            send();
           }
           applyOptions(options);
         },
@@ -820,10 +1213,14 @@ function extendSeries<T extends base.SeriesType>(
     },
     setSeriesOrder: () => {},
     priceFormatter() {
-      const precision = ((api.options() as Record<string, any>)?.priceFormat?.precision ?? 2) as number;
-      return new PriceFormatter(precision);
+      const pf = (api.options() as Record<string, any>)?.priceFormat as PriceFormat | undefined;
+      const formatter = typeof pf?.formatter === "function" ? pf.formatter : null;
+      const precision = typeof pf?.precision === "number" ? pf.precision : 2;
+      return new PriceFormatter(formatter ?? ((price: number) => price.toFixed(precision)));
     },
   });
+  // `removeSeries` detaches what is still attached to this series.
+  (api as any).__primitives = primitives;
   return api;
 }
 
@@ -853,7 +1250,17 @@ export async function hideAttribution(chart: {
 export function createChart(container: HTMLElement | string, options?: base.ChartOptions): IChartApi {
   const el = typeof container === "string" ? document.getElementById(container) : container;
   if (!el) throw new Error(`chart container '${container}' not found`);
-  const chart = base.createChart(el, options) as unknown as IChartApi;
+  // FerroChart has one price axis; a left-placed scale must still draw it.
+  const createOptions = options
+    ? {
+        ...options,
+        rightPriceScale:
+          (options as { leftPriceScale?: { visible?: boolean } }).leftPriceScale?.visible === true
+            ? { ...options.rightPriceScale, visible: true }
+            : options.rightPriceScale,
+      }
+    : options;
+  const chart = base.createChart(el, createOptions) as unknown as IChartApi;
   if (options?.layout?.attributionLogo === false) void hideAttribution(chart);
   const host = new ChartHost(el, chart);
   const baseAddSeries = chart.addSeries.bind(chart) as unknown as (
@@ -867,16 +1274,74 @@ export function createChart(container: HTMLElement | string, options?: base.Char
   const series: ISeriesApi[] = [];
   const seriesPane = new Map<ISeriesApi, number>();
 
+  const paneOf = (s: ISeriesApi) => {
+    try { return s.getPane().paneIndex(); } catch { return seriesPane.get(s) ?? 0; }
+  };
+  /** The study/series plot nearest the pointer in a pane (the library's hoveredSeries). */
+  const seriesAt = (pane: number, logical: number | undefined, y: number): ISeriesApi | undefined => {
+    if (logical === undefined) return undefined;
+    let first: ISeriesApi | undefined;
+    let best: ISeriesApi | undefined;
+    let bestDistance = 12;
+    for (const s of series) {
+      if (paneOf(s) !== pane) continue;
+      first ??= s;
+      const d = s.dataByIndex(logical) as { value?: number; close?: number } | null;
+      const value = typeof d?.value === "number" ? d.value : typeof d?.close === "number" ? d.close : null;
+      if (value === null) continue;
+      const py = host.priceToPaneY(value, pane);
+      if (py === null) continue;
+      const distance = Math.abs(py - y);
+      if (distance < bestDistance) {
+        best = s;
+        bestDistance = distance;
+      }
+    }
+    return best ?? first;
+  };
+  /** What the app reads from a crosshair/click event beyond the compat layer's fields. */
+  const enrich = (param: MouseEventParams<base.Time>): void => {
+    if (!param.point) return;
+    const pane = param.paneIndex ?? host.paneAtY(param.point.y) ?? 0;
+    param.paneIndex = pane;
+    // The library's point is pane-relative (the app adds the pane's top itself).
+    const rect = host.paneRect(pane);
+    const point = rect ? { x: param.point.x, y: param.point.y - rect.y } : param.point;
+    param.point = point;
+    const hit = host.hitTest(point.x, point.y, pane);
+    if (hit?.externalId !== undefined) param.hoveredObjectId = hit.externalId;
+    const hovered = seriesAt(pane, param.logical, point.y);
+    if (hovered) {
+      param.hoveredSeries = hovered;
+      param.hoveredInfo = { series: hovered };
+    }
+    const time = param.time;
+    if (typeof time !== "number") return;
+    for (const entry of host.customSeries()) {
+      if (entry.pane !== pane || !entry.api) continue;
+      const row = entry.rows.find((r) => r.time === time);
+      if (row) param.seriesData.set(entry.api, row.data);
+    }
+  };
+
+  const crosshairHandlers = new Set<(param: MouseEventParams<base.Time>) => void>();
+  (chart as unknown as { subscribeCrosshairMove(h: (p: MouseEventParams<base.Time>) => void): void }).subscribeCrosshairMove((param) => {
+    enrich(param);
+    for (const handler of [...crosshairHandlers]) handler(param);
+  });
+
   const eventParam = (e: MouseEvent): MouseEventParams<base.Time> => {
     const rect = el.getBoundingClientRect();
     const point = { x: e.clientX - rect.left, y: e.clientY - rect.top };
     const ts = chart.timeScale();
-    return {
+    const param: MouseEventParams<base.Time> = {
       point,
       logical: ts.coordinateToLogical(point.x) ?? undefined,
       time: ts.coordinateToTime(point.x) ?? undefined,
       seriesData: new Map(),
     };
+    enrich(param);
+    return param;
   };
   el.addEventListener("click", (e) => {
     const param = eventParam(e);
@@ -892,6 +1357,20 @@ export function createChart(container: HTMLElement | string, options?: base.Char
   // axis is either drawn or not).
   const basePriceScale = chart.priceScale.bind(chart);
   const baseOptions = chart.options.bind(chart);
+  const baseApplyOptions = chart.applyOptions.bind(chart);
+  let optionsCache: Record<string, any> | null = null;
+  const readOptions = () => {
+    if (host.isBuilding() && optionsCache) return optionsCache;
+    const options = baseOptions();
+    optionsCache = {
+      ...options,
+      layout: { ...(options.layout ?? {}), fontSize: options.layout?.fontSize ?? 12, fontFamily: options.layout?.fontFamily ?? '-apple-system, "Trebuchet MS", sans-serif' },
+      timeScale: { visible: true, barSpacing: host.barSpacing(), rightOffset: 0, ...(options.timeScale ?? {}) },
+      rightPriceScale: { visible: true, ...(options.rightPriceScale ?? {}) },
+    };
+    return optionsCache;
+  };
+  readOptions();
   const baseRemoveSeries = chart.removeSeries.bind(chart);
   const baseRemove = chart.remove.bind(chart);
   const sizeObserver =
@@ -904,8 +1383,17 @@ export function createChart(container: HTMLElement | string, options?: base.Char
   const timeScale = chart.timeScale() as ITimeScaleApi;
   const timeScaleOptions = timeScale.options.bind(timeScale);
   const baseTimeToCoordinate = timeScale.timeToCoordinate.bind(timeScale);
+  const baseVisibleLogicalRange = timeScale.getVisibleLogicalRange.bind(timeScale);
+  const baseLogicalToCoordinate = timeScale.logicalToCoordinate.bind(timeScale);
   Object.assign(timeScale, {
-    height: () => (chart.options().timeScale?.visible === false ? 0 : 20),
+    height: () => (chart.options().timeScale?.visible === false ? 0 : host.timeAxisHeight()),
+    getVisibleLogicalRange: () => (host.isBuilding() ? host.logicalRange() : baseVisibleLogicalRange()),
+    logicalToCoordinate: (logical: base.Logical) => {
+      if (host.isBuilding()) return host.logicalToX(logical);
+      const x = baseLogicalToCoordinate(logical);
+      if (logical === 0 || logical === 1) host.rememberLogicalX(logical, x);
+      return x;
+    },
     // FerroChart has no per-pane metric beyond the pane split.
     // The chart API is busy while a frame is built (primitives call this from
     // updateAllViews): the frame's own x, then the bar spacing of the last frame.
@@ -923,7 +1411,9 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       if (host.isBuilding()) return null;
       const fc = chart.ferrochart;
       const index = fc?.indexOfTime(toSeconds(time) * 1000);
-      return index === null || index === undefined ? null : index;
+      if (index === null || index === undefined) return null;
+      // Logical indices count from the first bar of all series (the compat layer's convention).
+      return index - (fc?.dataRange()?.from ?? 0);
     },
     subscribeSizeChange: (handler: (size: { width: number; height: number }) => void) => {
       if (!sizeHandlers.size) sizeObserver?.observe(el);
@@ -935,55 +1425,141 @@ export function createChart(container: HTMLElement | string, options?: base.Char
     },
   });
 
+  // Stable pane handles (the app keys maps by them): one per FerroChart pane id.
+  const paneHandles = new Map<number, PaneHandle>();
+  const fallbackHandles = new Map<number, PaneHandle>();
+  /** Panes asked for before FerroChart is ready (the compat layer adds them with the series). */
+  let pendingPanes = 0;
+  const paneIds = () => chart.ferrochart?.panes() ?? [];
+  const seriesPaneNow = (s: ISeriesApi) => paneOf(s);
+  const fallbackCount = () =>
+    Math.max(1 + pendingPanes, series.length ? Math.max(...series.map((s) => seriesPane.get(s) ?? 0)) + 1 : 1);
+  function handleFor(id: number, fallback: number): PaneHandle {
+    let h = paneHandles.get(id);
+    if (h) return h;
+    const index = () => {
+      const i = paneIds().indexOf(id);
+      return i >= 0 ? i : fallback;
+    };
+    h = {
+      paneIndex: index,
+      getHeight: () => Math.max(1, host.paneRect(index())?.height ?? 0),
+      getStretchFactor: () => {
+        const fc = chart.ferrochart;
+        return fc ? fc.paneStretch(id) ?? 1 : 1;
+      },
+      setStretchFactor: (n: number) => chart.ferrochart?.setPaneStretch(id, n),
+      setHeight: (px: number) => {
+        const fc = chart.ferrochart;
+        if (!fc) return;
+        const unit = Math.max(1, host.plotHeight() / Math.max(1, paneIds().length));
+        fc.setPaneStretch(id, Math.max(0.02, px / unit));
+      },
+      preserveEmptyPane: () => false,
+      setPreserveEmptyPane: () => {},
+      getSeries: () => series.filter((s) => seriesPaneNow(s) === index()),
+      getHTMLElement: () => host.paneElement(index(), id),
+      priceScale: () => chart.priceScale("right", index()),
+      attachPrimitive: (primitive: ISeriesPrimitive<any>) => {
+        host.add(primitive, index());
+        primitive.attached?.({ chart, requestUpdate: () => host.invalidate() } as any);
+      },
+      detachPrimitive: (primitive: ISeriesPrimitive<any>) => {
+        primitive.detached?.();
+        host.remove(primitive);
+      },
+    };
+    paneHandles.set(id, h);
+    return h;
+  }
+  function fallbackHandle(index: number): PaneHandle {
+    let h = fallbackHandles.get(index);
+    if (h) return h;
+    h = {
+      paneIndex: () => index,
+      getHeight: () => Math.max(1, host.paneRect(index)?.height ?? 0),
+      getStretchFactor: () => 1,
+      setStretchFactor: () => {},
+      setHeight: () => {},
+      preserveEmptyPane: () => false,
+      setPreserveEmptyPane: () => {},
+      getSeries: () => series.filter((s) => seriesPaneNow(s) === index),
+      getHTMLElement: () => host.paneElement(index),
+      priceScale: () => chart.priceScale("right", index),
+      attachPrimitive: (primitive: ISeriesPrimitive<any>) => {
+        host.add(primitive, index);
+        primitive.attached?.({ chart, requestUpdate: () => host.invalidate() } as any);
+      },
+      detachPrimitive: (primitive: ISeriesPrimitive<any>) => {
+        primitive.detached?.();
+        host.remove(primitive);
+      },
+    };
+    fallbackHandles.set(index, h);
+    return h;
+  }
+
   return Object.assign(chart, {
     chartElement: () => el,
+    applyOptions: (o: base.ChartOptions) => {
+      const rv = (o as { rightPriceScale?: { visible?: boolean } }).rightPriceScale?.visible;
+      const lv = (o as { leftPriceScale?: { visible?: boolean } }).leftPriceScale?.visible;
+      // FerroChart has one price axis: either side being shown keeps it drawn.
+      // (Its side cannot follow 'left'; the app's own left overlays still work.)
+      if (rv !== undefined || lv !== undefined) {
+        baseApplyOptions({ ...o, rightPriceScale: { ...(o as any).rightPriceScale, visible: rv === true || lv === true } } as base.ChartOptions);
+      } else {
+        baseApplyOptions(o);
+      }
+      optionsCache = null;
+      readOptions();
+    },
     paneSize: (index?: number) => {
-      const total = host.paneSize();
-      if (index === undefined) return total;
-      const count = Math.max(1, series.length ? Math.max(...series.map((s) => seriesPane.get(s) ?? 0)) + 1 : 1);
-      return { width: total.width, height: Math.max(1, Math.round(total.height / count)) };
+      const time = chart.options().timeScale?.visible === false ? 0 : host.timeAxisHeight();
+      if (index === undefined) return host.paneSize(0);
+      const rect = host.paneRect(index);
+      if (rect) return { width: rect.width, height: rect.height };
+      const n = Math.max(1, paneIds().length || (series.length ? Math.max(...series.map(seriesPaneNow)) + 1 : 1));
+      const total = Math.max(1, el.clientHeight - time);
+      return { width: el.clientWidth, height: Math.max(1, Math.round(total / n)) };
     },
     takeScreenshot: () => host.screenshot(),
-    // shortcut: one pane handle for every series until the main chart moves (the
-    // pane allocator needs one per FerroChart pane, see docs/ferro-migration.md).
     panes: (): PaneHandle[] => {
-      const count = Math.max(1, series.length ? Math.max(...series.map((s) => seriesPane.get(s) ?? 0)) + 1 : 1);
-      return Array.from({ length: count }, (_, index) => ({
-        paneIndex: () => index,
-        getHeight: () => Math.max(1, Math.round(host.paneSize().height / count)),
-        getStretchFactor: () => 1,
-        setStretchFactor: () => {},
-        setHeight: () => {},
-        preserveEmptyPane: () => false,
-        setPreserveEmptyPane: () => {},
-        getSeries: () => series.filter((s) => (seriesPane.get(s) ?? 0) === index),
-        getHTMLElement: () => el,
-        priceScale: () => chart.priceScale("right", index),
-        attachPrimitive: (primitive: ISeriesPrimitive<any>) => {
-          host.add(primitive);
-          primitive.attached?.({ chart, requestUpdate: () => host.invalidate() } as any);
-        },
-        detachPrimitive: (primitive: ISeriesPrimitive<any>) => {
-          primitive.detached?.();
-          host.remove(primitive);
-        },
-      }));
+      const ids = paneIds();
+      if (ids.length) {
+        pendingPanes = 0;
+        return ids.map((id, i) => handleFor(id, i));
+      }
+      return Array.from({ length: fallbackCount() }, (_, i) => fallbackHandle(i));
     },
     addPane: (_preserve?: boolean) => {
       const fc = chart.ferrochart;
-      const id = fc?.addPane();
-      const panes = fc?.panes() ?? [];
-      return Math.max(0, id === undefined ? panes.length - 1 : panes.indexOf(id));
+      if (!fc) {
+        pendingPanes++;
+        return fallbackCount() - 1;
+      }
+      const id = fc.addPane();
+      host.invalidate();
+      return Math.max(0, fc.panes().indexOf(id));
     },
     // shortcut: FerroChart cannot reorder panes; the swap only changes the app's bookkeeping.
     swapPanes: () => {},
     removePane: (index: number) => {
       const fc = chart.ferrochart;
       const id = fc?.panes()[index];
-      if (fc && id !== undefined) fc.removePane(id);
+      if (fc && id !== undefined) {
+        fc.removePane(id);
+        host.setPaneCount(fc.panes().length);
+        host.invalidate();
+      }
     },
     addSeries: (def: base.SeriesDefinition<base.SeriesType>, o?: SeriesOptions, pane?: number) => {
-      const extended = extendSeries(baseAddSeries(def, o, pane), chart, host, pane ?? 0, () => series.length, o?.visible === false);
+      // A priceScaleId other than 'right' makes the compat layer put the series
+      // on a pane of its own; the app names the pane instead, so the id is kept
+      // in the options only (overlay scales have no FerroChart equivalent).
+      const create = o && o.priceScaleId !== undefined && o.priceScaleId !== "right" ? { ...o, priceScaleId: undefined } : o;
+      const extended = extendSeries(baseAddSeries(def, create, pane), chart, host, pane ?? 0, o?.visible === false);
+      if (o?.priceScaleId !== undefined && o.priceScaleId !== "right") extended.applyOptions({ priceScaleId: o.priceScaleId });
       series.push(extended);
       seriesPane.set(extended, pane ?? 0);
       return extended;
@@ -995,10 +1571,28 @@ export function createChart(container: HTMLElement | string, options?: base.Char
     // Phase 3 of docs/ferro-migration.md: the custom series draws itself on the
     // overlay; its price columns live in transparent line series, which is what
     // scales the pane (FerroChart scales from series data).
-      addCustomSeries: (view: ICustomSeriesPaneView<any, any, any>, o: CustomSeriesOptions = {}, paneIndex = 0) => {
-      const entry: CustomEntry = { view: view as ICustomSeriesPaneView<base.Time, unknown>, options: { ...view.defaultOptions(), ...o }, rows: [], off: 0 };
+    addCustomSeries: (view: ICustomSeriesPaneView<any, any, any>, o: CustomSeriesOptions = {}, paneIndex = 0) => {
+      const entry: CustomEntry = {
+        view: view as ICustomSeriesPaneView<base.Time, unknown>,
+        options: { ...view.defaultOptions(), ...o },
+        rows: [],
+        off: 0,
+        pane: paneIndex,
+        api: null,
+      };
       const columns: base.ISeriesApi<base.SeriesType>[] = [];
       const listeners = new Set<() => void>();
+      const primitives = new Set<ISeriesPrimitive<any>>();
+      // The columns' pane id, so the entry follows a renumbered pane.
+      const paneNow = () => {
+        if (host.isBuilding()) return entry.pane;
+        const id = (columns[0] as unknown as { _s?: { pane?: number } } | undefined)?._s?.pane;
+        if (typeof id === "number") {
+          const i = chart.ferrochart?.panes().indexOf(id) ?? -1;
+          if (i >= 0) return i;
+        }
+        return paneIndex;
+      };
       // Price lines draw on the first price column: a custom series has no
       // FerroChart series of its own.
       type PendingLine = { options: base.PriceLineOptions; handle: base.IPriceLine | null };
@@ -1025,14 +1619,17 @@ export function createChart(container: HTMLElement | string, options?: base.Char
         }
         for (let c = 0; c < columns.length; c++) {
           columns[c].setData(
-            entry.rows
-              .map((row, i) => ({ time: row.time as base.Time, value: values[i][c] }))
-              .filter((bar) => typeof bar.value === "number" && Number.isFinite(bar.value)),
+            c < count
+              ? entry.rows
+                  .map((row, i) => ({ time: row.time as base.Time, value: values[i][c] }))
+                  .filter((bar) => typeof bar.value === "number" && Number.isFinite(bar.value))
+              : [],
           );
         }
         applyLines();
       };
       const changed = () => {
+        entry.pane = paneNow();
         for (const l of listeners) l();
         host.invalidate();
       };
@@ -1045,7 +1642,18 @@ export function createChart(container: HTMLElement | string, options?: base.Char
           changed();
         },
         update(row: { time: base.Time }) {
-          entry.rows.push({ time: toSeconds(row.time), data: row });
+          const time = toSeconds(row.time);
+          const last = entry.rows[entry.rows.length - 1];
+          const data = { time, data: row };
+          if (!last || time > last.time) entry.rows.push(data);
+          else {
+            const i = entry.rows.findIndex((r) => r.time === time);
+            if (i >= 0) entry.rows[i] = data;
+            else {
+              entry.rows.push(data);
+              entry.rows.sort((a, b) => a.time - b.time);
+            }
+          }
           scale();
           changed();
         },
@@ -1056,12 +1664,19 @@ export function createChart(container: HTMLElement | string, options?: base.Char
         options: () => ({ priceFormat: { type: "price" }, ...entry.options }),
         data: () => entry.rows.map((row) => row.data),
         dataByIndex: (index: number) => entry.rows[index]?.data ?? null,
-        priceScale: () => extendPriceScale(basePriceScale("right", paneIndex), chart, host, paneIndex),
-        priceToCoordinate: (price: number) => host.priceToY(price),
-        coordinateToPrice: (y: number) => host.priceAtY(y),
+        priceFormatter() {
+          const pf = entry.options.priceFormat as PriceFormat | undefined;
+          const formatter = typeof pf?.formatter === "function" ? pf.formatter : null;
+          const precision = typeof pf?.precision === "number" ? pf.precision : 2;
+          return new PriceFormatter(formatter ?? ((price: number) => price.toFixed(precision)));
+        },
+        priceScale: () => extendPriceScale(basePriceScale("right", paneNow()), chart, host, paneNow()),
+        priceToCoordinate: (price: number) => host.priceToPaneY(price, paneNow()),
+        coordinateToPrice: (y: number) => host.paneYToPrice(y, paneNow()),
         getPane: () => ({
-          paneIndex: () => paneIndex,
-          getHeight: () => Math.max(1, Math.round(host.paneSize().height / Math.max(1, series.length || 1))),
+          paneIndex: paneNow,
+          getHeight: () => Math.max(1, host.paneRect(paneNow())?.height ?? 1),
+          getHTMLElement: () => host.paneElement(paneNow()),
           preserveEmptyPane: () => false,
           setPreserveEmptyPane: () => {},
         }),
@@ -1087,11 +1702,14 @@ export function createChart(container: HTMLElement | string, options?: base.Char
         },
         setMarkers: () => {},
         markers: () => [],
+        setSeriesOrder: () => {},
         attachPrimitive(primitive: ISeriesPrimitive<any>) {
-          host.add(primitive);
+          primitives.add(primitive);
+          host.add(primitive, paneNow());
           primitive.attached?.({ chart, series: api as unknown as ISeriesApi, requestUpdate: () => host.invalidate() });
         },
         detachPrimitive(primitive: ISeriesPrimitive<any>) {
+          primitives.delete(primitive);
           primitive.detached?.();
           host.remove(primitive);
         },
@@ -1102,34 +1720,52 @@ export function createChart(container: HTMLElement | string, options?: base.Char
           listeners.delete(listener);
         },
       };
+      entry.api = api as unknown as ISeriesApi<"Custom">;
+      series.push(entry.api);
+      seriesPane.set(entry.api, paneIndex);
       host.addCustom(entry);
       // `removeSeries` finds the view and its price columns here.
-      (api as any).__custom = { entry, columns };
+      (api as any).__custom = { entry, columns, primitives };
       return api as unknown as ISeriesApi<"Custom">;
     },
-    priceScale: (id?: string, pane?: number) => extendPriceScale(basePriceScale(id, pane), chart, host, pane ?? 0),
+    priceScale: (id?: string, pane?: number) => extendPriceScale(basePriceScale(id, pane), chart, host, pane ?? 0, id),
     // The primitives read the font back: the layer's defaults must be numbers.
-    options: () => {
-      const options = baseOptions();
-      return {
-        ...options,
-        layout: { ...(options.layout ?? {}), fontSize: options.layout?.fontSize ?? 12, fontFamily: options.layout?.fontFamily ?? "sans-serif" },
-      };
-    },
+    options: () => readOptions(),
     removeSeries: (s: ISeriesApi) => {
-      const custom = (s as any).__custom as { entry: CustomEntry; columns: base.ISeriesApi<base.SeriesType>[] } | undefined;
+      const custom = (s as any).__custom as
+        | { entry: CustomEntry; columns: base.ISeriesApi<base.SeriesType>[]; primitives: Set<ISeriesPrimitive<any>> }
+        | undefined;
       if (custom) {
+        for (const primitive of custom.primitives) {
+          primitive.detached?.();
+          host.remove(primitive);
+        }
         host.removeCustom(custom.entry);
         for (const column of custom.columns) baseRemoveSeries(column as any);
+        const i = series.indexOf(s);
+        if (i >= 0) series.splice(i, 1);
+        seriesPane.delete(s);
         return;
+      }
+      // A removed series takes its primitives with it (they are re-attached to
+      // the series built in its place; the old copies must not paint twice).
+      const attached = (s as any).__primitives as Set<ISeriesPrimitive<any>> | undefined;
+      if (attached) {
+        for (const primitive of attached) {
+          primitive.detached?.();
+          host.remove(primitive);
+        }
+        attached.clear();
       }
       baseRemoveSeries(s as any);
       const i = series.indexOf(s);
       if (i >= 0) series.splice(i, 1);
+      seriesPane.delete(s);
     },
     remove: () => {
       clicks.clear();
       dblClicks.clear();
+      crosshairHandlers.clear();
       sizeHandlers.clear();
       sizeObserver?.disconnect();
       host.destroy();
@@ -1146,6 +1782,12 @@ export function createChart(container: HTMLElement | string, options?: base.Char
     },
     unsubscribeDblClick(handler: (param: MouseEventParams<base.Time>) => void) {
       dblClicks.delete(handler);
+    },
+    subscribeCrosshairMove(handler: (param: MouseEventParams<base.Time>) => void) {
+      crosshairHandlers.add(handler);
+    },
+    unsubscribeCrosshairMove(handler: (param: MouseEventParams<base.Time>) => void) {
+      crosshairHandlers.delete(handler);
     },
   });
 }
