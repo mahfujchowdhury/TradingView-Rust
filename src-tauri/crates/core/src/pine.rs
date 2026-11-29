@@ -9,7 +9,7 @@
  * instruction, string, collection and memory budgets are the guard; callers run
  * this on a blocking thread so the window/async runtime stays responsive.
  */
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use candlecraft_pine::{
@@ -178,10 +178,31 @@ pub struct PineRunOutcome {
     pub full_run_reason: Option<String>,
 }
 
+/// How many uploaded bar series stay resident. A chart usually reuses one or
+/// two; the cap bounds memory while several tabs switch between symbols.
+const DATASET_CACHE_CAPACITY: usize = 8;
+
 #[derive(Default)]
 struct EngineState {
     generation: u64,
     compiled: HashMap<String, CachedProgram>,
+    datasets: HashMap<String, Arc<MarketData>>,
+    /// Insertion order of `datasets`, oldest first, so eviction is cheap.
+    dataset_order: VecDeque<String>,
+}
+
+impl EngineState {
+    fn insert_dataset(&mut self, dataset_id: String, market: Arc<MarketData>) {
+        if self.datasets.contains_key(&dataset_id) {
+            self.dataset_order.retain(|id| id != &dataset_id);
+        } else if self.datasets.len() >= DATASET_CACHE_CAPACITY {
+            if let Some(oldest) = self.dataset_order.pop_front() {
+                self.datasets.remove(&oldest);
+            }
+        }
+        self.datasets.insert(dataset_id.clone(), market);
+        self.dataset_order.push_back(dataset_id);
+    }
 }
 
 struct CachedProgram {
@@ -191,8 +212,9 @@ struct CachedProgram {
     generation: u64,
 }
 
-/// App-wide Pine engine: a compiled-program cache shared by the editor, every
-/// chart and the screener. Cloneable; the cache is behind one mutex.
+/// App-wide Pine engine: the compiled programs and the recent bar datasets,
+/// shared by the editor, every chart and the screener. Cloneable; both caches
+/// sit behind one mutex.
 #[derive(Clone, Default)]
 pub struct PineEngine {
     state: Arc<Mutex<EngineState>>,
@@ -354,6 +376,50 @@ impl PineEngine {
         self.execute_json(script_id, source, bars, inputs, None)
     }
 
+    /// Keep a bar series in the engine so many scripts can run over it without
+    /// the window sending (and the engine copying) the whole series again.
+    /// Re-storing an id refreshes it as the newest; a new id evicts the oldest.
+    pub fn put_dataset(&self, dataset_id: &str, bars: &[PineBar]) {
+        let market = Arc::new(market_data(bars));
+        self.lock().insert_dataset(dataset_id.to_string(), market);
+    }
+
+    pub fn run_dataset_json(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        dataset_id: &str,
+        inputs: Vec<PineInputOverride>,
+    ) -> String {
+        self.execute_dataset_json(script_id, source, dataset_id, inputs, None)
+    }
+
+    pub fn update_dataset_json(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        dataset_id: &str,
+        inputs: Vec<PineInputOverride>,
+    ) -> String {
+        self.execute_dataset_json(
+            script_id,
+            source,
+            dataset_id,
+            inputs,
+            Some("full run (incremental Pine sessions are not wired yet)".to_string()),
+        )
+    }
+
+    pub fn backtest_dataset_json(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        dataset_id: &str,
+        inputs: Vec<PineInputOverride>,
+    ) -> String {
+        self.execute_dataset_json(script_id, source, dataset_id, inputs, None)
+    }
+
     fn execute_json(
         &self,
         script_id: Option<&str>,
@@ -362,25 +428,24 @@ impl PineEngine {
         inputs: Vec<PineInputOverride>,
         full_run_reason: Option<String>,
     ) -> String {
-        match self.execute(script_id, source, bars, inputs) {
-            Ok((mut result, _source)) => {
-                if let Some(compile) = result.compile.as_mut() {
-                    compile.program = None;
-                }
-                serde_json::json!({ "result": result, "fullRunReason": full_run_reason }).to_string()
-            }
-            Err(diagnostics) => serde_json::json!({
-                "result": {
-                    "diagnostics": diagnostics,
-                    "runtimeErrors": [],
-                    "plots": [],
-                    "barsExecuted": 0,
-                    "compile": null
-                },
-                "fullRunReason": full_run_reason
-            })
-            .to_string(),
-        }
+        json_envelope(
+            self.execute(script_id, source, bars, inputs),
+            full_run_reason,
+        )
+    }
+
+    fn execute_dataset_json(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        dataset_id: &str,
+        inputs: Vec<PineInputOverride>,
+        full_run_reason: Option<String>,
+    ) -> String {
+        json_envelope(
+            self.execute_dataset(script_id, source, dataset_id, inputs),
+            full_run_reason,
+        )
     }
 
     fn run_with_reason(
@@ -402,6 +467,31 @@ impl PineEngine {
         script_id: Option<&str>,
         source: Option<&str>,
         bars: &[PineBar],
+        inputs: Vec<PineInputOverride>,
+    ) -> Result<(RunResult, String), Vec<PineDiagnostic>> {
+        let market = market_data(bars);
+        self.execute_on_market(script_id, source, &market, inputs)
+    }
+
+    fn execute_dataset(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        dataset_id: &str,
+        inputs: Vec<PineInputOverride>,
+    ) -> Result<(RunResult, String), Vec<PineDiagnostic>> {
+        let market = self.lock().datasets.get(dataset_id).cloned();
+        let Some(market) = market else {
+            return Err(vec![missing_dataset_diagnostic()]);
+        };
+        self.execute_on_market(script_id, source, &market, inputs)
+    }
+
+    fn execute_on_market(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        market: &MarketData,
         inputs: Vec<PineInputOverride>,
     ) -> Result<(RunResult, String), Vec<PineDiagnostic>> {
         let id = script_id.unwrap_or("__adhoc__");
@@ -443,8 +533,45 @@ impl PineEngine {
                 options.inputs.insert(input.id, value);
             }
         }
-        let market = market_data(bars);
-        Ok((run_program(&program, &market, &options), source_text))
+        Ok((run_program(&program, market, &options), source_text))
+    }
+}
+
+fn json_envelope(
+    outcome: Result<(RunResult, String), Vec<PineDiagnostic>>,
+    full_run_reason: Option<String>,
+) -> String {
+    match outcome {
+        Ok((mut result, _source)) => {
+            if let Some(compile) = result.compile.as_mut() {
+                compile.program = None;
+            }
+            serde_json::json!({ "result": result, "fullRunReason": full_run_reason }).to_string()
+        }
+        Err(diagnostics) => serde_json::json!({
+            "result": {
+                "diagnostics": diagnostics,
+                "runtimeErrors": [],
+                "plots": [],
+                "barsExecuted": 0,
+                "compile": null
+            },
+            "fullRunReason": full_run_reason
+        })
+        .to_string(),
+    }
+}
+
+fn missing_dataset_diagnostic() -> PineDiagnostic {
+    PineDiagnostic {
+        severity: "error".into(),
+        code: None,
+        message: "Dataset is not loaded; upload its bars first.".into(),
+        line: None,
+        column: None,
+        end_line: None,
+        end_column: None,
+        notes: Vec::new(),
     }
 }
 
@@ -720,5 +847,53 @@ mod tests {
             Vec::new(),
         );
         serde_json::to_string(&run).expect("a run outcome must serialize");
+    }
+
+    #[test]
+    fn datasets_are_capped_and_evict_the_oldest() {
+        let engine = PineEngine::default();
+        for i in 0..DATASET_CACHE_CAPACITY + 2 {
+            engine.put_dataset(&format!("d{i}"), &bars(&[1.0]));
+        }
+        let state = engine.lock();
+        assert_eq!(state.datasets.len(), DATASET_CACHE_CAPACITY);
+        assert!(!state.datasets.contains_key("d0"));
+        assert!(!state.datasets.contains_key("d1"));
+        assert!(state
+            .datasets
+            .contains_key(&format!("d{}", DATASET_CACHE_CAPACITY + 1)));
+    }
+
+    #[test]
+    fn re_storing_a_dataset_makes_it_the_newest() {
+        let engine = PineEngine::default();
+        for i in 0..DATASET_CACHE_CAPACITY {
+            engine.put_dataset(&format!("d{i}"), &bars(&[1.0]));
+        }
+        engine.put_dataset("d0", &bars(&[2.0]));
+        engine.put_dataset("extra", &bars(&[3.0]));
+        let state = engine.lock();
+        assert_eq!(state.datasets.len(), DATASET_CACHE_CAPACITY);
+        assert!(state.datasets.contains_key("d0"));
+        assert!(!state.datasets.contains_key("d1"));
+        assert!(state.datasets.contains_key("extra"));
+    }
+
+    #[test]
+    fn a_dataset_run_reuses_uploaded_bars() {
+        let engine = PineEngine::default();
+        let source = "//@version=6\nindicator(\"Close\")\nplot(close)";
+        engine.put_dataset("series", &bars(&[1.0, 2.0, 3.0, 4.0]));
+
+        let json = engine.run_dataset_json(None, Some(source), "series", Vec::new());
+        let value: serde_json::Value = serde_json::from_str(&json).expect("a JSON envelope");
+        assert_eq!(value["result"]["barsExecuted"], 4);
+        assert_eq!(value["result"]["plots"][0]["values"][3], 4.0);
+        assert_eq!(value["result"]["diagnostics"].as_array().map(Vec::len), Some(0));
+
+        let missing = engine.run_dataset_json(None, Some(source), "absent", Vec::new());
+        let value: serde_json::Value = serde_json::from_str(&missing).expect("a JSON envelope");
+        assert_eq!(value["result"]["barsExecuted"], 0);
+        assert_eq!(value["result"]["diagnostics"][0]["severity"], "error");
     }
 }

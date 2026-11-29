@@ -31,6 +31,34 @@ function commandBars(bars: PineBar[]): PineCommandBar[] {
   }));
 }
 
+function fnv1a(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
+}
+
+/**
+ * A stable identity for a bar series: length, endpoints and a cheap hash of
+ * sampled OHLC. The same series always uploads once, and a changed series gets
+ * a new key, so the Rust side never runs over stale bars.
+ */
+export function pineDatasetKey(bars: PineBar[]): string {
+  const count = bars.length;
+  if (count === 0) return "empty";
+  const first = bars[0];
+  const last = bars[count - 1];
+  const stride = Math.max(1, Math.floor(count / 16));
+  const samples: string[] = [];
+  for (let i = 0; i < count; i += stride) {
+    const bar = bars[i];
+    samples.push(`${bar.time},${bar.open},${bar.high},${bar.low},${bar.close},${bar.volume ?? 0}`);
+  }
+  return `${count}:${first.time}:${last.time}:${last.close}:${last.volume ?? 0}:${fnv1a(samples.join(";"))}`;
+}
+
 export type PineInputOverride = {
   id: number;
   kind: 'int' | 'float' | 'bool' | 'string';
@@ -62,6 +90,52 @@ export type PineRunResult = PineMappedRun & { barsExecuted: number; runMs?: numb
 export type PineInputs = PineInputOverride[] | Record<string, unknown>;
 
 type CommandResult<T> = { status: 'ok'; data: T } | { status: 'error'; error: string };
+
+type PineRunKind = 'run' | 'update' | 'backtest';
+
+type RawScriptCommand = (
+  scriptId: string | null,
+  source: string | null,
+  bars: PineCommandBar[],
+  inputs: PineInputOverride[],
+) => Promise<CommandResult<string>>;
+
+type DatasetScriptCommand = (
+  scriptId: string | null,
+  source: string | null,
+  datasetId: string,
+  inputs: PineInputOverride[],
+) => Promise<CommandResult<string>>;
+
+type DatasetPutCommand = (datasetId: string, bars: PineCommandBar[]) => Promise<CommandResult<unknown>>;
+
+/** The command surface this module uses. The dataset commands are optional so
+ *  an older generated binding still runs through the raw per-run commands. */
+type PineCommands = {
+  pineDatasetPut?: DatasetPutCommand;
+  pineRunDatasetJson?: DatasetScriptCommand;
+  pineUpdateDatasetJson?: DatasetScriptCommand;
+  pineBacktestDatasetJson?: DatasetScriptCommand;
+  pineRunJson: RawScriptCommand;
+  pineUpdateJson: RawScriptCommand;
+  pineBacktestJson: RawScriptCommand;
+};
+
+function pineCommands(): PineCommands {
+  return commands as unknown as PineCommands;
+}
+
+function rawCommandFor(table: PineCommands, kind: PineRunKind): RawScriptCommand {
+  if (kind === 'run') return table.pineRunJson;
+  if (kind === 'update') return table.pineUpdateJson;
+  return table.pineBacktestJson;
+}
+
+function datasetCommandFor(table: PineCommands, kind: PineRunKind): DatasetScriptCommand | undefined {
+  if (kind === 'run') return table.pineRunDatasetJson;
+  if (kind === 'update') return table.pineUpdateDatasetJson;
+  return table.pineBacktestDatasetJson;
+}
 
 function parseJson<T>(text: string): T | undefined {
   try {
@@ -174,6 +248,16 @@ async function commandJson(call: () => Promise<CommandResult<string>>): Promise<
   }
 }
 
+/** `undefined` when the command succeeded, otherwise its failure text. */
+async function commandStatus(call: () => Promise<CommandResult<unknown>>): Promise<string | undefined> {
+  try {
+    const result = await call();
+    return result.status === 'ok' ? undefined : result.error;
+  } catch (thrown) {
+    return thrown instanceof Error ? thrown.message : String(thrown);
+  }
+}
+
 function inputId(value: unknown): number | undefined {
   const id = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
   return Number.isInteger(id) && id >= 0 ? id : undefined;
@@ -233,6 +317,13 @@ function failedRun(error: string | undefined, meta: OakCompiledMeta | undefined,
 
 export class PineEngineHost {
   private compiled = new Map<string, OakCompiledMeta>();
+  private datasets = new Set<string>();
+  private uploads = new Map<string, Promise<boolean>>();
+
+  /** The dataset keys uploaded by this host; exposed for tests. */
+  get datasetKeys(): string[] {
+    return [...this.datasets];
+  }
 
   async compile(scriptId: string, source: string): Promise<PineCompileResult> {
     const response = await commandJson(() => commands.pineCompileJson(scriptId, source));
@@ -253,17 +344,17 @@ export class PineEngineHost {
 
   run(scriptId: string | null, source: string | null, bars: PineBar[], inputs: PineInputs = []): Promise<PineRunResult> {
     const overrides = this.overridesFor(scriptId, inputs);
-    return this.execute(() => commands.pineRunJson(scriptId, source, commandBars(bars), overrides), scriptId, bars);
+    return this.executeScript('run', scriptId, source, bars, overrides);
   }
 
   update(scriptId: string | null, source: string | null, bars: PineBar[], inputs: PineInputs = []): Promise<PineRunResult> {
     const overrides = this.overridesFor(scriptId, inputs);
-    return this.execute(() => commands.pineUpdateJson(scriptId, source, commandBars(bars), overrides), scriptId, bars);
+    return this.executeScript('update', scriptId, source, bars, overrides);
   }
 
   backtest(scriptId: string | null, source: string | null, bars: PineBar[], inputs: PineInputs = []): Promise<PineRunResult> {
     const overrides = this.overridesFor(scriptId, inputs);
-    return this.execute(() => commands.pineBacktestJson(scriptId, source, commandBars(bars), overrides), scriptId, bars);
+    return this.executeScript('backtest', scriptId, source, bars, overrides);
   }
 
   async cancel(runId: string): Promise<boolean> {
@@ -287,6 +378,47 @@ export class PineEngineHost {
   private overridesFor(scriptId: string | null, inputs: PineInputs): PineInputOverride[] {
     if (Array.isArray(inputs)) return inputs;
     return pineInputOverrides(inputs, scriptId === null ? undefined : this.compiled.get(scriptId)?.inputConfig);
+  }
+
+  /** Prefer a dataset run; fall back to the raw command when the binding or
+   *  the upload is unavailable, so tests and older builds keep working. */
+  private async executeScript(
+    kind: PineRunKind,
+    scriptId: string | null,
+    source: string | null,
+    bars: PineBar[],
+    overrides: PineInputOverride[],
+  ): Promise<PineRunResult> {
+    const table = pineCommands();
+    const put = table.pineDatasetPut;
+    const datasetCommand = datasetCommandFor(table, kind);
+    const rawCommand = rawCommandFor(table, kind);
+    if (put && datasetCommand) {
+      const datasetId = pineDatasetKey(bars);
+      if (await this.ensureDataset(datasetId, bars, put)) {
+        return this.execute(() => datasetCommand(scriptId, source, datasetId, overrides), scriptId, bars);
+      }
+    }
+    return this.execute(() => rawCommand(scriptId, source, commandBars(bars), overrides), scriptId, bars);
+  }
+
+  /** Upload the series for `datasetId` once, even when several runs ask at the
+   *  same time; a failed upload is retried by the next run. */
+  private async ensureDataset(datasetId: string, bars: PineBar[], put: DatasetPutCommand): Promise<boolean> {
+    if (this.datasets.has(datasetId)) return true;
+    const pending = this.uploads.get(datasetId);
+    if (pending) return pending;
+    const upload = commandStatus(() => put(datasetId, commandBars(bars)))
+      .then((error) => {
+        const stored = error === undefined;
+        if (stored) this.datasets.add(datasetId);
+        return stored;
+      })
+      .finally(() => {
+        this.uploads.delete(datasetId);
+      });
+    this.uploads.set(datasetId, upload);
+    return upload;
   }
 
   private async execute(call: () => Promise<CommandResult<string>>, scriptId: string | null, bars: PineBar[]): Promise<PineRunResult> {

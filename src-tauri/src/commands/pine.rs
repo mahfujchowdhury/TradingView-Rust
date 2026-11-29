@@ -152,6 +152,75 @@ pub async fn pine_backtest(
     .map_err(|error| error.to_string())
 }
 
+/// Upload a bar series once; later runs name it instead of resending the bars.
+/// Re-sending an id refreshes it, and the engine keeps only its newest few.
+#[tauri::command]
+#[specta::specta]
+pub async fn pine_dataset_put(
+    engine: State<'_, PineEngine>,
+    dataset_id: String,
+    bars: Vec<PineBar>,
+) -> Result<bool, String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        engine.put_dataset(&dataset_id, &bars);
+        true
+    })
+    .await
+    .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn pine_run_dataset_json(
+    engine: State<'_, PineEngine>,
+    script_id: Option<String>,
+    source: Option<String>,
+    dataset_id: String,
+    inputs: Vec<PineInputOverride>,
+) -> Result<String, String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        engine.run_dataset_json(script_id.as_deref(), source.as_deref(), &dataset_id, inputs)
+    })
+    .await
+    .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn pine_update_dataset_json(
+    engine: State<'_, PineEngine>,
+    script_id: Option<String>,
+    source: Option<String>,
+    dataset_id: String,
+    inputs: Vec<PineInputOverride>,
+) -> Result<String, String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        engine.update_dataset_json(script_id.as_deref(), source.as_deref(), &dataset_id, inputs)
+    })
+    .await
+    .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn pine_backtest_dataset_json(
+    engine: State<'_, PineEngine>,
+    script_id: Option<String>,
+    source: Option<String>,
+    dataset_id: String,
+    inputs: Vec<PineInputOverride>,
+) -> Result<String, String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        engine.backtest_dataset_json(script_id.as_deref(), source.as_deref(), &dataset_id, inputs)
+    })
+    .await
+    .map_err(|error| error.to_string())
+}
+
 /// PineWASM runs cannot be interrupted; budgets stop a runaway script. This
 /// command exists so the frontend has one place to call when a future
 /// process-level guard can actually cancel a run.
