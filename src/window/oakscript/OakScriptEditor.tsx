@@ -18,6 +18,8 @@
  */
 import { Show, createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { monaco, setupMonaco, applyOakTheme } from "./monaco-setup";
+import { PINE_LANGUAGE_ID, registerPineLanguage } from "./pine-language";
+import { scriptLanguage } from "../../data/oakscript-store";
 import * as scripts from "../../data/oakscript-store";
 import { onAppEvent } from "../../data/app-events";
 import { editorOptions, editorSettings } from "./editor-settings";
@@ -87,6 +89,7 @@ export default function OakScriptEditor(props: Props) {
 
   onMount(() => {
     setupMonaco();
+    registerPineLanguage(monaco);
     applyOakTheme(props.theme);
 
     editor = monaco.editor.create(host, {
@@ -155,7 +158,9 @@ export default function OakScriptEditor(props: Props) {
   // A coding agent saved a script: its model (open or cached) takes the new text as one edit the user can undo.
   onCleanup(
     onAppEvent("oakscript-source-changed", (d) => {
-      const model = monaco.editor.getModel(monaco.Uri.parse(`file:///oakscript/${d.scriptId}.js`));
+      const model =
+        monaco.editor.getModel(monaco.Uri.parse(`file:///oakscript/${d.scriptId}.js`)) ??
+        monaco.editor.getModel(monaco.Uri.parse(`file:///oakscript/${d.scriptId}.pine`));
       if (!model || model.getValue() === d.source) return;
       if (d.scriptId === activeId) {
         if (saveTimer !== undefined) clearTimeout(saveTimer);
@@ -180,8 +185,11 @@ export default function OakScriptEditor(props: Props) {
     } else {
       const script = scripts.loadScript(id);
       if (!script) return;
-      const uri = monaco.Uri.parse(`file:///oakscript/${id}.js`);
-      model = monaco.editor.getModel(uri) ?? monaco.editor.createModel(script.source, "javascript", uri);
+      const pine = scriptLanguage(script) === "pine";
+      const uri = monaco.Uri.parse(`file:///oakscript/${id}.${pine ? "pine" : "js"}`);
+      model =
+        monaco.editor.getModel(uri) ??
+        monaco.editor.createModel(script.source, pine ? PINE_LANGUAGE_ID : "javascript", uri);
     }
     activeId = id;
     readOnlyActive = ro !== null;
