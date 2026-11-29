@@ -1,4 +1,4 @@
-/*
+﻿/*
  * PineWASM declarations -> the declarative surface the chart, settings and
  * alerts already understand (`OakCompiledMeta`). The ids are ours and stay
  * stable across compiles: `plot-<slot>`, `fill-<slot>`, `visual-<slot>`, and
@@ -58,7 +58,7 @@ function inputName(input: PineInputWire): string {
 }
 
 function inputTitle(input: PineInputWire): string {
-  return input.title ?? `Input ${input.id}`;
+  return input.title ?? String(input.id);
 }
 
 function mapPlotStyle(style: string): string | undefined {
@@ -162,7 +162,7 @@ function plotConfigOf(plot: PinePlotWire, slot: number) {
   const style = plot.style;
   return {
     id: pinePlotId(slot),
-    title: plot.title ?? `Plot ${slot}`,
+    title: plot.title ?? pinePlotId(slot),
     color: paletteColor(style) ?? PINE_DEFAULT_COLOR,
     lineWidth: style.lineWidth || undefined,
     style: mapPlotStyle(style.plotStyle),
@@ -179,7 +179,7 @@ function shapeConfigOf(visual: PineVisualWire, slot: number) {
   const style = visual.style;
   return {
     id: pineVisualId(slot),
-    title: visual.title ?? `Shape ${slot}`,
+    title: visual.title ?? pineVisualId(slot),
     style: pineMarkerShape(style.markerShape),
     location: pineMarkerPosition(style.markerLocation),
     size: style.markerSize ?? 'auto',
@@ -225,7 +225,7 @@ export function pineMetaToOakMeta(wire: PineCompileWire): OakCompiledMeta | unde
   const { metadata, inputs, plots, visuals, fills } = wire.meta;
   const indicator = metadata.indicator;
   const strategy = metadata.strategy;
-  const title = indicator?.title ?? strategy?.title ?? metadata.title ?? 'Untitled script';
+  const title = indicator?.title ?? strategy?.title ?? metadata.title ?? '';
   const shortTitle = indicator?.shorttitle ?? strategy?.shorttitle ?? undefined;
 
   const plotConfig = plots
@@ -235,7 +235,7 @@ export function pineMetaToOakMeta(wire: PineCompileWire): OakCompiledMeta | unde
 
   const fillConfig = fills.map((fill, slot) => ({
     id: pineFillId(slot),
-    title: fill.title ?? `Fill ${slot}`,
+    title: fill.title ?? pineFillId(slot),
     plot1: pinePlotId(fill.plot1),
     plot2: pinePlotId(fill.plot2),
     color: paletteColor(fill.style) ?? PINE_DEFAULT_COLOR,
@@ -250,14 +250,14 @@ export function pineMetaToOakMeta(wire: PineCompileWire): OakCompiledMeta | unde
   const barColorConfig = visuals
     .map((visual, slot) => ({ visual, slot }))
     .filter(({ visual }) => visual.style.kind === 'Barcolor')
-    .map(({ visual, slot }) => ({ id: pineVisualId(slot), title: visual.title ?? `Bar color ${slot}` }));
+    .map(({ visual, slot }) => ({ id: pineVisualId(slot), title: visual.title ?? pineVisualId(slot) }));
 
   const candleConfig = plots
     .map((plot, slot) => ({ plot, slot }))
     .filter(({ plot }) => plot.style.kind === 'PlotCandle' || plot.style.kind === 'PlotBar')
     .map(({ plot, slot }) => ({ plot, slot }))
     .reduce<{ id: string; title: string; style: string }[]>((rows, { plot, slot }) => {
-      const base = (plot.title ?? 'candle').replace(/\.(open|high|low|close)$/, '');
+      const base = (plot.title ?? '').replace(/\.(open|high|low|close)$/, '');
       const kind = plot.style.kind === 'PlotBar' ? 'bar' : 'candle';
       if (!rows.some((row) => row.title === base)) {
         rows.push({ id: kind === 'bar' ? pineBarId(base) : pineCandleId(base), title: base, style: kind });
@@ -278,8 +278,8 @@ export function pineMetaToOakMeta(wire: PineCompileWire): OakCompiledMeta | unde
         return { kind: kind === 'PlotChar' ? ('char' as const) : ('shape' as const), id: pineVisualId(slot), title: plot.title ?? undefined };
       }
       if (kind === 'PlotArrow') return { kind: 'arrow' as const, id: pinePlotId(slot), title: plot.title ?? undefined };
-      if (kind === 'PlotCandle') return { kind: 'candle' as const, id: pineCandleId((plot.title ?? 'candle').replace(/\.[^.]+$/, '')), title: plot.title ?? undefined };
-      if (kind === 'PlotBar') return { kind: 'bar' as const, id: pineBarId((plot.title ?? 'bar').replace(/\.[^.]+$/, '')), title: plot.title ?? undefined };
+      if (kind === 'PlotCandle') return { kind: 'candle' as const, id: pineCandleId((plot.title ?? '').replace(/\.[^.]+$/, '')), title: plot.title ?? undefined };
+      if (kind === 'PlotBar') return { kind: 'bar' as const, id: pineBarId((plot.title ?? '').replace(/\.[^.]+$/, '')), title: plot.title ?? undefined };
       return undefined;
     })
     .filter((output): output is NonNullable<typeof output> => output !== undefined);
@@ -315,3 +315,4 @@ export function pineMetaToOakMeta(wire: PineCompileWire): OakCompiledMeta | unde
     strategy: strategyPropertiesOf(strategy),
   };
 }
+

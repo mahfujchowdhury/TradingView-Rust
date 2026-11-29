@@ -1,4 +1,4 @@
-/*
+﻿/*
  * PineWASM run lanes -> the `IndicatorResult` the renderer and alerts already
  * consume. Pine gives numeric plots, colour-only visuals, fills, drawings and
  * strategy output; this adapter turns them into the oakscriptjs shapes.
@@ -112,9 +112,8 @@ function arrowsOf(plot: PinePlotSeriesWire, bars: PineBarTime[]): NonNullable<In
   return arrows;
 }
 
-function baseTitle(title: string | null, kind: 'plotcandle' | 'plotbar'): string {
-  const fallback = kind;
-  return (title ?? fallback).replace(/\.(open|high|low|close)$/, '');
+function baseTitle(title: string | null): string {
+  return (title ?? '').replace(/\.(open|high|low|close)$/, '');
 }
 
 function candlesOf(
@@ -127,7 +126,7 @@ function candlesOf(
     const title = plot.title ?? '';
     const field = /\.(open|high|low|close)$/.exec(title)?.[1];
     if (!field) continue;
-    const base = baseTitle(title, plot.style.kind === 'PlotBar' ? 'plotbar' : 'plotcandle');
+    const base = baseTitle(title);
     const key = `${plot.style.kind}|${base}`;
     const group = groups.get(key) ?? { kind: plot.style.kind === 'PlotBar' ? 'bar' : 'candle' };
     group[field as 'open' | 'high' | 'low' | 'close'] = plot;
@@ -448,7 +447,7 @@ export function pineRunToIndicatorResult(
   const { bgColors, barColors } = visualsOf(wire.visuals ?? [], bars);
   const result: IndicatorResult = {
     metadata: {
-      title: meta?.title ?? 'Pine script',
+      title: meta?.title ?? '',
       shorttitle: meta?.shortTitle,
       overlay: meta?.overlay ?? false,
     },
@@ -481,3 +480,4 @@ export function pineRunToIndicatorResult(
     strategy: wire.strategy,
   };
 }
+
