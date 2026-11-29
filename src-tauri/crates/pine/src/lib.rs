@@ -10,7 +10,6 @@ pub use pinewasm_compiler::{
     IncrementalSession, InputDecl, InputValue, Label, LogEntry, MarketData, Program, RunOptions,
     RunResult, RuntimeError, Severity, Span, StrategyOutcome, Tick, Value,
 };
-pub use pinewasm_vm::RunOutcome;
 
 pub use pinewasm_compiler::{
     compile as compile_pine, compile_and_run as compile_and_run_pine,

@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 
 use candlecraft_pine::{
     compile, run_program, CompileOptions, Diagnostic, IncrementalSession, InputValue, MarketData,
-    Program, RunOptions, RunOutcome, RunResult, Severity, Tick, Value,
+    Program, RunOptions, RunResult, Severity, Tick, Value,
 };
 use serde::{Deserialize, Serialize};
 
@@ -540,7 +540,7 @@ impl PineEngine {
                     .lock()
                     .sessions
                     .get(session_id)
-                    .map(|entry| run_result_from_outcome(entry.session.result()));
+                    .map(|entry| entry.session.result());
                 if let Some(result) = result {
                     return json_envelope(Ok((result, source_text)), None);
                 }
@@ -553,7 +553,7 @@ impl PineEngine {
         match IncrementalSession::new(&program, market.as_ref(), &options) {
             Ok(session) => {
                 let bars_advanced = session.resident_bars();
-                let result = run_result_from_outcome(session.result());
+                let result = session.result();
                 let entry = SessionEntry {
                     session,
                     dataset_id: dataset_id.to_string(),
@@ -599,9 +599,9 @@ impl PineEngine {
         }
 
         let result = if bars.is_empty() {
-            run_result_from_outcome(entry.session.result())
+            entry.session.result()
         } else {
-            run_result_from_outcome(advance_session(&mut entry.session, entry.bars_advanced, bars))
+            advance_session(&mut entry.session, entry.bars_advanced, bars)
         };
         if entry.session.is_failed() {
             return json_envelope(
@@ -791,7 +791,7 @@ impl PineBar {
 
 /// Run the appended bars as closing realtime ticks. The VM keeps the history
 /// it was opened with; only this tail executes.
-fn advance_session(session: &mut IncrementalSession, start: usize, bars: &[PineBar]) -> RunOutcome {
+fn advance_session(session: &mut IncrementalSession, start: usize, bars: &[PineBar]) -> RunResult {
     let ticks: Vec<Tick> = bars
         .iter()
         .enumerate()
@@ -808,28 +808,6 @@ fn advance_session(session: &mut IncrementalSession, start: usize, bars: &[PineB
         })
         .collect();
     session.advance(&ticks)
-}
-
-/// The session API returns the VM's `RunOutcome`; the app-facing JSON envelope
-/// uses the compiler's `RunResult` shape, which also carries diagnostics and
-/// timing fields. A session has no compile stage, so those stay empty/absent.
-fn run_result_from_outcome(outcome: RunOutcome) -> RunResult {
-    RunResult {
-        diagnostics: Vec::new(),
-        runtime_errors: outcome.errors,
-        plots: outcome.plots,
-        visuals: outcome.visuals,
-        fills: outcome.fills,
-        bars_executed: outcome.bars_executed,
-        realtime_trace: outcome.realtime_trace,
-        drawings: outcome.drawings,
-        logs: outcome.logs,
-        alerts: outcome.alerts,
-        strategy: outcome.strategy,
-        compile: None,
-        run_ms: None,
-        profile: outcome.profile,
-    }
 }
 
 /// A result-shaped envelope with no values and a reason to run the full
