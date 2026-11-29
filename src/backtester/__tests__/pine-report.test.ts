@@ -248,7 +248,7 @@ describe("mapPineStrategy", () => {
     expect(report.trades[0].profitPercent).toBeCloseTo(18 / 400, 12);
     expect(report.trades[0].runUpPercent).toBeCloseTo(22 / 400, 12);
     expect(report.trades[0].drawdownPercent).toBeCloseTo(4 / 400, 12);
-    expect(report.performance.maxContractsHeld).toBe(4);
+    expect(report.performance.all.maxContractsHeld).toBe(4);
   });
 
   it("does not throw without bars or trades", () => {
@@ -270,4 +270,5 @@ describe("mapPineStrategy", () => {
     expect(report.currency).toBe("USD");
   });
 });
+
 

@@ -32,7 +32,7 @@ export type PineMappedRun = {
   fullRunReason: string | null;
   runtimeErrors: PineRunResultWire['runtimeErrors'];
   diagnostics: PineRunResultWire['diagnostics'];
-  logs: NonNullable<PineRunResultWire['logs']>;
+  logs: { bar: number; time: number; level: string; message: string }[];
   alerts: NonNullable<PineRunResultWire['alerts']>;
   strategy: PineRunResultWire['strategy'];
 };
@@ -475,9 +475,10 @@ export function pineRunToIndicatorResult(
     fullRunReason: envelope.fullRunReason,
     runtimeErrors: wire.runtimeErrors,
     diagnostics: wire.diagnostics,
-    logs: wire.logs ?? [],
+    logs: (wire.logs ?? []).map((log) => ({ bar: log.bar, time: bars[log.bar]?.time ?? 0, level: log.level, message: log.message })),
     alerts: wire.alerts ?? [],
     strategy: wire.strategy,
   };
 }
+
 

@@ -10,7 +10,7 @@ const commands = vi.hoisted(() => ({
   pineDiagnostics: vi.fn(),
 }));
 
-vi.mock("../../../bindings", () => ({ commands }));
+vi.mock("../../bindings", () => ({ commands }));
 
 import { PineEngineHost, pineInputOverrides } from "../engine";
 
@@ -210,4 +210,5 @@ describe("PineEngineHost", () => {
     expect(run.diagnostics[0]?.message).toBe("not json");
   });
 });
+
 

@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Main-thread host for the PineWASM engine commands. The Rust commands return
  * their result as a JSON string (`pine_compile_json` and the run variants) or a
  * typed value (`pine_diagnostics`); this module parses those, keeps the last
@@ -8,7 +8,7 @@
  * Failures are data here: a command error or a malformed JSON reply becomes a
  * diagnostic instead of a rejected promise, so the editor/legend can show it.
  */
-import { commands } from '../../../bindings';
+import { commands } from '../../bindings';
 import type { OakBar, OakCompiledMeta } from '../oakscript/engine-types';
 import { pineMetaToOakMeta } from './meta';
 import { pineRunToIndicatorResult, type PineMappedRun } from './result';
@@ -302,3 +302,4 @@ export class PineEngineHost {
 
 /** The window's shared host: the editor and every chart share the compiled surface and command cache. */
 export const pineEngineHost = new PineEngineHost();
+

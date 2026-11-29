@@ -34,6 +34,7 @@ import { Tooltip } from "../../components/Tooltip";
 import * as kv from "../../data/kv";
 import * as scripts from "../../data/oakscript-store";
 import { getOakEngine, OakEngineError } from "./engine";
+import { pineEngineHost } from "../pine/engine";
 import { OakScriptMenu } from "./OakScriptMenu";
 import {
   notifyScriptCompiled,
@@ -356,11 +357,27 @@ export function OakScriptPanel(props: Props) {
   }
 
   async function compileScript(scriptId: string, source: string): Promise<void> {
-    const name = scripts.loadScript(scriptId)?.name ?? "script";
-    // The shown script compiles with the timers in profiler mode (a script switch moves them).
-    if (scriptId === currentScript().id && !builtin()) applyProfiler(profiler() ? scriptId : null);
+    const script = scripts.loadScript(scriptId);
+    const name = script?.name ?? "script";
+    const pine = script !== undefined && scripts.scriptLanguage(script) === "pine";
+    // The shown script compiles with the timers in profiler mode (a script switch moves them); Pine has no profiler.
+    if (!pine && scriptId === currentScript().id && !builtin()) applyProfiler(profiler() ? scriptId : null);
     log("info", "Compiling...");
     try {
+      if (pine) {
+        const compiled = await pineEngineHost.compile(scriptId, source);
+        if (!compiled.success || !compiled.meta) {
+          const first = compiled.diagnostics.find((d) => d.severity === "error") ?? compiled.diagnostics[0];
+          throw new Error(first?.message ?? "pine_compile_failed");
+        }
+        const meta = compiled.meta;
+        notifyScriptCompiled(scriptId, meta);
+        notifyUserStrategyCompiled(scriptId, meta);
+        props.onScriptChange?.({ kind: "compiled", scriptId, source });
+        if (scriptId === currentScript().id) setIsStrategy(!!meta.strategy);
+        log("info", translateWith("\"{0}\" compiled.", name));
+        return;
+      }
       const meta = await engine.compile(scriptId, source);
       // Persist the compiled shape and redraw the study on any chart using it.
       notifyScriptCompiled(scriptId, meta);
