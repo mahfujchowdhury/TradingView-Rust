@@ -1,0 +1,20 @@
+//@version=6
+strategy("Stochastic slow strategy", shorttitle="Stoch slow str", overlay=true)
+
+length = input.int(14, "Length", minval=1)
+overBought = input.int(80, "Overbought")
+overSold = input.int(20, "Oversold")
+smoothK = 3
+smoothD = 3
+
+k = ta.sma(ta.stoch(close, high, low, length), smoothK)
+d = ta.sma(k, smoothD)
+crossUp = ta.crossover(k, d)
+crossDown = ta.crossunder(k, d)
+
+// A cross back out of the oversold zone buys; one out of the overbought zone sells.
+if not na(k) and not na(d)
+    if crossUp and k < overSold
+        strategy.entry("StochLE", strategy.long, comment="StochLE")
+    if crossDown and k > overBought
+        strategy.entry("StochSE", strategy.short, comment="StochSE")

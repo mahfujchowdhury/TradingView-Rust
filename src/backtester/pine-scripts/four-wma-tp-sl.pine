@@ -1,0 +1,67 @@
+//@version=6
+strategy("Four MA Strategy with TP and SL", shorttitle="4MA TP/SL", overlay=true)
+
+longM1 = input.int(10, "Long MA1", minval=1)
+longM2 = input.int(20, "Long MA2", minval=1)
+shortM1 = input.int(30, "Short MA1", minval=1)
+shortM2 = input.int(40, "Short MA2", minval=1)
+maType = input.string("WMA", "Moving Average Type", options=["SMA", "EMA", "WMA", "VWMA", "RMA"])
+tpSlActive = input.bool(true, "Enable TP and SL")
+tpPercent = input.float(1.0, "Take Profit %", minval=0.0) / 100.0
+slPercent = input.float(1.0, "Stop Loss %", minval=0.0) / 100.0
+tradeDirection = input.string("Both", "Trade Direction", options=["Long Only", "Short Only", "Both"])
+enableAltExit = input.bool(false, "Enable Alternate Exit Condition")
+altExitChoice = input.string("Long MA1", "MA for Alternate Exit", options=["Long MA1", "Long MA2", "Short MA1", "Short MA2"])
+
+// Every average is evaluated each bar so the selected one keeps a valid state.
+l1Sma = ta.sma(close, longM1)
+l1Ema = ta.ema(close, longM1)
+l1Wma = ta.wma(close, longM1)
+l1Vwma = ta.vwma(close, longM1)
+l1Rma = ta.rma(close, longM1)
+l2Sma = ta.sma(close, longM2)
+l2Ema = ta.ema(close, longM2)
+l2Wma = ta.wma(close, longM2)
+l2Vwma = ta.vwma(close, longM2)
+l2Rma = ta.rma(close, longM2)
+s1Sma = ta.sma(close, shortM1)
+s1Ema = ta.ema(close, shortM1)
+s1Wma = ta.wma(close, shortM1)
+s1Vwma = ta.vwma(close, shortM1)
+s1Rma = ta.rma(close, shortM1)
+s2Sma = ta.sma(close, shortM2)
+s2Ema = ta.ema(close, shortM2)
+s2Wma = ta.wma(close, shortM2)
+s2Vwma = ta.vwma(close, shortM2)
+s2Rma = ta.rma(close, shortM2)
+
+longMA1 = maType == "SMA" ? l1Sma : maType == "EMA" ? l1Ema : maType == "WMA" ? l1Wma : maType == "VWMA" ? l1Vwma : l1Rma
+longMA2 = maType == "SMA" ? l2Sma : maType == "EMA" ? l2Ema : maType == "WMA" ? l2Wma : maType == "VWMA" ? l2Vwma : l2Rma
+shortMA1 = maType == "SMA" ? s1Sma : maType == "EMA" ? s1Ema : maType == "WMA" ? s1Wma : maType == "VWMA" ? s1Vwma : s1Rma
+shortMA2 = maType == "SMA" ? s2Sma : maType == "EMA" ? s2Ema : maType == "WMA" ? s2Wma : maType == "VWMA" ? s2Vwma : s2Rma
+altExitMA = altExitChoice == "Long MA1" ? longMA1 : altExitChoice == "Long MA2" ? longMA2 : altExitChoice == "Short MA1" ? shortMA1 : shortMA2
+
+longCondition = ta.crossover(longMA1, longMA2)
+longExitCondition = ta.crossunder(longMA1, longMA2)
+shortCondition = ta.crossunder(shortMA1, shortMA2)
+shortExitCondition = ta.crossover(shortMA1, shortMA2)
+
+inLongs = tradeDirection == "Both" or tradeDirection == "Long Only"
+inShorts = tradeDirection == "Both" or tradeDirection == "Short Only"
+positionSize = strategy.position_size
+avgPrice = strategy.position_avg_price
+
+if inLongs
+    if longCondition
+        strategy.entry("Long", strategy.long)
+    if tpSlActive and positionSize > 0
+        strategy.exit("Long TP/SL", from_entry="Long", limit=avgPrice * (1 + tpPercent), stop=avgPrice * (1 - slPercent))
+    if longExitCondition or (enableAltExit and close < altExitMA)
+        strategy.close("Long", comment="Exit")
+if inShorts
+    if shortCondition
+        strategy.entry("Short", strategy.short, comment="Short entry")
+    if tpSlActive and positionSize < 0
+        strategy.exit("Short TP/SL", from_entry="Short", limit=avgPrice * (1 - tpPercent), stop=avgPrice * (1 + slPercent))
+    if shortExitCondition or (enableAltExit and close < altExitMA)
+        strategy.close("Short", comment="Short Exit")

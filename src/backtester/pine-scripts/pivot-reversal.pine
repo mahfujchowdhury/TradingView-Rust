@@ -1,0 +1,30 @@
+//@version=6
+strategy("Pivot reversal strategy", overlay=true)
+
+leftBars = input.int(4, "Pivot Lookback Left", minval=0)
+rightBars = input.int(2, "Pivot Lookback Right", minval=0)
+
+pivotHigh = ta.pivothigh(high, leftBars, rightBars)
+pivotLow = ta.pivotlow(low, leftBars, rightBars)
+
+var float highPrice = na
+var float lowPrice = na
+var int longArmed = 0
+var int shortArmed = 0
+
+// A new pivot arms a stop one tick beyond it; a trade through that level disarms it.
+if not na(pivotHigh)
+    highPrice := pivotHigh
+    longArmed := 1
+if longArmed == 1 and high > highPrice
+    longArmed := 0
+if not na(pivotLow)
+    lowPrice := pivotLow
+    shortArmed := 1
+if shortArmed == 1 and low < lowPrice
+    shortArmed := 0
+
+if longArmed == 1
+    strategy.entry("PivRevLE", strategy.long, stop=highPrice + syminfo.mintick, comment="PivRevLE")
+if shortArmed == 1
+    strategy.entry("PivRevSE", strategy.short, stop=lowPrice - syminfo.mintick, comment="PivRevSE")

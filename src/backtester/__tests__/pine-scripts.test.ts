@@ -23,6 +23,16 @@ const KEYS = [
   "ema-ma-crossover",
   "t-ras-pro",
   "rsi-volume-macd-ema",
+  "stochastic-slow",
+  "parabolic-sar",
+  "pivot-extension",
+  "pivot-reversal",
+  "hma-crossover-atr",
+  "four-wma-tp-sl",
+  "ema-cross-rsi-adx",
+  "ewo-rsi",
+  "ut-bot-v2",
+  "btc-intraday-spot",
 ];
 
 describe("PINE_SCRIPTS", () => {

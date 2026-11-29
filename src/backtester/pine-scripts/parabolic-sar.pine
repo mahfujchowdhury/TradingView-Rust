@@ -1,0 +1,17 @@
+//@version=6
+strategy("Parabolic SAR strategy", overlay=true)
+
+start = input.float(0.02, "start", minval=0.001)
+increment = input.float(0.02, "increment", minval=0.001)
+maximum = input.float(0.2, "maximum", minval=0.001)
+
+sar = ta.sar(start, increment, maximum)
+
+// Under the price the SAR marks an uptrend: its break is the short entry. Above the price it is the long entry.
+if not na(sar)
+    if close > sar
+        strategy.entry("ParSE", strategy.short, stop=sar, comment="ParSE")
+        strategy.cancel("ParLE")
+    if close < sar
+        strategy.entry("ParLE", strategy.long, stop=sar, comment="ParLE")
+        strategy.cancel("ParSE")

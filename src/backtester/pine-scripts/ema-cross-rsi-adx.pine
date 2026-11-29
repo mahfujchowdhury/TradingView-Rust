@@ -1,0 +1,48 @@
+//@version=6
+strategy("EMA Cross + RSI + ADX - Strategy V2", shorttitle="EMA RSI ADX", overlay=true, initial_capital=1000, default_qty_type=strategy.fixed, default_qty_value=10, commission_type=strategy.commission.percent, commission_value=0.075)
+
+fastLength = input.int(9, "Fast EMA", minval=1)
+slowLength = input.int(21, "Slow EMA", minval=1)
+rsiLength = input.int(14, "RSI Length", minval=1)
+rsiLongLevel = input.int(55, "RSI Long Threshold", minval=1, maxval=100)
+rsiShortLevel = input.int(40, "RSI Short Threshold", minval=1, maxval=100)
+slPercent = input.float(2.0, "Stop Loss %", minval=0.1, maxval=10.0)
+useAdx = input.bool(true, "Use ADX Filter")
+adxLength = input.int(14, "ADX Length", minval=1)
+adxThreshold = input.float(0.0, "ADX Threshold", minval=0.0, maxval=100.0)
+
+emaFast = ta.ema(close, fastLength)
+emaSlow = ta.ema(close, slowLength)
+rsiValue = ta.rsi(close, rsiLength)
+[diPlus, diMinus, adxValue] = ta.dmi(adxLength, adxLength)
+bullCross = ta.crossover(emaFast, emaSlow)
+bearCross = ta.crossunder(emaFast, emaSlow)
+adxOk = not useAdx or adxValue > adxThreshold
+
+longCondition = bullCross and rsiValue > rsiLongLevel and adxOk
+shortCondition = bearCross and rsiValue < rsiShortLevel and adxOk
+
+var float longStop = na
+var float shortStop = na
+if longCondition
+    longStop := close * (1 - slPercent / 100.0)
+if shortCondition
+    shortStop := close * (1 + slPercent / 100.0)
+
+positionSize = strategy.position_size
+if longCondition
+    strategy.entry("LONG", strategy.long)
+if shortCondition
+    strategy.entry("SHORT", strategy.short)
+if bearCross and positionSize > 0
+    strategy.close("LONG", comment="Opposite Cross")
+    longStop := na
+if bullCross and positionSize < 0
+    strategy.close("SHORT", comment="Opposite Cross")
+    shortStop := na
+if positionSize > 0 and not na(longStop) and low <= longStop
+    strategy.close("LONG", comment="SL Hit")
+    longStop := na
+if positionSize < 0 and not na(shortStop) and high >= shortStop
+    strategy.close("SHORT", comment="SL Hit")
+    shortStop := na

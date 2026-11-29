@@ -1,0 +1,33 @@
+//@version=6
+strategy("UT Bot v2 - ATR Trailing Stop", shorttitle="UT Bot v2", overlay=true)
+
+mult = input.float(1.0, "Multiplier", minval=0.1, step=0.1)
+atrLength = input.int(10, "ATR Period", minval=1)
+source = input.source(close, "Source")
+useDateFilter = input.bool(true, "Use Backtest Date Range")
+startTime = input.time(timestamp(2020, 1, 1, 0, 0), "Start Date")
+endTime = input.time(timestamp(2030, 1, 1, 0, 0), "End Date")
+
+slValue = ta.atr(atrLength) * mult
+var float trailingStop = na
+prevStop = trailingStop[1]
+source1 = source[1]
+
+// The stop only tightens while the source and its previous value stay on the same side of it.
+if na(prevStop)
+    trailingStop := source
+else if source > prevStop and source1 > prevStop
+    trailingStop := math.max(prevStop, source - slValue)
+else if source < prevStop and source1 < prevStop
+    trailingStop := math.min(prevStop, source + slValue)
+else
+    trailingStop := source > prevStop ? source - slValue : source + slValue
+
+buy = ta.crossover(source, trailingStop) and barstate.isconfirmed
+sell = ta.crossover(trailingStop, source) and barstate.isconfirmed
+inRange = not useDateFilter or (time >= startTime and time <= endTime)
+
+if buy and inRange
+    strategy.entry("Long", strategy.long)
+if sell and inRange
+    strategy.entry("Short", strategy.short)

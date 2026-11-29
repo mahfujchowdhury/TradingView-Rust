@@ -38,8 +38,26 @@ const EMA_MA_CROSSOVER: &str =
 const T_RAS_PRO: &str = include_str!("../../../../src/backtester/pine-scripts/t-ras-pro.pine");
 const RSI_VOLUME_MACD_EMA: &str =
     include_str!("../../../../src/backtester/pine-scripts/rsi-volume-macd-ema.pine");
+const STOCHASTIC_SLOW: &str =
+    include_str!("../../../../src/backtester/pine-scripts/stochastic-slow.pine");
+const PARABOLIC_SAR: &str =
+    include_str!("../../../../src/backtester/pine-scripts/parabolic-sar.pine");
+const PIVOT_EXTENSION: &str =
+    include_str!("../../../../src/backtester/pine-scripts/pivot-extension.pine");
+const PIVOT_REVERSAL: &str =
+    include_str!("../../../../src/backtester/pine-scripts/pivot-reversal.pine");
+const HMA_CROSSOVER_ATR: &str =
+    include_str!("../../../../src/backtester/pine-scripts/hma-crossover-atr.pine");
+const FOUR_WMA_TP_SL: &str =
+    include_str!("../../../../src/backtester/pine-scripts/four-wma-tp-sl.pine");
+const EMA_CROSS_RSI_ADX: &str =
+    include_str!("../../../../src/backtester/pine-scripts/ema-cross-rsi-adx.pine");
+const EWO_RSI: &str = include_str!("../../../../src/backtester/pine-scripts/ewo-rsi.pine");
+const UT_BOT_V2: &str = include_str!("../../../../src/backtester/pine-scripts/ut-bot-v2.pine");
+const BTC_INTRADAY_SPOT: &str =
+    include_str!("../../../../src/backtester/pine-scripts/btc-intraday-spot.pine");
 
-const SOURCES: [(&str, &str); 20] = [
+const SOURCES: [(&str, &str); 30] = [
     ("bar-up-dn", BAR_UP_DN),
     ("ma2-cross", MA2_CROSS),
     ("rsi", RSI),
@@ -60,6 +78,16 @@ const SOURCES: [(&str, &str); 20] = [
     ("ema-ma-crossover", EMA_MA_CROSSOVER),
     ("t-ras-pro", T_RAS_PRO),
     ("rsi-volume-macd-ema", RSI_VOLUME_MACD_EMA),
+    ("stochastic-slow", STOCHASTIC_SLOW),
+    ("parabolic-sar", PARABOLIC_SAR),
+    ("pivot-extension", PIVOT_EXTENSION),
+    ("pivot-reversal", PIVOT_REVERSAL),
+    ("hma-crossover-atr", HMA_CROSSOVER_ATR),
+    ("four-wma-tp-sl", FOUR_WMA_TP_SL),
+    ("ema-cross-rsi-adx", EMA_CROSS_RSI_ADX),
+    ("ewo-rsi", EWO_RSI),
+    ("ut-bot-v2", UT_BOT_V2),
+    ("btc-intraday-spot", BTC_INTRADAY_SPOT),
 ];
 
 const DAY: i64 = 86_400;
@@ -200,6 +228,66 @@ fn volume_spike_bars() -> Vec<PineBar> {
     bars
 }
 
+/// Zig-zag bars with wicks at the turning bars, so their highs and lows are
+/// strictly beyond every neighbour and `ta.pivothigh` / `ta.pivotlow` confirm
+/// them. The second rally clears the first peak, filling a stop above it.
+fn pivot_bars() -> Vec<PineBar> {
+    let mut bars = Vec::new();
+    for _ in 0..10 {
+        push_bar(&mut bars, 100.0, 100.5, 99.5, 100.0);
+    }
+    let mut price = 100.0;
+    for _ in 0..10 {
+        let open = price;
+        price += 1.0;
+        push_bar(&mut bars, open, price + 0.5, open - 0.5, price);
+    }
+    if let Some(peak) = bars.last_mut() {
+        peak.high = price + 2.0;
+    }
+    for _ in 0..10 {
+        let open = price;
+        price -= 1.0;
+        push_bar(&mut bars, open, open + 0.5, price - 0.5, price);
+    }
+    if let Some(trough) = bars.last_mut() {
+        trough.low = price - 2.0;
+    }
+    for _ in 0..20 {
+        let open = price;
+        price += 1.0;
+        push_bar(&mut bars, open, price + 0.5, open - 0.5, price);
+    }
+    bars
+}
+
+/// Bars whose slope accelerates through each leg, so a second-difference
+/// filter sees a non-zero curvature while the HMA averages cross.
+fn accelerating_bars() -> Vec<PineBar> {
+    let mut closes = Vec::new();
+    let mut price = 100.0;
+    for _ in 0..20 {
+        closes.push(price);
+    }
+    for _ in 0..30 {
+        price -= 1.0;
+        closes.push(price);
+    }
+    let mut upStep = 0.05;
+    for _ in 0..40 {
+        price += upStep;
+        upStep += 0.05;
+        closes.push(price);
+    }
+    let mut downStep = -0.05;
+    for _ in 0..40 {
+        price += downStep;
+        downStep -= 0.05;
+        closes.push(price);
+    }
+    bars_from_closes(&closes)
+}
+
 /// A short synthetic series shaped to give each strategy at least one signal.
 fn bars_for(key: &str) -> Vec<PineBar> {
     match key {
@@ -285,6 +373,37 @@ fn bars_for(key: &str) -> Vec<PineBar> {
             &[(30, 1.0), (30, -1.0), (30, 1.0)],
         )),
         "rsi-volume-macd-ema" => volume_spike_bars(),
+        "stochastic-slow" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(20, 0.0), (20, -1.0), (20, 1.0), (20, -1.0), (20, 1.0)],
+        )),
+        "parabolic-sar" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(40, 1.0), (40, -1.0), (40, 1.0), (40, -1.0)],
+        )),
+        "pivot-extension" => pivot_bars(),
+        "pivot-reversal" => pivot_bars(),
+        "hma-crossover-atr" => accelerating_bars(),
+        "four-wma-tp-sl" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(30, -1.0), (30, 1.0), (30, -1.0), (30, 1.0)],
+        )),
+        "ema-cross-rsi-adx" => bars_from_closes(&closes_from_legs(
+            120.0,
+            &[(40, -1.0), (40, 1.0), (40, -1.0), (40, 1.0)],
+        )),
+        "ewo-rsi" => bars_from_closes(&closes_from_legs(
+            120.0,
+            &[(40, -1.0), (40, 1.0), (40, -1.0), (40, 1.0)],
+        )),
+        "ut-bot-v2" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(20, 0.0), (20, -1.0), (20, 4.0), (20, -4.0), (20, 4.0)],
+        )),
+        "btc-intraday-spot" => bars_from_closes(&closes_from_legs(
+            120.0,
+            &[(40, -1.0), (40, 1.0), (40, -1.0), (40, 1.0)],
+        )),
         other => panic!("no synthetic series for {other}"),
     }
 }

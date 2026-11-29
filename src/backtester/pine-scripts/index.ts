@@ -1,5 +1,5 @@
 /**
- * Pine Script v6 sources of twenty built-in and community strategies.
+ * Pine Script v6 sources of thirty built-in and community strategies.
  *
  * Pilot conversion for the PineWASM engine: the sources are bundled as text
  * through Vite's `?raw` imports (no filesystem at runtime), so the same strings
@@ -9,10 +9,15 @@
  */
 import barUpDnSource from './bar-up-dn.pine?raw';
 import bollingerBandsSource from './bollinger-bands.pine?raw';
+import btcIntradaySpotSource from './btc-intraday-spot.pine?raw';
 import channelBreakoutSource from './channel-breakout.pine?raw';
 import chartartBbRsiSource from './chartart-bb-rsi.pine?raw';
 import consecutiveUpDownSource from './consecutive-up-down.pine?raw';
+import emaCrossRsiAdxSource from './ema-cross-rsi-adx.pine?raw';
 import emaMaCrossoverSource from './ema-ma-crossover.pine?raw';
+import ewoRsiSource from './ewo-rsi.pine?raw';
+import fourWmaTpSlSource from './four-wma-tp-sl.pine?raw';
+import hmaCrossoverAtrSource from './hma-crossover-atr.pine?raw';
 import insideBarSource from './inside-bar.pine?raw';
 import keltnerChannelsSource from './keltner-channels.pine?raw';
 import maCrossSource from './ma-cross.pine?raw';
@@ -20,12 +25,17 @@ import ma2CrossSource from './ma2-cross.pine?raw';
 import macdSource from './macd.pine?raw';
 import momentumSource from './momentum.pine?raw';
 import outsideBarSource from './outside-bar.pine?raw';
+import parabolicSarSource from './parabolic-sar.pine?raw';
+import pivotExtensionSource from './pivot-extension.pine?raw';
+import pivotReversalSource from './pivot-reversal.pine?raw';
 import priceChannelSource from './price-channel.pine?raw';
 import rsiSource from './rsi.pine?raw';
 import rsiMeanReversionSource from './rsi-mean-reversion.pine?raw';
 import rsiVolumeMacdEmaSource from './rsi-volume-macd-ema.pine?raw';
+import stochasticSlowSource from './stochastic-slow.pine?raw';
 import supertrendSource from './supertrend.pine?raw';
 import tRasProSource from './t-ras-pro.pine?raw';
+import utBotV2Source from './ut-bot-v2.pine?raw';
 import voltyExpanCloseSource from './volty-expan-close.pine?raw';
 
 export interface PineScriptSource {
@@ -58,4 +68,14 @@ export const PINE_SCRIPTS: readonly PineScriptSource[] = [
   { key: 'ema-ma-crossover', title: 'EMA & MA Crossover Strategy', source: emaMaCrossoverSource },
   { key: 't-ras-pro', title: 'Trend Reversal Alerts Strategy [4H/3M]', source: tRasProSource },
   { key: 'rsi-volume-macd-ema', title: 'RSI, Volume, MACD, EMA Combo', source: rsiVolumeMacdEmaSource },
+  { key: 'stochastic-slow', title: 'Stochastic slow strategy', source: stochasticSlowSource },
+  { key: 'parabolic-sar', title: 'Parabolic SAR strategy', source: parabolicSarSource },
+  { key: 'pivot-extension', title: 'Pivot extension strategy', source: pivotExtensionSource },
+  { key: 'pivot-reversal', title: 'Pivot reversal strategy', source: pivotReversalSource },
+  { key: 'hma-crossover-atr', title: 'HMA Crossover + ATR + Curvature (Long & Short)', source: hmaCrossoverAtrSource },
+  { key: 'four-wma-tp-sl', title: 'Four MA Strategy with TP and SL', source: fourWmaTpSlSource },
+  { key: 'ema-cross-rsi-adx', title: 'EMA Cross + RSI + ADX - Strategy V2', source: emaCrossRsiAdxSource },
+  { key: 'ewo-rsi', title: 'EWO,RSI advanced Signals Strategy - Exhaustion Filter[Pridarasx]', source: ewoRsiSource },
+  { key: 'ut-bot-v2', title: 'UT Bot v2 - ATR Trailing Stop', source: utBotV2Source },
+  { key: 'btc-intraday-spot', title: 'BTC Intraday Advanced Spot PRO V6', source: btcIntradaySpotSource },
 ];

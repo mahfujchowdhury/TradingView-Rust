@@ -1,0 +1,41 @@
+//@version=6
+strategy("BTC Intraday Advanced Spot PRO V6", shorttitle="BTC Intraday", overlay=true, default_qty_type=strategy.percent_of_equity, default_qty_value=100)
+
+fastLength = input.int(21, "EMA Fast", minval=1)
+slowLength = input.int(50, "EMA Slow", minval=1)
+rsiLength = input.int(14, "RSI Length", minval=1)
+rsiBuyLevel = input.int(55, "RSI Buy Level", minval=1, maxval=100)
+rsiSellLevel = input.int(45, "RSI Sell Level", minval=1, maxval=100)
+slPercent = input.float(0.5, "Stop Loss %", minval=0.1) / 100.0
+tp1Percent = input.float(0.7, "Take Profit 1 %", minval=0.1) / 100.0
+tp2Percent = input.float(1.5, "Take Profit 2 %", minval=0.1) / 100.0
+useBreakEven = input.bool(true, "Activate Break Even")
+
+emaFast = ta.ema(close, fastLength)
+emaSlow = ta.ema(close, slowLength)
+rsiValue = ta.rsi(close, rsiLength)
+crossUp = ta.crossover(emaFast, emaSlow)
+crossDown = ta.crossunder(emaFast, emaSlow)
+
+longCondition = crossUp and rsiValue > rsiBuyLevel
+shortCondition = crossDown and rsiValue < rsiSellLevel
+
+if longCondition
+    strategy.entry("BUY", strategy.long)
+if shortCondition
+    strategy.entry("SELL", strategy.short)
+
+positionSize = strategy.position_size
+avgPrice = strategy.position_avg_price
+
+if positionSize > 0
+    strategy.exit("TP1 Long", from_entry="BUY", qty_percent=50, limit=avgPrice * (1 + tp1Percent), stop=avgPrice * (1 - slPercent))
+    strategy.exit("TP2 Long", from_entry="BUY", limit=avgPrice * (1 + tp2Percent))
+    if useBreakEven and close > avgPrice * (1 + tp1Percent)
+        strategy.exit("BE Long", from_entry="BUY", stop=avgPrice)
+
+if positionSize < 0
+    strategy.exit("TP1 Short", from_entry="SELL", qty_percent=50, limit=avgPrice * (1 - tp1Percent), stop=avgPrice * (1 + slPercent))
+    strategy.exit("TP2 Short", from_entry="SELL", limit=avgPrice * (1 - tp2Percent))
+    if useBreakEven and close < avgPrice * (1 - tp1Percent)
+        strategy.exit("BE Short", from_entry="SELL", stop=avgPrice)

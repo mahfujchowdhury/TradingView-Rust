@@ -1,0 +1,14 @@
+//@version=6
+strategy("Pivot extension strategy", overlay=true)
+
+leftBars = input.int(4, "Pivot Lookback Left", minval=0)
+rightBars = input.int(2, "Pivot Lookback Right", minval=0)
+
+pivotHigh = ta.pivothigh(high, leftBars, rightBars)
+pivotLow = ta.pivotlow(low, leftBars, rightBars)
+
+// A confirmed pivot enters in its direction, as in the original.
+if not na(pivotLow)
+    strategy.entry("PivExtLE", strategy.long, comment="PivExtLE")
+if not na(pivotHigh)
+    strategy.entry("PivExtSE", strategy.short, comment="PivExtSE")

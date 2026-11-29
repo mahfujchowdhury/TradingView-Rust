@@ -1,0 +1,31 @@
+//@version=6
+strategy("HMA Crossover + ATR + Curvature (Long & Short)", shorttitle="HMA ATR", overlay=true, default_qty_type=strategy.percent_of_equity, default_qty_value=100)
+
+fastLength = input.int(15, "Fast HMA Period", minval=2)
+slowLength = input.int(34, "Slow HMA Period", minval=2)
+atrLength = input.int(14, "ATR Period", minval=1)
+riskPercent = input.float(1.0, "Risk per Trade (%)", minval=0.1, maxval=10.0)
+atrMult = input.float(1.5, "Stop Loss ATR Multiplier", minval=0.1)
+trailMult = input.float(1.0, "Trailing Stop ATR Multiplier", minval=0.1)
+curvThreshold = input.float(0.0, "Curvature Threshold (Min Acceleration)", step=0.01)
+
+fastHMA = ta.hma(close, fastLength)
+slowHMA = ta.hma(close, slowLength)
+atr = ta.atr(atrLength)
+curvFirst = ta.change(fastHMA)
+curvature = ta.change(curvFirst)
+
+bullish = ta.crossover(fastHMA, slowHMA) and curvature > curvThreshold
+bearish = ta.crossunder(fastHMA, slowHMA) and curvature < -curvThreshold
+
+stopLoss = atr * atrMult
+trailStop = atr * trailMult
+riskCapital = strategy.equity * riskPercent / 100.0
+qty = stopLoss > 0 ? riskCapital / stopLoss : na
+
+if bullish and not na(qty) and qty > 0
+    strategy.entry("Long", strategy.long, qty=qty)
+    strategy.exit("Long Trail Stop", from_entry="Long", trail_points=trailStop / syminfo.mintick, trail_offset=trailStop / syminfo.mintick)
+if bearish and not na(qty) and qty > 0
+    strategy.entry("Short", strategy.short, qty=qty)
+    strategy.exit("Short Trail Stop", from_entry="Short", trail_points=trailStop / syminfo.mintick, trail_offset=trailStop / syminfo.mintick)

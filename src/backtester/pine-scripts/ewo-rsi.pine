@@ -1,0 +1,44 @@
+//@version=6
+strategy("EWO,RSI advanced Signals Strategy - Exhaustion Filter[Pridarasx]", shorttitle="EWO RSI", overlay=true, initial_capital=10000, currency=currency.USD)
+
+ewoFast = input.int(5, "EWO Fast", minval=1)
+ewoSlow = input.int(34, "EWO Slow", minval=1)
+rsiLength = input.int(14, "RSI Length", minval=1)
+mfiLength = input.int(14, "MFI Length", minval=1)
+volumeLength = input.int(20, "Volume MA Length", minval=1)
+lookbackLength = input.int(10, "Breakout Lookback Bars", minval=1)
+rsiOversold = input.int(30, "Exhaustion RSI Level", minval=1, maxval=100)
+
+ewo = ta.sma(hl2, ewoFast) - ta.sma(hl2, ewoSlow)
+rsiValue = ta.rsi(close, rsiLength)
+mfiValue = ta.mfi(hlc3, mfiLength)
+volumeAverage = ta.sma(volume, volumeLength)
+barrier = ta.highest(high, lookbackLength)
+rsiUp = ta.crossover(rsiValue, 40)
+rsiDown = ta.crossunder(rsiValue, 60)
+
+var bool oversoldZone = false
+var int lastSignal = 0
+
+if rsiValue < rsiOversold
+    oversoldZone := true
+
+breakoutBarrier = barrier[1]
+priceBreakingOut = close > breakoutBarrier
+volumeOk = volume > volumeAverage * 0.8
+rawBuy = rsiUp and mfiValue > 30 and ewo > ewo[1] and volumeOk and (priceBreakingOut or oversoldZone)
+rawSell = rsiDown and mfiValue < 70 and ewo < ewo[1] and volumeOk
+
+if rawBuy
+    oversoldZone := false
+
+buySignal = rawBuy and lastSignal != 1
+sellSignal = rawSell and lastSignal != -1
+
+// Each side flips the direction once, as the original does.
+if buySignal
+    lastSignal := 1
+    strategy.entry("Long", strategy.long)
+if sellSignal
+    lastSignal := -1
+    strategy.entry("Short", strategy.short)
