@@ -69,6 +69,13 @@ jobs:
         working-directory: candlecraft/src-tauri
         run: cargo test --workspace --lib 2>&1 | tee rust-tests.log
 
+      # The converted Pine strategy sources are integration tests of the engine,
+      # not `--lib` unit tests, so this step is what proves they compile and run.
+      - name: Pine strategy sources
+        shell: bash
+        working-directory: candlecraft/src-tauri
+        run: cargo test -p candlecraft-pine --test strategy_sources
+
       # The log itself needs a sign-in; failed test names as annotations show
       # on the run page and make the failure readable without one.
       - name: Report failed Rust tests

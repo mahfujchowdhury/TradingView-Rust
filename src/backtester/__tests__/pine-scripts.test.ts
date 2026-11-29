@@ -2,7 +2,23 @@
 import { describe, expect, it } from "vitest";
 import { PINE_SCRIPTS } from "../pine-scripts";
 
-const KEYS = ["bar-up-dn", "ma2-cross", "rsi", "bollinger-bands", "supertrend"];
+const KEYS = [
+  "bar-up-dn",
+  "ma2-cross",
+  "rsi",
+  "bollinger-bands",
+  "supertrend",
+  "channel-breakout",
+  "consecutive-up-down",
+  "inside-bar",
+  "keltner-channels",
+  "macd",
+  "momentum",
+  "ma-cross",
+  "outside-bar",
+  "price-channel",
+  "volty-expan-close",
+];
 
 describe("PINE_SCRIPTS", () => {
   it("lists each pilot strategy once", () => {

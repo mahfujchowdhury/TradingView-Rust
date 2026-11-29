@@ -1,0 +1,12 @@
+//@version=6
+strategy("Channel breakout strategy", shorttitle="Channel break str", overlay=true)
+
+length = input.int(5, "Length", minval=1, maxval=1000)
+
+upBound = ta.highest(high, length)
+downBound = ta.lowest(low, length)
+
+// Stop entries one tick beyond the channel, refreshed every bar once the window is full.
+if not na(close[length])
+    strategy.entry("ChBrkLE", strategy.long, stop=upBound + syminfo.mintick, comment="ChBrkLE")
+    strategy.entry("ChBrkSE", strategy.short, stop=downBound - syminfo.mintick, comment="ChBrkSE")

@@ -1,0 +1,17 @@
+//@version=6
+strategy("Momentum strategy", overlay=true)
+
+length = input.int(12, "length")
+
+mom0 = close - close[length]
+mom1 = mom0 - mom0[1]
+
+// While both the momentum and its change point the same way, a stop entry one tick beyond the bar.
+if mom0 > 0 and mom1 > 0
+    strategy.entry("MomLE", strategy.long, stop=high + syminfo.mintick, comment="MomLE")
+else
+    strategy.cancel("MomLE")
+if mom0 < 0 and mom1 < 0
+    strategy.entry("MomSE", strategy.short, stop=low - syminfo.mintick, comment="MomSE")
+else
+    strategy.cancel("MomSE")

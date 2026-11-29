@@ -1,0 +1,9 @@
+//@version=6
+strategy("Outside bar strategy", overlay=true)
+
+// An outside bar's range contains the previous bar's range; the close chooses the side.
+if high > high[1] and low < low[1]
+    if close > open
+        strategy.entry("OutBarLE", strategy.long, comment="OutBarLE")
+    if close < open
+        strategy.entry("OutBarSE", strategy.short, comment="OutBarSE")

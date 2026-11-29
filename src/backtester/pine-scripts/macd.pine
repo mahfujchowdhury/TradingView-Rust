@@ -1,0 +1,18 @@
+//@version=6
+strategy("MACD strategy", overlay=true)
+
+fastLength = input.int(12, "Fast length")
+slowLength = input.int(26, "Slow length")
+macdLength = input.int(9, "MACD length")
+
+macdLine = ta.ema(close, fastLength) - ta.ema(close, slowLength)
+signalLine = ta.ema(macdLine, macdLength)
+delta = macdLine - signalLine
+
+up = ta.crossover(delta, 0)
+down = ta.crossunder(delta, 0)
+
+if up
+    strategy.entry("MacdLE", strategy.long, comment="MacdLE")
+if down
+    strategy.entry("MacdSE", strategy.short, comment="MacdSE")

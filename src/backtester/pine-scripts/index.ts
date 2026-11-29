@@ -1,5 +1,5 @@
 /**
- * Pine Script v6 sources of five built-in strategies.
+ * Pine Script v6 sources of fifteen built-in strategies.
  *
  * Pilot conversion for the PineWASM engine: the sources are bundled as text
  * through Vite's `?raw` imports (no filesystem at runtime), so the same strings
@@ -9,9 +9,19 @@
  */
 import barUpDnSource from './bar-up-dn.pine?raw';
 import bollingerBandsSource from './bollinger-bands.pine?raw';
+import channelBreakoutSource from './channel-breakout.pine?raw';
+import consecutiveUpDownSource from './consecutive-up-down.pine?raw';
+import insideBarSource from './inside-bar.pine?raw';
+import keltnerChannelsSource from './keltner-channels.pine?raw';
+import maCrossSource from './ma-cross.pine?raw';
 import ma2CrossSource from './ma2-cross.pine?raw';
+import macdSource from './macd.pine?raw';
+import momentumSource from './momentum.pine?raw';
+import outsideBarSource from './outside-bar.pine?raw';
+import priceChannelSource from './price-channel.pine?raw';
 import rsiSource from './rsi.pine?raw';
 import supertrendSource from './supertrend.pine?raw';
+import voltyExpanCloseSource from './volty-expan-close.pine?raw';
 
 export interface PineScriptSource {
   /** Stable id of the corresponding TypeScript built-in. */
@@ -28,4 +38,14 @@ export const PINE_SCRIPTS: readonly PineScriptSource[] = [
   { key: 'rsi', title: 'RSI strategy', source: rsiSource },
   { key: 'bollinger-bands', title: 'Bollinger Bands strategy', source: bollingerBandsSource },
   { key: 'supertrend', title: 'Supertrend strategy', source: supertrendSource },
+  { key: 'channel-breakout', title: 'Channel breakout strategy', source: channelBreakoutSource },
+  { key: 'consecutive-up-down', title: 'Consecutive up/down strategy', source: consecutiveUpDownSource },
+  { key: 'inside-bar', title: 'Inside bar strategy', source: insideBarSource },
+  { key: 'keltner-channels', title: 'Keltner channels strategy', source: keltnerChannelsSource },
+  { key: 'macd', title: 'MACD strategy', source: macdSource },
+  { key: 'momentum', title: 'Momentum strategy', source: momentumSource },
+  { key: 'ma-cross', title: 'Moving average crossover', source: maCrossSource },
+  { key: 'outside-bar', title: 'Outside bar strategy', source: outsideBarSource },
+  { key: 'price-channel', title: 'Price channel strategy', source: priceChannelSource },
+  { key: 'volty-expan-close', title: 'Volatility expansion-close strategy', source: voltyExpanCloseSource },
 ];

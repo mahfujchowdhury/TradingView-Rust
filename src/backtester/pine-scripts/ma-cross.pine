@@ -1,0 +1,19 @@
+//@version=6
+strategy("Moving average crossover", overlay=true)
+
+length = input.int(9, "Length")
+confirmBars = input.int(1, "Confirm bars")
+
+ma = ta.sma(close, length)
+var int bcount = 0
+var int scount = 0
+
+// The original enters once the close has been above (below) the average for exactly `confirmBars` bars. An na
+// comparison is false, so the warm-up bars leave both counters at zero.
+bcount := close > ma ? bcount + 1 : 0
+scount := close < ma ? scount + 1 : 0
+
+if bcount == confirmBars
+    strategy.entry("MACrossLE", strategy.long, comment="MACrossLE")
+if scount == confirmBars
+    strategy.entry("MACrossSE", strategy.short, comment="MACrossSE")

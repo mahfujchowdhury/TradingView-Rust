@@ -14,13 +14,38 @@ const RSI: &str = include_str!("../../../../src/backtester/pine-scripts/rsi.pine
 const BOLLINGER_BANDS: &str =
     include_str!("../../../../src/backtester/pine-scripts/bollinger-bands.pine");
 const SUPERTREND: &str = include_str!("../../../../src/backtester/pine-scripts/supertrend.pine");
+const CHANNEL_BREAKOUT: &str =
+    include_str!("../../../../src/backtester/pine-scripts/channel-breakout.pine");
+const CONSECUTIVE_UP_DOWN: &str =
+    include_str!("../../../../src/backtester/pine-scripts/consecutive-up-down.pine");
+const INSIDE_BAR: &str = include_str!("../../../../src/backtester/pine-scripts/inside-bar.pine");
+const KELTNER_CHANNELS: &str =
+    include_str!("../../../../src/backtester/pine-scripts/keltner-channels.pine");
+const MACD: &str = include_str!("../../../../src/backtester/pine-scripts/macd.pine");
+const MOMENTUM: &str = include_str!("../../../../src/backtester/pine-scripts/momentum.pine");
+const MA_CROSS: &str = include_str!("../../../../src/backtester/pine-scripts/ma-cross.pine");
+const OUTSIDE_BAR: &str = include_str!("../../../../src/backtester/pine-scripts/outside-bar.pine");
+const PRICE_CHANNEL: &str =
+    include_str!("../../../../src/backtester/pine-scripts/price-channel.pine");
+const VOLTY_EXPAN_CLOSE: &str =
+    include_str!("../../../../src/backtester/pine-scripts/volty-expan-close.pine");
 
-const SOURCES: [(&str, &str); 5] = [
+const SOURCES: [(&str, &str); 15] = [
     ("bar-up-dn", BAR_UP_DN),
     ("ma2-cross", MA2_CROSS),
     ("rsi", RSI),
     ("bollinger-bands", BOLLINGER_BANDS),
     ("supertrend", SUPERTREND),
+    ("channel-breakout", CHANNEL_BREAKOUT),
+    ("consecutive-up-down", CONSECUTIVE_UP_DOWN),
+    ("inside-bar", INSIDE_BAR),
+    ("keltner-channels", KELTNER_CHANNELS),
+    ("macd", MACD),
+    ("momentum", MOMENTUM),
+    ("ma-cross", MA_CROSS),
+    ("outside-bar", OUTSIDE_BAR),
+    ("price-channel", PRICE_CHANNEL),
+    ("volty-expan-close", VOLTY_EXPAN_CLOSE),
 ];
 
 const DAY: i64 = 86_400;
@@ -35,6 +60,11 @@ fn bar(i: usize, open: f64, high: f64, low: f64, close: f64) -> PineBar {
         close,
         volume: Some(1.0),
     }
+}
+
+fn push_bar(bars: &mut Vec<PineBar>, open: f64, high: f64, low: f64, close: f64) {
+    let i = bars.len();
+    bars.push(bar(i, open, high, low, close));
 }
 
 /// Bars without gaps: each bar opens at the previous close.
@@ -86,6 +116,46 @@ fn gapping_bars() -> Vec<PineBar> {
     bars
 }
 
+/// Bars where a wide reference candle is followed by a narrower one: an inside
+/// up bar, then an inside down bar, with flat bars so the market entries fill.
+fn inside_bars() -> Vec<PineBar> {
+    let mut bars = Vec::new();
+    for _ in 0..5 {
+        push_bar(&mut bars, 100.0, 101.0, 99.0, 100.5);
+    }
+    push_bar(&mut bars, 100.0, 106.0, 99.0, 105.0);
+    push_bar(&mut bars, 101.0, 104.0, 100.5, 103.0);
+    for _ in 0..5 {
+        push_bar(&mut bars, 103.0, 104.0, 102.0, 103.5);
+    }
+    push_bar(&mut bars, 104.0, 105.0, 98.0, 99.5);
+    push_bar(&mut bars, 100.0, 102.0, 99.0, 99.5);
+    for _ in 0..5 {
+        push_bar(&mut bars, 99.5, 100.0, 99.0, 99.5);
+    }
+    bars
+}
+
+/// Bars where a narrow reference candle is followed by a wider one: an outside
+/// up bar, then an outside down bar, with flat bars so the market entries fill.
+fn outside_bars() -> Vec<PineBar> {
+    let mut bars = Vec::new();
+    for _ in 0..5 {
+        push_bar(&mut bars, 100.0, 101.0, 99.0, 100.5);
+    }
+    push_bar(&mut bars, 100.0, 101.5, 99.5, 100.5);
+    push_bar(&mut bars, 99.4, 103.0, 98.9, 102.5);
+    for _ in 0..5 {
+        push_bar(&mut bars, 102.5, 103.0, 101.0, 102.0);
+    }
+    push_bar(&mut bars, 102.0, 103.0, 101.5, 102.0);
+    push_bar(&mut bars, 103.5, 104.0, 101.4, 101.8);
+    for _ in 0..5 {
+        push_bar(&mut bars, 101.8, 102.0, 101.0, 101.5);
+    }
+    bars
+}
+
 /// A short synthetic series shaped to give each strategy at least one signal.
 fn bars_for(key: &str) -> Vec<PineBar> {
     match key {
@@ -112,6 +182,50 @@ fn bars_for(key: &str) -> Vec<PineBar> {
         "supertrend" => bars_from_closes(&closes_from_legs(
             100.0,
             &[(30, 1.0), (30, -1.0), (30, 1.0)],
+        )),
+        "channel-breakout" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(30, 1.0), (30, -1.0), (30, 1.0)],
+        )),
+        "consecutive-up-down" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(20, 1.0), (20, -1.0), (20, 1.0)],
+        )),
+        "inside-bar" => inside_bars(),
+        "keltner-channels" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(30, 0.0), (30, 2.0), (30, -2.0), (30, 2.0)],
+        )),
+        "macd" => bars_from_closes(&closes_from_legs(
+            120.0,
+            &[(40, -1.0), (40, 1.0), (40, -1.0), (40, 1.0)],
+        )),
+        "momentum" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[
+                (10, 0.5),
+                (10, 1.0),
+                (10, 2.0),
+                (10, 4.0),
+                (10, -0.5),
+                (10, -1.0),
+                (10, -2.0),
+                (10, -4.0),
+                (10, 4.0),
+            ],
+        )),
+        "ma-cross" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(30, -1.0), (30, 1.0), (30, -1.0), (30, 1.0)],
+        )),
+        "outside-bar" => outside_bars(),
+        "price-channel" => bars_from_closes(&closes_from_legs(
+            120.0,
+            &[(40, 1.0), (40, -1.0), (40, 1.0)],
+        )),
+        "volty-expan-close" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(20, 0.0), (20, 2.0), (20, -2.0), (20, 2.0)],
         )),
         other => panic!("no synthetic series for {other}"),
     }
