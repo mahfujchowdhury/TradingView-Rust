@@ -22,6 +22,7 @@ vi.mock("../script-chart", () => ({ scriptChartContext: () => ({}), symbolDetail
 vi.mock("../../../../data/oakscript-store", () => ({
   loadScript: () => ({ id: "S1", name: "Test", source: "", meta: null }),
   saveCompiledMeta: () => undefined,
+  scriptLanguage: () => "javascript",
 }));
 // The engine runs a script reading `<tickerid>_OI`: an error when the symbol has no bars.
 vi.mock("../../../oakscript/engine", () => {

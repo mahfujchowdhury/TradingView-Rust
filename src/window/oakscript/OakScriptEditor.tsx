@@ -1,6 +1,6 @@
-﻿/*
- * OakScriptEditor â€” the Monaco host inside the OakScript drawer. Default
- * export so OakScriptPanel can load it with Solid `lazy()` â€” monaco and the
+/*
+ * OakScriptEditor — the Monaco host inside the OakScript drawer. Default
+ * export so OakScriptPanel can load it with Solid `lazy()` — monaco and the
  * oakscriptjs typings live in this chunk and load on first open only.
  *
  * Persistence: edits autosave to the kv script store on a short debounce
@@ -49,7 +49,7 @@ type Props = {
   readOnly?: { id: string; source: string } | null;
   /** Cursor tracker for the panel's status bar ("Line N, Col N"). */
   onCursor?: (line: number, col: number) => void;
-  /** Fires after a REAL change is persisted (not on no-op flushes) â€” the
+  /** Fires after a REAL change is persisted (not on no-op flushes) — the
    *  panel recompiles that script on this. */
   onSaved?: (scriptId: string, source: string) => void;
   /** Profiler mode: the profile shown (null: none yet). */
@@ -181,7 +181,7 @@ export default function OakScriptEditor(props: Props) {
       flushSave();
       diffMarks?.saved();
     });
-    // Ctrl+O lists the stored scripts (the reference's Open scriptâ€¦), not the browser's open-file dialog.
+    // Ctrl+O lists the stored scripts (the reference's Open script…), not the browser's open-file dialog.
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyO, () => {
       flushSave();
       props.onOpenScript?.();

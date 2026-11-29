@@ -1,4 +1,4 @@
-﻿import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PineDisplayStyleWire } from "../pine-wire";
 
 const commands = vi.hoisted(() => ({
@@ -10,7 +10,7 @@ const commands = vi.hoisted(() => ({
   pineDiagnostics: vi.fn(),
 }));
 
-vi.mock("../../bindings", () => ({ commands }));
+vi.mock("../../../bindings", () => ({ commands }));
 
 import { PineEngineHost, pineInputOverrides } from "../engine";
 

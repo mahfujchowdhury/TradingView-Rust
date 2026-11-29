@@ -9,6 +9,7 @@ const engine = vi.hoisted(() => ({
 vi.mock("../../../../data/oakscript-store", () => ({
   loadScript: () => ({ id: "S1", name: "Test", source: "", meta: null }),
   saveCompiledMeta: () => undefined,
+  scriptLanguage: () => "javascript",
 }));
 vi.mock("../../../oakscript/engine", () => ({
   OakEngineError: class extends Error {},

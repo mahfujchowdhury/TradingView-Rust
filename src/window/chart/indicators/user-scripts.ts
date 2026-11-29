@@ -1,5 +1,5 @@
-﻿/*
- * user-scripts â€” bridges kv-stored OakScript indicators into the indicator
+/*
+ * user-scripts — bridges kv-stored OakScript indicators into the indicator
  * registry as dynamic entries with id `user:<scriptId>`. registry.ts routes
  * those ids here, so the whole existing pipeline (controller, layer, settings
  * dialog, legend, object tree, alerts) treats a user script like any shipped
@@ -10,7 +10,7 @@
  * stale-while-revalidate cache: calculate() returns the last worker result
  * immediately and, when the staleness key (bars tip + inputs) has moved,
  * schedules an async worker run; a fresh result fires OAKSCRIPT_UPDATED_EVENT
- * and ChartView re-renders â€” now hitting the cache. Runs are serialized per
+ * and ChartView re-renders — now hitting the cache. Runs are serialized per
  * study instance on a chart (a newer request supersedes a queued one), so a
  * live-tick burst costs at most one in-flight run plus one queued. Each
  * instance keeps its own result: two instances (or two charts) of a script
@@ -18,7 +18,7 @@
  * the run of each instance too (engine.update): a live update sends the
  * changed bars only, and the script calculates the newest bars when it can.
  *
- * One entry OBJECT per script, mutated in place on recompile â€” every layer
+ * One entry OBJECT per script, mutated in place on recompile — every layer
  * re-reads plotConfig etc. from the entry on render, so non-structural shape
  * changes apply on the next render. An overlay flip is structural (the pane
  * assignment is fixed at add time) and is flagged so ChartView refresh()es
@@ -199,7 +199,7 @@ async function runInWorker(
       run.key = null;
       return;
     }
-    // Cache the failure under this key too â€” otherwise every render would
+    // Cache the failure under this key too — otherwise every render would
     // re-schedule a doomed run in a hot loop.
     run.result = null;
     run.key = key;
@@ -303,7 +303,7 @@ export function getUserIndicatorEntry(id: string): IndicatorRegistryEntry | unde
   return entry;
 }
 
-/** Editor-side hook: a script was renamed â€” refresh the entry's display name
+/** Editor-side hook: a script was renamed — refresh the entry's display name
  *  (dialog rows, object tree). The legend keeps showing the script-declared
  *  metadata title. */
 export function notifyScriptRenamed(scriptId: string): void {
@@ -330,7 +330,7 @@ export function userScriptFullRunReason(scriptId: string): string | null {
   return null;
 }
 
-/** Editor-side hook: a script was deleted â€” drop its cached runtime so the
+/** Editor-side hook: a script was deleted — drop its cached runtime so the
  *  registry stops resolving `user:<scriptId>` (charts skip unknown ids). */
 export function dropUserScriptRuntime(scriptId: string): void {
   runtimes.delete(scriptId);
@@ -367,11 +367,11 @@ async function compilePluginScripts(ids: Iterable<string>): Promise<void> {
 
 /** Editor-side hook: the panel compiled `scriptId` (after a save). Persists
  *  the fresh meta, invalidates the cached result and tells charts to redraw
- *  â€” structurally when the overlay flag flipped (pane move). */
+ *  — structurally when the overlay flag flipped (pane move). */
 export function notifyScriptCompiled(scriptId: string, meta: OakCompiledMeta): void {
   scripts.saveCompiledMeta(scriptId, meta);
   const rt = runtimes.get(scriptId);
-  if (!rt) return; // not on any chart â€” nothing to redraw
+  if (!rt) return; // not on any chart — nothing to redraw
   const structural = (rt.entry.overlay ?? true) !== meta.overlay;
   const script = scripts.loadScript(scriptId);
   applyMeta(rt.entry, script?.name ?? meta.title, meta);
