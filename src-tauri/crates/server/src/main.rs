@@ -37,7 +37,7 @@ mod limits;
 mod poll;
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Path, Query, State};
+use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -71,6 +71,8 @@ pub struct AppState {
     pub polls: poll::Sessions,
     /// Public server limits (see limits.rs).
     pub limits: limits::Limits,
+    /// The shared Pine engine and its web quotas (see invoke.rs).
+    pub pine: invoke::PineGate,
 }
 
 type Shared = Arc<AppState>;
@@ -103,6 +105,7 @@ async fn main() {
         origins: origins.clone(),
         polls: poll::Sessions::default(),
         limits: limits::Limits::from_env(),
+        pine: invoke::PineGate::default(),
     });
 
     let cors = match &origins {
@@ -121,7 +124,13 @@ async fn main() {
 
     let mut app = Router::new()
         .route("/api/health", get(|| async { "ok" }))
-        .route("/api/invoke/{command}", post(invoke::handle))
+        // A Pine run may carry the full 200,000-bar series (invoke.rs), more
+        // than axum's 2 MiB default; the per-IP rate limit and the bar quota
+        // still bound it.
+        .route(
+            "/api/invoke/{command}",
+            post(invoke::handle).layer(DefaultBodyLimit::max(invoke::MAX_INVOKE_BODY_BYTES)),
+        )
         .route("/api/events", get(events))
         .route("/api/poll", get(poll::handle))
         .route("/api/ticker-icon/{*encoded}", get(icon))

@@ -18,12 +18,14 @@ use axum::Json;
 use candlecraft_core::commands::{self as core, args};
 use candlecraft_core::data::types::SubscribeMsg;
 use candlecraft_core::error::Error;
+use candlecraft_core::pine::{PineBar, PineEngine};
 use candlecraft_core::sync::LockExt;
 use candlecraft_core::history;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 /// Panes one client may chart at once (the largest layout has 16).
 const MAX_PANES: usize = 16;
@@ -111,6 +113,111 @@ fn live_room(state: &Shared, client: &str, subs: &Arc<Mutex<Subs>>, adding: &[St
     Ok(())
 }
 
+// ── Pine (web execution policy) ──
+//
+// The web build serves Pine through the same engine as the desktop app
+// (`candlecraft_core::pine::PineEngine`), under a deliberately smaller budget:
+// one public server shares one engine and a few blocking threads between every
+// visitor, and PineWASM runs are synchronous and cannot be interrupted (the VM's
+// instruction, string, collection and memory budgets are the only guard). The
+// quotas below are the web policy; the desktop app keeps the engine's own
+// budgets and no quotas here.
+//
+//   - source: at most 256 KiB per compile/run request, checked before the
+//     engine sees it;
+//   - bars: at most 200,000 per run/update/backtest;
+//   - concurrency: at most 2 runs at once. A third answers "busy" immediately
+//     (try_acquire, no queue): a visitor cannot pile work up behind a queue on
+//     a shared server.
+//
+// A quota failure is returned before the engine is touched, with a 4xx/503 and
+// a body that starts with a stable code (`pine_source_too_large`,
+// `pine_too_many_bars`, `pine_busy`) followed by a sentence for the user.
+
+/// Largest Pine source the web server accepts, in UTF-8 bytes.
+pub const MAX_PINE_SOURCE_BYTES: usize = 256 * 1024;
+/// Largest bar series a web Pine run/update/backtest accepts.
+pub const MAX_PINE_BARS: usize = 200_000;
+/// Pine runs a web server executes at once.
+pub const MAX_PINE_RUNS: usize = 2;
+/// Largest JSON body an invoke call may send: room for [`MAX_PINE_BARS`] bars
+/// (about 20 MiB at ~100 bytes each, more with long decimals) plus input
+/// overrides. Axum's default body limit is 2 MiB, which would otherwise reject
+/// a run the bar quota allows.
+pub const MAX_INVOKE_BODY_BYTES: usize = 64 * 1024 * 1024;
+
+const PINE_SOURCE_REQUIRED: &str = "pine_source_required";
+const PINE_SOURCE_TOO_LARGE: &str = "pine_source_too_large";
+const PINE_TOO_MANY_BARS: &str = "pine_too_many_bars";
+const PINE_BUSY: &str = "pine_busy";
+
+/// The server's shared Pine engine and its web budget. One per server process,
+/// so the compiled-program cache is shared by every visitor (as one window's
+/// engine is shared by its tabs on desktop).
+pub struct PineGate {
+    engine: PineEngine,
+    runs: Arc<Semaphore>,
+}
+
+impl Default for PineGate {
+    fn default() -> Self {
+        Self {
+            engine: PineEngine::default(),
+            runs: Arc::new(Semaphore::new(MAX_PINE_RUNS)),
+        }
+    }
+}
+
+impl PineGate {
+    /// Source over the web cap is refused before the engine sees it. The web
+    /// bindings always send source; a source-less run would otherwise reuse a
+    /// compiled program cached for another visitor under the same script id.
+    fn check_source(source: Option<&str>) -> Result<(), Fail> {
+        let Some(source) = source else {
+            return Err(Fail(
+                StatusCode::BAD_REQUEST,
+                format!("{PINE_SOURCE_REQUIRED}: the web server needs the script source"),
+            ));
+        };
+        if source.len() > MAX_PINE_SOURCE_BYTES {
+            return Err(Fail(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                format!("{PINE_SOURCE_TOO_LARGE}: source is over the {MAX_PINE_SOURCE_BYTES} byte web limit"),
+            ));
+        }
+        Ok(())
+    }
+
+    /// A bar series over the web cap is refused before the engine sees it.
+    fn check_bars(bars: &[PineBar]) -> Result<(), Fail> {
+        if bars.len() > MAX_PINE_BARS {
+            return Err(Fail(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                format!(
+                    "{PINE_TOO_MANY_BARS}: at most {MAX_PINE_BARS} bars per web run (got {})",
+                    bars.len()
+                ),
+            ));
+        }
+        Ok(())
+    }
+
+    /// A place among the concurrent runs, or the busy answer at once.
+    fn begin_run(&self) -> Result<OwnedSemaphorePermit, Fail> {
+        self.runs.clone().try_acquire_owned().map_err(|_| {
+            Fail(
+                StatusCode::SERVICE_UNAVAILABLE,
+                format!("{PINE_BUSY}: {MAX_PINE_RUNS} Pine runs are already running on this server; try again in a moment"),
+            )
+        })
+    }
+}
+
+/// A blocking Pine task that ended without an answer (the engine panicked).
+fn pine_task(error: tokio::task::JoinError) -> Fail {
+    Fail(StatusCode::INTERNAL_SERVER_ERROR, format!("pine engine stopped: {error}"))
+}
+
 pub async fn handle(
     State(state): State<Shared>,
     Path(command): Path<String>,
@@ -180,6 +287,16 @@ routes!(
     screener_custom_fields,
     screener_values,
     screener_progress,
+    pine_compile,
+    pine_compile_json,
+    pine_diagnostics,
+    pine_run,
+    pine_run_json,
+    pine_update,
+    pine_update_json,
+    pine_backtest,
+    pine_backtest_json,
+    pine_cancel,
 );
 
 // ── History ──
@@ -388,9 +505,162 @@ async fn screener_progress(state: &Shared, _: &HeaderMap, _: &Bytes) -> Answer {
     ok(core::screener_progress(&state.screener))
 }
 
+// ── Pine ──
+//
+// Each handler checks the web budget first, then runs the engine's synchronous
+// work on a blocking thread (tokio's pool, as the desktop command uses Tauri's
+// spawn_blocking), so a long compile or run never holds the HTTP runtime.
+
+async fn pine_compile(state: &Shared, _: &HeaderMap, body: &Bytes) -> Answer {
+    let a: args::PineCompile = args(body)?;
+    PineGate::check_source(Some(a.source.as_str()))?;
+    let engine = state.pine.engine.clone();
+    let compiled = tokio::task::spawn_blocking(move || engine.compile(&a.script_id, &a.source))
+        .await
+        .map_err(pine_task)?;
+    ok(compiled)
+}
+
+async fn pine_compile_json(state: &Shared, _: &HeaderMap, body: &Bytes) -> Answer {
+    let a: args::PineCompile = args(body)?;
+    PineGate::check_source(Some(a.source.as_str()))?;
+    let engine = state.pine.engine.clone();
+    let json = tokio::task::spawn_blocking(move || engine.compile_json(&a.script_id, &a.source))
+        .await
+        .map_err(pine_task)?;
+    ok(json)
+}
+
+async fn pine_diagnostics(state: &Shared, _: &HeaderMap, body: &Bytes) -> Answer {
+    let a: args::PineSource = args(body)?;
+    PineGate::check_source(Some(a.source.as_str()))?;
+    let engine = state.pine.engine.clone();
+    let diagnostics = tokio::task::spawn_blocking(move || engine.diagnostics(&a.source))
+        .await
+        .map_err(pine_task)?;
+    ok(diagnostics)
+}
+
+async fn pine_run(state: &Shared, _: &HeaderMap, body: &Bytes) -> Answer {
+    let a: args::PineRun = args(body)?;
+    PineGate::check_source(a.source.as_deref())?;
+    PineGate::check_bars(&a.bars)?;
+    let permit = state.pine.begin_run()?;
+    let engine = state.pine.engine.clone();
+    let outcome = tokio::task::spawn_blocking(move || {
+        // Held by the blocking task, not the caller: a disconnected request
+        // cannot free a slot while its run is still going.
+        let _permit = permit;
+        engine.run(a.script_id.as_deref(), a.source.as_deref(), &a.bars, a.inputs)
+    })
+    .await
+    .map_err(pine_task)?;
+    ok(outcome)
+}
+
+async fn pine_run_json(state: &Shared, _: &HeaderMap, body: &Bytes) -> Answer {
+    let a: args::PineRun = args(body)?;
+    PineGate::check_source(a.source.as_deref())?;
+    PineGate::check_bars(&a.bars)?;
+    let permit = state.pine.begin_run()?;
+    let engine = state.pine.engine.clone();
+    let json = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        engine.run_json(a.script_id.as_deref(), a.source.as_deref(), &a.bars, a.inputs)
+    })
+    .await
+    .map_err(pine_task)?;
+    ok(json)
+}
+
+async fn pine_update(state: &Shared, _: &HeaderMap, body: &Bytes) -> Answer {
+    let a: args::PineRun = args(body)?;
+    PineGate::check_source(a.source.as_deref())?;
+    PineGate::check_bars(&a.bars)?;
+    let permit = state.pine.begin_run()?;
+    let engine = state.pine.engine.clone();
+    let outcome = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        engine.update(a.script_id.as_deref(), a.source.as_deref(), &a.bars, a.inputs)
+    })
+    .await
+    .map_err(pine_task)?;
+    ok(outcome)
+}
+
+async fn pine_update_json(state: &Shared, _: &HeaderMap, body: &Bytes) -> Answer {
+    let a: args::PineRun = args(body)?;
+    PineGate::check_source(a.source.as_deref())?;
+    PineGate::check_bars(&a.bars)?;
+    let permit = state.pine.begin_run()?;
+    let engine = state.pine.engine.clone();
+    let json = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        engine.update_json(a.script_id.as_deref(), a.source.as_deref(), &a.bars, a.inputs)
+    })
+    .await
+    .map_err(pine_task)?;
+    ok(json)
+}
+
+async fn pine_backtest(state: &Shared, _: &HeaderMap, body: &Bytes) -> Answer {
+    let a: args::PineRun = args(body)?;
+    PineGate::check_source(a.source.as_deref())?;
+    PineGate::check_bars(&a.bars)?;
+    let permit = state.pine.begin_run()?;
+    let engine = state.pine.engine.clone();
+    let outcome = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        engine.backtest(a.script_id.as_deref(), a.source.as_deref(), &a.bars, a.inputs)
+    })
+    .await
+    .map_err(pine_task)?;
+    ok(outcome)
+}
+
+async fn pine_backtest_json(state: &Shared, _: &HeaderMap, body: &Bytes) -> Answer {
+    let a: args::PineRun = args(body)?;
+    PineGate::check_source(a.source.as_deref())?;
+    PineGate::check_bars(&a.bars)?;
+    let permit = state.pine.begin_run()?;
+    let engine = state.pine.engine.clone();
+    let json = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        engine.backtest_json(a.script_id.as_deref(), a.source.as_deref(), &a.bars, a.inputs)
+    })
+    .await
+    .map_err(pine_task)?;
+    ok(json)
+}
+
+/// PineWASM runs cannot be interrupted; budgets stop a runaway script, so this
+/// answers false on the web as it does on desktop. It stays routed so the
+/// frontend has the same command surface in both builds.
+async fn pine_cancel(state: &Shared, _: &HeaderMap, body: &Bytes) -> Answer {
+    let a: args::PineCancel = args(body)?;
+    ok(state.pine.engine.cancel(a.run_id))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A state good enough for a routed call that answers before it touches
+    /// market data, the live channel or the screener.
+    fn test_state() -> Shared {
+        let (tx, _rx) = tokio::sync::mpsc::channel(1);
+        Arc::new(crate::AppState {
+            provider: candlecraft_core::data::provider::build(),
+            live: candlecraft_core::data::types::WsHandle { tx },
+            screener: candlecraft_core::screener::Screener::default(),
+            host: Arc::new(crate::clients::ServerHost::new()),
+            clients: crate::clients::Clients::default(),
+            origins: None,
+            polls: crate::poll::Sessions::default(),
+            limits: crate::limits::Limits::new(0, 0, 0, 0),
+            pine: PineGate::default(),
+        })
+    }
 
     /// The server routes exactly the commands the core shares with the desktop
     /// app (whose tests check each is a registered desktop command).
@@ -410,5 +680,83 @@ mod tests {
         assert_eq!(Fail::from(Error::RateLimited("x".into())).0, StatusCode::TOO_MANY_REQUESTS);
         assert_eq!(Fail::from(Error::upstream("x")).0, StatusCode::BAD_GATEWAY);
         assert_eq!(Fail::from(Error::io("x")).1, "x");
+    }
+
+    /// The Open routes name the Pine commands: `ROUTES` and `dispatch` are made
+    /// by the same macro, so the parity test above pins them to `SERVED`.
+    #[test]
+    fn pine_commands_are_routed() {
+        for name in [
+            "pine_compile",
+            "pine_compile_json",
+            "pine_diagnostics",
+            "pine_run",
+            "pine_run_json",
+            "pine_update",
+            "pine_update_json",
+            "pine_backtest",
+            "pine_backtest_json",
+            "pine_cancel",
+        ] {
+            assert!(ROUTES.contains(&name), "{name} is not routed");
+            assert!(core::SERVED.contains(&name), "{name} is not in SERVED");
+        }
+    }
+
+    /// Over the web cap the command answers before the engine runs; the panic
+    /// the engine could hit on a huge source never happens.
+    #[test]
+    fn pine_source_over_the_web_limit_is_refused() {
+        let at_limit = "x".repeat(MAX_PINE_SOURCE_BYTES);
+        assert!(PineGate::check_source(Some(at_limit.as_str())).is_ok());
+
+        let over = "x".repeat(MAX_PINE_SOURCE_BYTES + 1);
+        let failure = PineGate::check_source(Some(over.as_str())).expect_err("over the cap");
+        assert_eq!(failure.0, StatusCode::PAYLOAD_TOO_LARGE);
+        assert!(failure.1.starts_with(PINE_SOURCE_TOO_LARGE), "{}", failure.1);
+    }
+
+    #[test]
+    fn pine_bars_over_the_web_limit_are_refused() {
+        let bar = PineBar { time: 0.0, open: 0.0, high: 0.0, low: 0.0, close: 0.0, volume: None };
+        assert!(PineGate::check_bars(&vec![bar.clone(); MAX_PINE_BARS]).is_ok());
+
+        let failure = PineGate::check_bars(&vec![bar; MAX_PINE_BARS + 1]).expect_err("over the cap");
+        assert_eq!(failure.0, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(failure.1.starts_with(PINE_TOO_MANY_BARS), "{}", failure.1);
+    }
+
+    /// The routed handler itself answers the quota, before spawning any work.
+    #[tokio::test]
+    async fn an_over_limit_pine_compile_is_refused_by_the_route() {
+        let state = test_state();
+        let body = Bytes::from(
+            serde_json::json!({
+                "scriptId": "too-big",
+                "source": "x".repeat(MAX_PINE_SOURCE_BYTES + 1),
+            })
+            .to_string(),
+        );
+        let failure = dispatch(&state, "pine_compile", &HeaderMap::new(), &body)
+            .await
+            .expect_err("the quota is checked before the engine");
+        assert_eq!(failure.0, StatusCode::PAYLOAD_TOO_LARGE);
+        assert!(failure.1.starts_with(PINE_SOURCE_TOO_LARGE), "{}", failure.1);
+    }
+
+    #[test]
+    fn the_run_after_the_concurrency_cap_is_busy_not_a_panic() {
+        let gate = PineGate::default();
+        let first = gate.begin_run().ok().expect("first run");
+        let second = gate.begin_run().ok().expect("second run");
+        let failure = match gate.begin_run() {
+            Ok(_) => panic!("a third run must be busy, not queued"),
+            Err(failure) => failure,
+        };
+        assert_eq!(failure.0, StatusCode::SERVICE_UNAVAILABLE);
+        assert!(failure.1.starts_with(PINE_BUSY), "{}", failure.1);
+        drop(first);
+        drop(second);
+        assert!(gate.begin_run().is_ok(), "a finished run frees its place");
     }
 }

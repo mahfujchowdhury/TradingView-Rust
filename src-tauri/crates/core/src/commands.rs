@@ -57,11 +57,22 @@ pub const SERVED: &[&str] = &[
     "screener_custom_fields",
     "screener_values",
     "screener_progress",
+    "pine_compile",
+    "pine_compile_json",
+    "pine_diagnostics",
+    "pine_run",
+    "pine_run_json",
+    "pine_update",
+    "pine_update_json",
+    "pine_backtest",
+    "pine_backtest_json",
+    "pine_cancel",
 ];
 
 /// The arguments of the served commands as the bindings send them (camelCase).
 pub mod args {
     use super::{FilingQuery, ScanRequest};
+    use crate::pine::{PineBar, PineInputOverride};
     use serde::Deserialize;
 
     #[derive(Deserialize)]
@@ -203,6 +214,36 @@ pub mod args {
     #[serde(rename_all = "camelCase")]
     pub struct Field {
         pub field: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct PineCompile {
+        pub script_id: String,
+        pub source: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct PineSource {
+        pub source: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct PineRun {
+        pub script_id: Option<String>,
+        pub source: Option<String>,
+        #[serde(default)]
+        pub bars: Vec<PineBar>,
+        #[serde(default)]
+        pub inputs: Vec<PineInputOverride>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct PineCancel {
+        pub run_id: String,
     }
 }
 
