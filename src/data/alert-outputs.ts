@@ -110,11 +110,15 @@ export function outputByKey(entry: IndicatorRegistryEntry | null | undefined, ke
 }
 
 type TimePoint = { time: number };
+type SeriesPoint = TimePoint & { value?: number | null };
 type StudyResult = {
-  plots?: Record<string, (TimePoint & { value?: number | null })[]>;
-  outputValues?: Record<string, (TimePoint & { value: number })[]>;
+  plots?: Record<string, SeriesPoint[]>;
+  outputValues?: Record<string, SeriesPoint[]>;
   plotCandles?: Record<string, (TimePoint & Record<OhlcPart, number>)[]>;
   plotBars?: Record<string, (TimePoint & Record<OhlcPart, number>)[]>;
+  /** A Pine run maps a shape / character / arrow output to markers / arrows instead of outputValues. */
+  markers?: (TimePoint & { id?: string; value?: number })[];
+  arrows?: (TimePoint & { id?: string; value?: number })[];
 };
 
 /** The point of `series` on a bar whose time is one of `times` (the bar's time as given to the study and as charted),
@@ -128,6 +132,26 @@ function pointAt<T extends TimePoint>(series: T[] | undefined, times: readonly n
   return undefined;
 }
 
+/** The ids a run may use for output `id`: a Pine compile names a shape `visual-<n>` while its run maps the marker as
+ *  `plot-<n>` (and the other way around); either names the same series position for an alert. */
+function outputIds(id: string): string[] {
+  if (id.startsWith("visual-")) return [id, `plot-${id.slice("visual-".length)}`];
+  if (id.startsWith("plot-")) return [id, `visual-${id.slice("plot-".length)}`];
+  return [id];
+}
+
+/** The points of a non-plot output: its outputValues series, else the run's markers (a shape or character: true on its
+ *  bar) or arrows (their value) of that id. */
+function seriesPoints(r: StudyResult | null, id: string): SeriesPoint[] | undefined {
+  const declared = r?.outputValues?.[id];
+  if (declared) return declared;
+  const ids = outputIds(id);
+  const markers = r?.markers?.filter((m) => m.id !== undefined && ids.includes(m.id));
+  if (markers?.length) return markers.map((m) => ({ time: m.time, value: 1 }));
+  const arrows = r?.arrows?.filter((a) => a.id !== undefined && ids.includes(a.id));
+  return arrows?.length ? arrows.map((a) => ({ time: a.time, value: a.value })) : undefined;
+}
+
 const finite = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 /** Value of output `o` in a study `result` on the bar whose time is one of `times`; null for na. */
@@ -138,7 +162,7 @@ export function outputValue(result: unknown, o: MessageOutput, times: readonly n
     case "plot":
       return finite(pointAt(r.plots?.[o.id], times)?.value);
     case "series":
-      return finite(pointAt(r.outputValues?.[o.id], times)?.value);
+      return finite(pointAt(seriesPoints(r, o.id), times)?.value);
     case "candle":
       return finite(pointAt(r.plotCandles?.[o.id], times)?.[o.part ?? "close"]);
     case "bar":
@@ -150,12 +174,18 @@ export function outputValue(result: unknown, o: MessageOutput, times: readonly n
  *  as charted); null for na. */
 export function outputSeries(result: unknown, o: MessageOutput, times: readonly (readonly number[])[]): (number | null)[] {
   const r = result as StudyResult | null;
-  const series: (TimePoint & Record<string, unknown>)[] | undefined =
-    o.source === "plot" ? r?.plots?.[o.id] : o.source === "series" ? r?.outputValues?.[o.id] : o.source === "candle" ? r?.plotCandles?.[o.id] : r?.plotBars?.[o.id];
+  const series: readonly TimePoint[] | undefined =
+    o.source === "plot"
+      ? r?.plots?.[o.id]
+      : o.source === "series"
+        ? seriesPoints(r, o.id)
+        : o.source === "candle"
+          ? r?.plotCandles?.[o.id]
+          : r?.plotBars?.[o.id];
   if (!series) return times.map(() => null);
   const field = o.source === "candle" || o.source === "bar" ? (o.part ?? "close") : "value";
   const byTime = new Map<number, unknown>();
-  for (const p of series) if (p) byTime.set(p.time, p[field]);
+  for (const p of series) if (p) byTime.set(p.time, (p as Record<string, unknown>)[field]);
   return times.map((ts) => {
     for (const t of ts) if (byTime.has(t)) return finite(byTime.get(t));
     return null;

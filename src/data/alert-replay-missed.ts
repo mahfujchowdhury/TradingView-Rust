@@ -182,7 +182,7 @@ export async function replayMissedFires(previous: Record<string, number | null |
       if (!bars) continue;
       const run = await strategyReplayReport(left, bars, rule, session);
       if (!run) continue;
-      if (rule.op !== "strategy_alerts") {
+      if (rule.op !== "strategy_alerts" && run.report) {
         for (const e of strategyFillsBetween(run.report, from * 1000, nowSec * 1000).slice(-REPLAY_MAX_FIRES)) {
           const barTime = fillBarTime(e.fill.time, run.bars, bars);
           deliverStrategyFill(rule, e, e.fill.price, barTime, { fireTime: barTime });

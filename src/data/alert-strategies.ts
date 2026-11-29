@@ -12,9 +12,28 @@ import { strategyKeyOf } from "../window/chart/indicators/strategy-entries";
 import { typeIdOf } from "../window/chart/indicators/study-id";
 import { strategyTester } from "./strategy-tester-store";
 import type { BacktestReport } from "../backtester/types";
+import { mapPineStrategy, type PineStrategyOutcomeInput } from "../backtester/pine-report";
 import { alertCallsOf, type StudyAlertCall } from "./alert-study-conditions";
 import { DEFAULT_SESSION } from "./alert-bars";
-import { ALERTS_CHART, CLOSED_BARS, fetchedBars, INDICATOR_COMPUTE_MS, liveBarState, newCallsRun, pollDrawingBars, runStudy, studyAlertCallsNow, type AlertCallsRun } from "./alert-studies";
+import {
+  ALERTS_CHART,
+  CLOSED_BARS,
+  alertScriptBars,
+  fetchedBars,
+  INDICATOR_COMPUTE_MS,
+  liveBarState,
+  newCallsRun,
+  pineCallsOf,
+  pineRunFresh,
+  pineRunNow,
+  pineScriptOf,
+  pollDrawingBars,
+  runStudy,
+  studyAlertCallsNow,
+  type AlertCallsRun,
+  type PineAlertRun,
+  type PineScript,
+} from "./alert-studies";
 import { deliverFire } from "./alert-delivery";
 import { ruleRuntimes } from "./alert-rule-state";
 import { serverNow } from "./server-clock";
@@ -92,6 +111,8 @@ function slotReport(slot: string): BacktestReport | null {
 }
 
 function strategyRunNow(rule: AlertRule, op: Extract<Operand, { kind: "indicator" }>, price: number): StrategyAlertRun | null {
+  const pine = pineScriptOf(op);
+  if (pine) return pineStrategyRunNow(rule, op, pine, price);
   const entry = getIndicatorEntry(op.indicatorId);
   if (!entry) return null;
   const { symbol, resolution } = rule;
@@ -165,8 +186,54 @@ export function deliverStrategyFill(rule: AlertRule, e: StrategyFillEvent, price
   deliverFire(rule, price, barTime, offline, undefined, { strategy: e.values });
 }
 
+/** The report of a Pine strategy run: its `strategy` outcome mapped as the Strategy Tester does. The current wire
+ *  publishes a summary (initial capital, trades, net profit, equity) without orders or margin, so it gives no report
+ *  (and no fills) yet; the script's alert() calls still fire. */
+function pineReport(run: PineAlertRun): BacktestReport | null {
+  const outcome = run.out.strategy as PineStrategyOutcomeInput | undefined;
+  if (!outcome || !Array.isArray(outcome.trades) || !outcome.equity || !outcome.marginUsed) return null;
+  try {
+    return mapPineStrategy(outcome, run.bars);
+  } catch (e) {
+    console.warn("[alerts] pine strategy report failed", e);
+    return null;
+  }
+}
+
+/** A Pine strategy run on the alert's live bars (backtest lane): its alert() calls, and its report when the wire
+ *  publishes one. */
+function pineStrategyRunNow(rule: AlertRule, op: Extract<Operand, { kind: "indicator" }>, pine: PineScript, price: number): StrategyAlertRun | null {
+  const session = rule.session ?? DEFAULT_SESSION;
+  const bars = alertScriptBars(rule.symbol, rule.resolution, session, price);
+  if (!bars) return null;
+  const last = bars[bars.length - 1];
+  const inputs = op.inputs ?? {};
+  const key = `pine|strategy|${rule.id}|${op.indicatorId}|${JSON.stringify(inputs)}`;
+  const sig = `${bars.length}|${last.time}|${last.close}|${last.high}|${last.low}|${pine.source}`;
+  const run = pineRunNow(pine, "backtest", key, sig, bars, inputs);
+  if (!run) return null;
+  const runtime = ruleRuntimes.get(rule.id);
+  const calls = pineCallsOf(run);
+  let callsRun: AlertCallsRun | null = null;
+  const prev = runtime.strategyRun?.value?.calls;
+  // The visuals of the previous run while the next one runs: the same run, read once.
+  if (prev && prev.result === run.out.result) callsRun = prev;
+  else callsRun = newCallsRun(calls, { result: run.out.result, bars: run.bars }, bars);
+  const value: StrategyAlertRun = { report: pineReport(run), calls: callsRun, bars: run.bars, given: bars };
+  runtime.strategyRun = { sig, at: Date.now(), value };
+  return value;
+}
+
 /** The report of a strategy run on closed bars (the replay); waits (up to `waitMs`) for the worker's run. */
-export async function strategyReplayReport(op: Extract<Operand, { kind: "indicator" }>, bars: ChartBar[], rule: AlertRule, session: string, waitMs = 60_000): Promise<{ report: BacktestReport; bars: Bar[]; calls: StudyAlertCall[] | null } | null> {
+export async function strategyReplayReport(op: Extract<Operand, { kind: "indicator" }>, bars: ChartBar[], rule: AlertRule, session: string, waitMs = 60_000): Promise<{ report: BacktestReport | null; bars: Bar[]; calls: StudyAlertCall[] | null } | null> {
+  const pine = pineScriptOf(op);
+  if (pine) {
+    const run = await pineRunFresh(pine, "backtest", bars, op.inputs ?? {});
+    if (!run) return null;
+    const at = new Map(run.bars.map((b, i) => [b.time as number, bars[i]?.time ?? (b.time as number)]));
+    const calls = pineCallsOf(run).flatMap((c) => (at.has(c.time) ? [{ ...c, time: at.get(c.time)! }] : []));
+    return { report: pineReport(run), bars: run.bars, calls };
+  }
   const entry = getIndicatorEntry(op.indicatorId);
   if (!entry) return null;
   const dense = bars.map((b) => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume ?? 0 }));
