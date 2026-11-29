@@ -9,20 +9,25 @@ see "Use with a coding agent" in the README.
 ```
 src/                     frontend (SolidJS, TypeScript)
   App.tsx                the window: tabs, panes, the stores below wired together
-  window/                UI by area: chart/, drawings/, oakscript/ (script editor), strategy-tester/, header/, shell/ …
+  window/                UI by area: chart/, drawings/, pine/ (Pine engine host), oakscript/ (legacy editor), strategy-tester/, header/, shell/ …
   data/                  stores and data access (datafeed, kv persistence, alerts, scripts, strategy results)
   agent/                 the MCP server's tools, guide and protocol (answered in the window)
-  backtester/            strategy engine (worker)
+  backtester/            strategy engine (worker) and Pine strategy sources/report adapter
   bindings.ts            generated from the Rust commands: never edit, it is gitignored
 src-tauri/               Rust: commands (src/commands/), windows, alerts, updates, agent.rs (MCP endpoint)
-  crates/core            data side shared with the web server
-  crates/server          the web build's backend
+  crates/core            data side shared with the web server; Pine DTOs/cache/commands in src/pine.rs
+  crates/pine            the `candlecraft-pine` crate: PineWASM boundary, no Tauri
+  crates/server          the web build's backend (including the web Pine quotas)
 ../lightweight-charts-drawing   drawing core, read from a sibling checkout (see README)
 ```
 
-Indicators come from `lightweight-charts-indicators`, the script runtime from `oakscriptjs`, drawings from
-`lightweight-charts-drawing`. A change to an indicator, the script API or a drawing tool belongs in that library;
-each ships its own agent guide in `skills/`.
+Indicators come from `lightweight-charts-indicators`, drawings from `lightweight-charts-drawing`. User scripts are
+**Pine Script v6**, not JavaScript: the engine is the `candlecraft-pine` crate (`src-tauri/crates/pine`) over a
+pinned PineWASM revision, and the app-facing DTOs, compiled-program cache and command entry points are
+`candlecraft_core::pine` (`src-tauri/crates/core/src/pine.rs`). The window-side host is `src/window/pine/`.
+`oakscriptjs` stays only because `lightweight-charts-indicators` imports it; legacy OakScript JavaScript is
+archived read-only and is never the runtime for new or edited scripts. A change to an indicator or a drawing tool
+belongs in that library; each ships its own agent guide in `skills/`.
 
 ## Commands
 
@@ -30,7 +35,8 @@ each ships its own agent guide in `skills/`.
 npm ci
 npm test                         # vitest (tests in __tests__/ next to the code)
 npx tsc --noEmit -p tsconfig.json
-cd src-tauri && cargo test --lib # Rust tests; also regenerates src/bindings.ts
+cd src-tauri && cargo test --workspace --lib          # Rust tests; the lib target also regenerates src/bindings.ts
+cd src-tauri && cargo test -p candlecraft-pine --test strategy_sources   # Pine strategy sources on PineWASM
 npm run tauri dev                # the app with hot reload (first Rust build: minutes)
 ```
 
@@ -42,6 +48,9 @@ too, put its body in `candlecraft_core::commands`, add its name to `SERVED` ther
 ## Conventions
 
 - Match the code around you: comments say why, in plain words; no dead code.
+- User code is Pine Script v6 executed in Rust. Add engine behavior in `src-tauri/crates/pine` or
+  `candlecraft_core::pine`, never in a browser worker; do not add new JavaScript user-script execution, and keep
+  `oakscriptjs` only for `lightweight-charts-indicators`.
 - Persist through `src/data/kv.ts`, not `localStorage`.
 - Chart edits go through the stores (`window/shell/chart-edits.ts`, `window/drawings/drawing-store.ts`) so they are
   undo steps and are saved.

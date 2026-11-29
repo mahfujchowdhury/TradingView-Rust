@@ -15,7 +15,7 @@ It is an early work in progress: some features are stubbed or partially wired. C
 > **Disclaimer:** CandleCraft is an independent project, not affiliated with any commercial trading platform, broker or data provider. It is for charting and research and is **not financial advice**. Trading through a broker plugin you install sends real orders to your broker: you do it at your own risk, CandleCraft is not a broker and does not check your orders. Trading is off until you turn it on, and orders to a live account are confirmed first. Provided "as is", without warranty. See [LICENSE](LICENSE).
 
 > [!NOTE]
-> **Market data:** crypto pairs come from the public Binance and Hyperliquid endpoints (no account, no API key, no token).
+> **Market data:** crypto pairs come from public exchange endpoints (no account, no API key, no token).
 > Other markets need a gateway token in a build from source (see below).
 >
 > **Second and minute history is limited to 5 years.** Daily history goes back to 2003.
@@ -68,6 +68,14 @@ Claude Desktop connects only when it starts: restart it once the app runs with c
 
 The agent acts on the chart tab you focused last; every change is an undo step. The app also gives the agent the guides of the scripting, indicator and drawing libraries, so you can ask in plain words, for example "write an indicator that colours the bars by RSI and add it to my chart".
 
+## Scripting
+
+User scripts are **Pine Script v6**. A script is compiled and executed in Rust by PineWASM, natively: the source is not translated to JavaScript and it does not run in a browser worker. The desktop app calls that Rust engine directly; the web build serves the same engine with quotas (source size, bars per run and concurrent runs) so one public server stays responsive.
+
+The built-in indicators are unchanged: they are the JavaScript study library, running on their own worker. Only the scripts you write or edit are Pine. Legacy OakScript JavaScript scripts are archived read-only: they can be read and exported, are never converted to Pine silently, and are not the language of new or edited scripts.
+
+The engine, its commands and its known limits are in [docs/pine-engine.md](docs/pine-engine.md). PineWASM's licence and source offer are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ## Build from source
 
 ### Prerequisites
@@ -90,7 +98,7 @@ npm ci
 
 ### Market data
 
-Crypto pairs need nothing: the app uses the public Binance and Hyperliquid endpoints.
+Crypto pairs need nothing: the app uses public exchange endpoints.
 Lists, history and other markets go through the CandleCraft gateway, whose token is compiled into a build.
 A source build without one still runs: crypto charts work, the rest is empty.
 Copy `.env.example` to `.env` and set `CANDLECRAFT_GATEWAY_TOKEN` only if you need those.
@@ -114,7 +122,9 @@ The first run is slow (cold Rust build, a few minutes). Later runs take seconds.
 ```
 src/                  frontend (window/, components/, data/, styles/, assets/, agent/)
 src-tauri/            backend and app config
+  crates/pine/        PineWASM engine boundary (user Pine scripts)
 docs/assets/          README images
+docs/pine-engine.md   Pine engine architecture, commands and limits
 .github/workflows/    release build
 ```
 
@@ -130,4 +140,6 @@ The workflow needs the repository secrets `CANDLECRAFT_GATEWAY_TOKEN`, `TAURI_SI
 
 CandleCraft draws its charts with [FerroChart](https://ferrochart.com/), licensed under the Apache License 2.0.
 
-Market data: public Binance and Hyperliquid endpoints. The app is not affiliated with them.
+Pine scripts run on PineWASM, licensed AGPL-3.0-only. CandleCraft's own code stays under the MIT licence in [LICENSE](LICENSE); a build that includes PineWASM carries the AGPL-3.0-only obligations for it. The pinned revision, the corresponding-source offer and what a distributor must pass on are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Market data: public exchange endpoints. The app is not affiliated with them.
