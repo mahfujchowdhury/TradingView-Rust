@@ -299,3 +299,6 @@ export class PineEngineHost {
     return { ...mapped, barsExecuted: envelope.result.barsExecuted, runMs: envelope.result.runMs };
   }
 }
+
+/** The window's shared host: the editor and every chart share the compiled surface and command cache. */
+export const pineEngineHost = new PineEngineHost();

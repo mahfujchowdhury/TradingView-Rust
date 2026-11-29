@@ -1,5 +1,5 @@
-/*
- * user-scripts — bridges kv-stored OakScript indicators into the indicator
+﻿/*
+ * user-scripts â€” bridges kv-stored OakScript indicators into the indicator
  * registry as dynamic entries with id `user:<scriptId>`. registry.ts routes
  * those ids here, so the whole existing pipeline (controller, layer, settings
  * dialog, legend, object tree, alerts) treats a user script like any shipped
@@ -10,7 +10,7 @@
  * stale-while-revalidate cache: calculate() returns the last worker result
  * immediately and, when the staleness key (bars tip + inputs) has moved,
  * schedules an async worker run; a fresh result fires OAKSCRIPT_UPDATED_EVENT
- * and ChartView re-renders — now hitting the cache. Runs are serialized per
+ * and ChartView re-renders â€” now hitting the cache. Runs are serialized per
  * study instance on a chart (a newer request supersedes a queued one), so a
  * live-tick burst costs at most one in-flight run plus one queued. Each
  * instance keeps its own result: two instances (or two charts) of a script
@@ -18,7 +18,7 @@
  * the run of each instance too (engine.update): a live update sends the
  * changed bars only, and the script calculates the newest bars when it can.
  *
- * One entry OBJECT per script, mutated in place on recompile — every layer
+ * One entry OBJECT per script, mutated in place on recompile â€” every layer
  * re-reads plotConfig etc. from the entry on render, so non-structural shape
  * changes apply on the next render. An overlay flip is structural (the pane
  * assignment is fixed at add time) and is flagged so ChartView refresh()es
@@ -28,6 +28,7 @@ import type { IndicatorRegistryEntry } from "lightweight-charts-indicators";
 import type { ChartContext, LogEntry } from "oakscriptjs/script";
 import * as scripts from "../../../data/oakscript-store";
 import { getOakEngine, OakEngineError } from "../../oakscript/engine";
+import { pineEngineHost } from "../../pine/engine";
 import type { OakBar, OakCompiledMeta, OakSourceData, OakSymbolData } from "../../oakscript/engine-types";
 import { BUILTIN_SOURCES, externalSource } from "oakscriptjs";
 import type { StudyCalcContext } from "./indicator-layer";
@@ -82,6 +83,8 @@ type Runtime = {
   /** Worker generation this script was compiled in (-1 = not compiled); the
    *  compile cache dies with the worker. */
   compiledGen: number;
+  /** Source last compiled by the Rust Pine engine (null = not compiled there). */
+  pineSource: string | null;
   /** Runs by `${chartId}|${studyId}`. */
   runs: Map<string, Run>;
 };
@@ -142,30 +145,52 @@ async function runInWorker(
   key: string,
   sources?: OakSourceData,
 ): Promise<void> {
-  const engine = getOakEngine();
+  const script = scripts.loadScript(scriptId);
   const requests = run.requests.list;
   // The first compile of the script may move its study to or from a pane of its own.
   let structural = false;
   try {
-    if (rt.compiledGen !== engine.generation) {
-      const script = scripts.loadScript(scriptId);
-      if (!script) throw new OakEngineError({ message: "Script no longer exists." });
-      const meta = await engine.compile(scriptId, script.source);
-      rt.compiledGen = engine.generation;
-      scripts.saveCompiledMeta(scriptId, meta);
-      structural = (rt.entry.overlay ?? true) !== meta.overlay;
-      applyMeta(rt.entry, script.name, meta);
+    if (!script) throw new OakEngineError({ message: "Script no longer exists." });
+    if (scripts.scriptLanguage(script) === "pine") {
+      const engine = pineEngineHost;
+      if (rt.pineSource !== script.source) {
+        const compiled = await engine.compile(scriptId, script.source);
+        if (!compiled.success || !compiled.meta) {
+          const message = compiled.diagnostics.map((d) => d.message).join("\n");
+          throw new Error(message || "pine_compile_failed");
+        }
+        rt.pineSource = script.source;
+        scripts.saveCompiledMeta(scriptId, compiled.meta);
+        structural = (rt.entry.overlay ?? true) !== compiled.meta.overlay;
+        applyMeta(rt.entry, script.name, compiled.meta);
+      }
+      const out = await engine.update(scriptId, script.source, bars, inputs);
+      run.result = out.result;
+      run.resultSeries = seriesOf(chart);
+      run.fullRunReason = out.fullRunReason;
+      noteDrawingKinds(rt.entry, run.result);
+      run.key = key;
+      run.error = null;
+    } else {
+      const engine = getOakEngine();
+      if (rt.compiledGen !== engine.generation) {
+        const meta = await engine.compile(scriptId, script.source);
+        rt.compiledGen = engine.generation;
+        scripts.saveCompiledMeta(scriptId, meta);
+        structural = (rt.entry.overlay ?? true) !== meta.overlay;
+        applyMeta(rt.entry, script.name, meta);
+      }
+      // Daily and longer bars: put at the session open in the worker, as scripts read them; the result comes back on
+      // the chart's times (the chart gives its own bars to user scripts).
+      const restamp = /^\d*[DWM]$/i.test(chart?.timeframe ?? "");
+      const out = await engine.update(runKey, scriptId, bars, inputs, chart, symbols, sources, restamp);
+      run.result = out.result;
+      run.resultSeries = seriesOf(chart);
+      run.fullRunReason = out.fullRunReason;
+      noteDrawingKinds(rt.entry, run.result);
+      run.key = key;
+      run.error = null;
     }
-    // Daily and longer bars: put at the session open in the worker, as scripts read them; the result comes back on the
-    // chart's times (the chart gives its own bars to user scripts).
-    const restamp = /^\d*[DWM]$/i.test(chart?.timeframe ?? "");
-    const out = await engine.update(runKey, scriptId, bars, inputs, chart, symbols, sources, restamp);
-    run.result = out.result;
-    run.resultSeries = seriesOf(chart);
-    run.fullRunReason = out.fullRunReason;
-    noteDrawingKinds(rt.entry, run.result);
-    run.key = key;
-    run.error = null;
   } catch (err) {
     const missing = err instanceof OakEngineError ? err.detail.missing : undefined;
     if (missing?.length) {
@@ -174,7 +199,7 @@ async function runInWorker(
       run.key = null;
       return;
     }
-    // Cache the failure under this key too — otherwise every render would
+    // Cache the failure under this key too â€” otherwise every render would
     // re-schedule a doomed run in a hot loop.
     run.result = null;
     run.key = key;
@@ -274,11 +299,11 @@ export function getUserIndicatorEntry(id: string): IndicatorRegistryEntry | unde
     calculate: makeCalculate(scriptId),
   } as unknown as IndicatorRegistryEntry;
   applyMeta(entry, script.name, script.meta);
-  runtimes.set(scriptId, { entry, compiledGen: -1, runs: new Map() });
+  runtimes.set(scriptId, { entry, compiledGen: -1, pineSource: null, runs: new Map() });
   return entry;
 }
 
-/** Editor-side hook: a script was renamed — refresh the entry's display name
+/** Editor-side hook: a script was renamed â€” refresh the entry's display name
  *  (dialog rows, object tree). The legend keeps showing the script-declared
  *  metadata title. */
 export function notifyScriptRenamed(scriptId: string): void {
@@ -305,7 +330,7 @@ export function userScriptFullRunReason(scriptId: string): string | null {
   return null;
 }
 
-/** Editor-side hook: a script was deleted — drop its cached runtime so the
+/** Editor-side hook: a script was deleted â€” drop its cached runtime so the
  *  registry stops resolving `user:<scriptId>` (charts skip unknown ids). */
 export function dropUserScriptRuntime(scriptId: string): void {
   runtimes.delete(scriptId);
@@ -342,15 +367,17 @@ async function compilePluginScripts(ids: Iterable<string>): Promise<void> {
 
 /** Editor-side hook: the panel compiled `scriptId` (after a save). Persists
  *  the fresh meta, invalidates the cached result and tells charts to redraw
- *  — structurally when the overlay flag flipped (pane move). */
+ *  â€” structurally when the overlay flag flipped (pane move). */
 export function notifyScriptCompiled(scriptId: string, meta: OakCompiledMeta): void {
   scripts.saveCompiledMeta(scriptId, meta);
   const rt = runtimes.get(scriptId);
-  if (!rt) return; // not on any chart — nothing to redraw
+  if (!rt) return; // not on any chart â€” nothing to redraw
   const structural = (rt.entry.overlay ?? true) !== meta.overlay;
   const script = scripts.loadScript(scriptId);
   applyMeta(rt.entry, script?.name ?? meta.title, meta);
   rt.compiledGen = getOakEngine().generation; // same shared worker the panel compiled on
+  // A Pine script was compiled by the panel just now; the next run reuses that host cache unless the source moved.
+  rt.pineSource = script && scripts.scriptLanguage(script) === "pine" ? script.source : null;
   for (const run of rt.runs.values()) {
     run.key = null; // force a fresh run on the next render
     run.result = null; // old plots may not match the new plotConfig
@@ -369,3 +396,4 @@ export function userScriptLogs(scriptId: string, studyId?: string): LogEntry[] |
   }
   return null;
 }
+
