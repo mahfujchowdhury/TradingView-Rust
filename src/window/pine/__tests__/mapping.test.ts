@@ -120,9 +120,31 @@ describe("pineRunToIndicatorResult", () => {
     };
     const mapped = pineRunToIndicatorResult(envelope, pineMetaToOakMeta(compiled), bars);
     expect(mapped.result.fills?.[0]).toMatchObject({ id: "fill-0", plot1: "plot-0", plot2: "plot-1" });
-    expect(mapped.result.fills?.[0].colors).toEqual(["#112233", "transparent", "transparent"]);
+    expect(mapped.result.fills?.[0]?.colors).toEqual(["#112233", "transparent", "transparent"]);
     expect(mapped.result.barColors?.[0]).toEqual({ time: 100, color: "#ff0000", id: "visual-0" });
     expect(mapped.result.markers?.[0]).toMatchObject({ time: 200, position: "aboveBar", shape: "triangleUp", color: "#00ff00", id: "plot-2" });
+  });
+
+  it("maps line and label drawings", () => {
+    const envelope: PineRunEnvelopeWire = {
+      fullRunReason: null,
+      result: {
+        diagnostics: [],
+        runtimeErrors: [],
+        barsExecuted: 2,
+        compile: null,
+        plots: [],
+        drawings: {
+          lines: [
+            { kind: "line", id: 0, fields: { x1: 0, y1: 10, x2: 1, y2: 20, color: "#00ff00", xloc: "xloc.bar_index" } },
+          ],
+          labels: [{ kind: "label", id: 1, fields: { x: 1, y: 20, text: "hi", color: "#ffffff" } }],
+        },
+      },
+    };
+    const mapped = pineRunToIndicatorResult(envelope, pineMetaToOakMeta(compiled), [{ time: 100 }, { time: 200 }]);
+    expect(mapped.result.lines?.[0]).toMatchObject({ time1: 100, price1: 10, time2: 200, price2: 20, color: "#00ff00" });
+    expect(mapped.result.labels?.[0]).toMatchObject({ time: 200, price: 20, text: "hi", color: "#ffffff" });
   });
 
   it("groups plotcandle fields into one candle series", () => {

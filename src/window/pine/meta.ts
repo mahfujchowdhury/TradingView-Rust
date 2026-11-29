@@ -275,7 +275,7 @@ export function pineMetaToOakMeta(wire: PineCompileWire): OakCompiledMeta | unde
       const kind = plot.style.kind;
       if (kind === 'Plot') return { kind: 'plot' as const, id: pinePlotId(slot), title: plot.title ?? undefined };
       if (kind === 'PlotShape' || kind === 'PlotChar') {
-        return { kind: 'shape' as const, id: pineVisualId(slot), title: plot.title ?? undefined };
+        return { kind: kind === 'PlotChar' ? ('char' as const) : ('shape' as const), id: pineVisualId(slot), title: plot.title ?? undefined };
       }
       if (kind === 'PlotArrow') return { kind: 'arrow' as const, id: pinePlotId(slot), title: plot.title ?? undefined };
       if (kind === 'PlotCandle') return { kind: 'candle' as const, id: pineCandleId((plot.title ?? 'candle').replace(/\.[^.]+$/, '')), title: plot.title ?? undefined };

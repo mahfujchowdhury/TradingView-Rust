@@ -19,6 +19,7 @@ import {
 } from './meta';
 import type {
   PineColorSeriesWire,
+  PineDrawingsWire,
   PinePlotSeriesWire,
   PineRunEnvelopeWire,
   PineRunResultWire,
@@ -150,8 +151,8 @@ function candlesOf(
       if (paint) row.color = paint;
       data.push(row);
     }
-    if (group.kind === 'bar') plotBars[id] = data as NonNullable<IndicatorResult['plotBars']>[string];
-    else plotCandles[id] = data as NonNullable<IndicatorResult['plotCandles']>[string];
+    if (group.kind === 'bar') plotBars[id] = data as unknown as NonNullable<IndicatorResult['plotBars']>[string];
+    else plotCandles[id] = data as unknown as NonNullable<IndicatorResult['plotCandles']>[string];
   }
   return { plotCandles, plotBars };
 }
@@ -191,6 +192,225 @@ function fillsOf(wire: PineRunResultWire, bars: PineBarTime[]): NonNullable<Indi
       colors,
     };
   });
+}
+
+type LineData = NonNullable<IndicatorResult['lines']>[number];
+type LabelData = NonNullable<IndicatorResult['labels']>[number];
+type BoxData = NonNullable<IndicatorResult['boxes']>[number];
+type PolylineData = NonNullable<IndicatorResult['polylines']>[number];
+type TableData = NonNullable<IndicatorResult['tables']>[number];
+type TableCellData = NonNullable<IndicatorResult['tables']>[number]['cells'][number];
+
+function fieldNumber(fields: Record<string, PineValue>, key: string): number | undefined {
+  return numeric(fields[key]);
+}
+
+function fieldString(fields: Record<string, PineValue>, key: string): string | undefined {
+  const value = fields[key];
+  return typeof value === 'string' ? value : undefined;
+}
+
+function fieldBool(fields: Record<string, PineValue>, key: string): boolean | undefined {
+  const value = fields[key];
+  return typeof value === 'boolean' ? value : undefined;
+}
+
+function xTime(fields: Record<string, PineValue>, key: string, bars: PineBarTime[]): number | undefined {
+  const value = fieldNumber(fields, key);
+  if (value === undefined) return undefined;
+  const xloc = fieldString(fields, 'xloc') ?? 'xloc.bar_index';
+  if (xloc.includes('bar_time')) return value / 1000;
+  return bars[Math.trunc(value)]?.time;
+}
+
+function pineLineStyle(style: string | undefined): LineData['style'] {
+  switch (style) {
+    case 'line.style_dashed':
+      return 'dashed';
+    case 'line.style_dotted':
+      return 'dotted';
+    case 'line.style_arrow_left':
+      return 'arrow_left';
+    case 'line.style_arrow_right':
+      return 'arrow_right';
+    case 'line.style_arrow_both':
+      return 'arrow_both';
+    default:
+      return 'solid';
+  }
+}
+
+function pineExtend(value: string | undefined): 'none' | 'left' | 'right' | 'both' {
+  const token = value?.replace('extend.', '');
+  return token === 'left' || token === 'right' || token === 'both' ? token : 'none';
+}
+
+function pineLabelStyle(value: string | undefined): LabelData['style'] {
+  const token = value?.replace('label.style_', '');
+  return token ? (token as LabelData['style']) : undefined;
+}
+
+function pineTextAlign(value: string | undefined): 'left' | 'center' | 'right' | undefined {
+  const token = value?.replace('text.align_', '');
+  return token === 'left' || token === 'right' || token === 'center' ? token : undefined;
+}
+
+function pineTextVAlign(value: string | undefined): 'top' | 'center' | 'bottom' | undefined {
+  const token = value?.replace('text.align_', '');
+  return token === 'top' || token === 'bottom' || token === 'center' ? token : undefined;
+}
+
+function pineTextWrap(value: string | undefined): 'none' | 'auto' | undefined {
+  const token = value?.replace('text.wrap_', '');
+  return token === 'none' || token === 'auto' ? token : undefined;
+}
+
+function pineTablePosition(value: string | undefined): TableData['position'] {
+  const token = value?.replace('position.', '') ?? '';
+  const allowed = [
+    'top_left',
+    'top_center',
+    'top_right',
+    'middle_left',
+    'middle_center',
+    'middle_right',
+    'bottom_left',
+    'bottom_center',
+    'bottom_right',
+  ] as const;
+  return (allowed as readonly string[]).includes(token) ? (token as TableData['position']) : 'top_right';
+}
+
+function drawingsOf(wire: PineDrawingsWire | undefined, bars: PineBarTime[]) {
+  const lines: LineData[] = [];
+  const labels: LabelData[] = [];
+  const boxes: BoxData[] = [];
+  const polylines: PolylineData[] = [];
+  const linefills: NonNullable<IndicatorResult['linefills']> = [];
+  const tables: TableData[] = [];
+  const lineById = new Map<number, LineData>();
+
+  for (const drawing of wire?.lines ?? []) {
+    const time1 = xTime(drawing.fields, 'x1', bars);
+    const time2 = xTime(drawing.fields, 'x2', bars);
+    const price1 = fieldNumber(drawing.fields, 'y1');
+    const price2 = fieldNumber(drawing.fields, 'y2');
+    if (time1 === undefined || time2 === undefined || price1 === undefined || price2 === undefined) continue;
+    const line: LineData = {
+      time1,
+      price1,
+      time2,
+      price2,
+      color: fieldString(drawing.fields, 'color'),
+      width: fieldNumber(drawing.fields, 'width'),
+      style: pineLineStyle(fieldString(drawing.fields, 'style')),
+      extend: pineExtend(fieldString(drawing.fields, 'extend')),
+      forceOverlay: fieldBool(drawing.fields, 'force_overlay') || undefined,
+    };
+    lineById.set(drawing.id, line);
+    lines.push(line);
+  }
+
+  for (const drawing of wire?.labels ?? []) {
+    const time = xTime(drawing.fields, 'x', bars);
+    const price = fieldNumber(drawing.fields, 'y');
+    if (time === undefined || price === undefined) continue;
+    labels.push({
+      time,
+      price,
+      text: fieldString(drawing.fields, 'text') ?? '',
+      color: fieldString(drawing.fields, 'color'),
+      textColor: fieldString(drawing.fields, 'textcolor'),
+      style: pineLabelStyle(fieldString(drawing.fields, 'style')),
+      size: fieldString(drawing.fields, 'size') as LabelData['size'],
+      yloc: (fieldString(drawing.fields, 'yloc')?.replace('yloc.', '') as LabelData['yloc']) ?? undefined,
+      textAlign: pineTextAlign(fieldString(drawing.fields, 'textalign')),
+      tooltip: fieldString(drawing.fields, 'tooltip') || undefined,
+      forceOverlay: fieldBool(drawing.fields, 'force_overlay') || undefined,
+    });
+  }
+
+  for (const drawing of wire?.boxes ?? []) {
+    const time1 = xTime(drawing.fields, 'left', bars);
+    const time2 = xTime(drawing.fields, 'right', bars);
+    const price1 = fieldNumber(drawing.fields, 'top');
+    const price2 = fieldNumber(drawing.fields, 'bottom');
+    if (time1 === undefined || time2 === undefined || price1 === undefined || price2 === undefined) continue;
+    boxes.push({
+      time1,
+      price1,
+      time2,
+      price2,
+      bgColor: fieldString(drawing.fields, 'bgcolor'),
+      borderColor: fieldString(drawing.fields, 'border_color'),
+      borderWidth: fieldNumber(drawing.fields, 'border_width'),
+      borderStyle: pineLineStyle(fieldString(drawing.fields, 'border_style')) as BoxData['borderStyle'],
+      text: fieldString(drawing.fields, 'text') || undefined,
+      textColor: fieldString(drawing.fields, 'text_color'),
+      textSize: fieldString(drawing.fields, 'text_size') as BoxData['textSize'],
+      textHAlign: pineTextAlign(fieldString(drawing.fields, 'text_halign')),
+      textVAlign: pineTextVAlign(fieldString(drawing.fields, 'text_valign')),
+      textWrap: pineTextWrap(fieldString(drawing.fields, 'text_wrap')),
+      extend: pineExtend(fieldString(drawing.fields, 'extend')),
+      forceOverlay: fieldBool(drawing.fields, 'force_overlay') || undefined,
+    });
+  }
+
+  for (const drawing of wire?.polylines ?? []) {
+    const points = (drawing.points ?? [])
+      .map((point) => {
+        const price = numeric(point.price);
+        const index = numeric(point.index);
+        const rawTime = numeric(point.time);
+        const time = rawTime !== undefined ? rawTime / 1000 : index === undefined ? undefined : bars[Math.trunc(index)]?.time;
+        if (price === undefined || time === undefined) return undefined;
+        return { time, price };
+      })
+      .filter((point): point is { time: number; price: number } => point !== undefined);
+    if (points.length === 0) continue;
+    polylines.push({
+      points,
+      curved: fieldBool(drawing.fields, 'curved'),
+      closed: fieldBool(drawing.fields, 'closed'),
+      lineColor: fieldString(drawing.fields, 'line_color'),
+      fillColor: fieldString(drawing.fields, 'fill_color'),
+      lineStyle: pineLineStyle(fieldString(drawing.fields, 'line_style')) as PolylineData['lineStyle'],
+      lineWidth: fieldNumber(drawing.fields, 'line_width'),
+      forceOverlay: fieldBool(drawing.fields, 'force_overlay') || undefined,
+    });
+  }
+
+  for (const drawing of wire?.linefills ?? []) {
+    const [left, right] = drawing.lineRefs ?? [null, null];
+    const line1 = left === null ? undefined : lineById.get(left);
+    const line2 = right === null ? undefined : lineById.get(right);
+    if (!line1 || !line2) continue;
+    linefills.push({ line1, line2, color: fieldString(drawing.fields, 'color') });
+  }
+
+  for (const drawing of wire?.tables ?? []) {
+    const cells: TableCellData[] = (drawing.cells ?? []).map((cell) => ({
+      row: Number(cell.row),
+      column: Number(cell.column),
+      text: String(cell.attrs.text ?? ''),
+      bgColor: typeof cell.attrs.bgcolor === 'string' ? cell.attrs.bgcolor : undefined,
+      textColor: typeof cell.attrs.text_color === 'string' ? cell.attrs.text_color : undefined,
+    }));
+    tables.push({
+      position: pineTablePosition(fieldString(drawing.fields, 'position')),
+      columns: fieldNumber(drawing.fields, 'columns') ?? 0,
+      rows: fieldNumber(drawing.fields, 'rows') ?? 0,
+      cells,
+      bgColor: fieldString(drawing.fields, 'bgcolor'),
+      frameColor: fieldString(drawing.fields, 'frame_color'),
+      frameWidth: fieldNumber(drawing.fields, 'frame_width'),
+      borderColor: fieldString(drawing.fields, 'border_color'),
+      borderWidth: fieldNumber(drawing.fields, 'border_width'),
+      forceOverlay: fieldBool(drawing.fields, 'force_overlay') || undefined,
+    });
+  }
+
+  return { lines, labels, boxes, polylines, linefills, tables };
 }
 
 /**
@@ -242,6 +462,14 @@ export function pineRunToIndicatorResult(
   if (Object.keys(plotBars).length) result.plotBars = plotBars;
   if (bgColors.length) result.bgColors = bgColors;
   if (barColors.length) result.barColors = barColors;
+
+  const drawings = drawingsOf(wire.drawings, bars);
+  if (drawings.lines.length) result.lines = drawings.lines;
+  if (drawings.labels.length) result.labels = drawings.labels;
+  if (drawings.boxes.length) result.boxes = drawings.boxes;
+  if (drawings.polylines.length) result.polylines = drawings.polylines;
+  if (drawings.linefills.length) result.linefills = drawings.linefills;
+  if (drawings.tables.length) result.tables = drawings.tables;
 
   return {
     result,
