@@ -1392,7 +1392,7 @@ pub fn plugin_watchlists(app: AppHandle) -> Vec<PluginWatchlists> {
 const MAX_SCRIPTS: usize = 50;
 const MAX_SCRIPT_BYTES: usize = 512 * 1024;
 
-/// An OakScript study or strategy of a data plugin, with its source.
+/// A study or strategy of a data plugin, with its source.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PluginScript {
@@ -1401,6 +1401,10 @@ pub struct PluginScript {
     pub name: String,
     /// "indicator" or "strategy" as the plugin says; none: read from the source.
     pub kind: Option<String>,
+    /// "pine" or "javascript" (Plugin API 13); none: legacy JavaScript.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub lang: Option<String>,
     pub source: String,
 }
 
@@ -1434,7 +1438,13 @@ fn parse_scripts(params: &Value) -> Vec<PluginScript> {
         ids.insert(id.clone());
         let name: String = text(s.get("name")).unwrap_or_else(|| id.clone()).chars().take(100).collect();
         let kind = text(s.get("kind")).filter(|k| k == "indicator" || k == "strategy");
-        out.push(PluginScript { id, name, kind, source: source.to_string() });
+        let lang = text(s.get("lang")).or_else(|| text(s.get("language")));
+        if let Some(lang) = &lang {
+            if lang != "pine" && lang != "javascript" {
+                continue;
+            }
+        }
+        out.push(PluginScript { id, name, kind, lang, source: source.to_string() });
         if out.len() >= MAX_SCRIPTS {
             break;
         }

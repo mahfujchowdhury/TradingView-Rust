@@ -1,16 +1,44 @@
 /*
- * Data plugins' scripts (#402, `data.scripts` in plugins/PROTOCOL.md): OakScript studies and strategies a plugin ships
- * with their source. Each one is the script `plugin:<plugin>:<id>`, which the script store (oakscript-store
- * loadScript) hands to the charts, alerts, the Strategy Tester and the screener as it does the user's own scripts. It
- * is read-only: the editor shows it as it does a built-in, with "Make a copy". The Indicators dialog lists them under
- * the plugin's name. The app keeps them while the plugin reconnects; they go when it stops serving data, and a chart
- * showing one then draws nothing, as for a deleted script.
+ * Data plugins' scripts (#402, `data.scripts` in plugins/PROTOCOL.md): scripts a plugin ships with their source,
+ * written in OakScript (JavaScript) or Pine (`lang`). Each one is the script `plugin:<plugin>:<id>`, which the script
+ * store (oakscript-store loadScript) hands to the charts, alerts, the Strategy Tester and the screener as it does the
+ * user's own scripts. It is read-only: the editor shows it as it does a built-in, with "Make a copy". The Indicators
+ * dialog lists them under the plugin's name. The app keeps them while the plugin reconnects; they go when it stops
+ * serving data, and a chart showing one then draws nothing, as for a deleted script.
  */
 import { createSignal } from "solid-js";
 import { commands, events, type PluginScripts } from "../bindings";
+import type { OakScriptLanguage } from "./oakscript-store";
 import type { OakCompiledMeta } from "../window/oakscript/engine-types";
 
 export const PLUGIN_SCRIPT_PREFIX = "plugin:";
+
+/** The language a plugin script is written in: neither is missing, which means legacy JavaScript. */
+export type PluginScriptLanguage = OakScriptLanguage;
+
+/** A `data.scripts` entry as the app reads it: `lang` is the protocol's, `language` the same field under the name the
+ *  stored script uses (accepted for a plugin that sends it that way). */
+type PluginScriptWire = {
+  id: string;
+  name: string;
+  kind?: string | null;
+  source: string;
+  lang?: unknown;
+  language?: unknown;
+};
+
+/** The language a `lang` value names: JavaScript when it is missing, undefined when it is not a language the app runs.
+ *  `lang` and `language` are read from the same place so a set from either form reads the same. */
+export function pluginScriptLanguage(lang: unknown): PluginScriptLanguage | undefined {
+  if (lang === undefined || lang === null) return "javascript";
+  return lang === "pine" || lang === "javascript" ? lang : undefined;
+}
+
+/** The protocol error of a `data.scripts` entry whose `lang` is not a language the app runs (it is not stored). */
+export function unsupportedScriptLanguage(lang: unknown): string {
+  const shown = typeof lang === "string" ? JSON.stringify(lang) : String(lang);
+  return `Unsupported script language ${shown}: use "pine" or "javascript".`;
+}
 
 export const isPluginScriptId = (id: string): boolean => id.startsWith(PLUGIN_SCRIPT_PREFIX);
 export const pluginScriptId = (plugin: string, id: string): string => `${PLUGIN_SCRIPT_PREFIX}${plugin}:${id}`;
@@ -20,6 +48,8 @@ export type PluginScriptItem = {
   id: string;
   name: string;
   source: string;
+  /** What the source is written in: Pine scripts go to the Pine host, JavaScript ones to the OakScript engine. */
+  language: PluginScriptLanguage;
   kind: "indicator" | "strategy";
   plugin: string;
   pluginName: string;
@@ -40,25 +70,30 @@ const listeners: ((ids: Set<string>) => void)[] = [];
 /** A script declares itself a strategy when the plugin doesn't say: `strategy(` opens a line. */
 const STRATEGY_CALL = /^\s*strategy\s*\(/m;
 
-/** The scripts that changed between two sets: added, removed, or with another name or source. Exported for tests. */
+/** The scripts that changed between two sets: added, removed, or with another name, source, language or kind. Exported
+ *  for tests. */
 export function changedScripts(before: Map<string, PluginScriptItem>, after: Map<string, PluginScriptItem>): Set<string> {
   const out = new Set<string>();
   for (const [id, s] of after) {
     const was = before.get(id);
-    if (!was || was.source !== s.source || was.name !== s.name || was.kind !== s.kind) out.add(id);
+    if (!was || was.source !== s.source || was.name !== s.name || was.kind !== s.kind || was.language !== s.language) out.add(id);
   }
   for (const id of before.keys()) if (!after.has(id)) out.add(id);
   return out;
 }
 
-/** The scripts of a set by script id. Exported for tests. */
+/** The scripts of a set by script id. An entry that names another language than Pine or JavaScript is a protocol error
+ *  and is left out of the set (it is never stored); the rest of the set reads. Exported for tests. */
 export function scriptsById(next: PluginScripts[]): Map<string, PluginScriptItem> {
   const out = new Map<string, PluginScriptItem>();
   for (const set of next) {
-    for (const s of set.scripts) {
+    for (const s of set.scripts as PluginScriptWire[]) {
+      const raw = s.lang !== undefined ? s.lang : s.language;
+      const language = pluginScriptLanguage(raw);
+      if (language === undefined) continue;
       const id = pluginScriptId(set.plugin, s.id);
       const kind = s.kind === "strategy" || s.kind === "indicator" ? s.kind : STRATEGY_CALL.test(s.source) ? "strategy" : "indicator";
-      out.set(id, { id, name: s.name, source: s.source, kind, plugin: set.plugin, pluginName: set.pluginName });
+      out.set(id, { id, name: s.name, source: s.source, language, kind, plugin: set.plugin, pluginName: set.pluginName });
     }
   }
   return out;

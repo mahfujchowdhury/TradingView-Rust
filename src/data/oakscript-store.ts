@@ -130,7 +130,9 @@ export function listScriptEntries(): OakScriptEntry[] {
 export function loadScript(id: string): OakScript | null {
   if (isPluginScriptId(id)) {
     const p = pluginScript(id);
-    return p ? { id, name: p.name, source: p.source, createdAt: 0, updatedAt: 0, meta: pluginScriptMeta(id) } : null;
+    return p
+      ? { id, name: p.name, source: p.source, language: p.language, createdAt: 0, updatedAt: 0, meta: pluginScriptMeta(id) }
+      : null;
   }
   const raw = kv.getItem(SCRIPT_PREFIX + id);
   if (!raw) return null;

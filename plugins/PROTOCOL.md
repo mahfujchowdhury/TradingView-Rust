@@ -1,6 +1,6 @@
 # CandleCraft Plugin API
 
-Plugin API version **12**. Version 2 adds `exchanges` (a data plugin serving several exchanges). Version 3 adds `password` settings, settings shown for another setting's value (`when`), a data folder for each plugin (`CANDLECRAFT_PLUGIN_DATA`), prompts to the user (`plugin.prompt`) and what the plugin is used for (`provides` in `plugin.configure`). Version 4 adds a data plugin's ready-made watchlists (`data.watchlists`). Version 5 adds a data plugin's symbol events: dividends, splits and earnings (`data.events`). Version 6 adds a symbol's extra series such as its open interest (`series`) and its instrument values (`fields`). Version 7 adds a broker's own tabs in the account manager, such as Holdings (`pages` in `broker.state`). Version 8 adds a data plugin's word that its symbols' info changed (`data.symbolInfoChanged`), short messages that go away by themselves (`plugin.toast`) and a data plugin's scripts (`data.scripts`). Version 9 adds the ticker a symbol trades as (`tradeTicker`). Version 10 adds what scripts read of an instrument (`root`, `expiration`, `isin`, `baseCurrency`, `country`, `sector`, `industry`, `volumeType`). Version 11 adds the bid and ask of a quote (`bid`, `ask`, `bidSize`, `askSize` in `data.quote`). Version 12 adds the app's server clock (`plugin.clock`) and a plugin's server time (`data.serverTime`). A plugin of an earlier version works unchanged.
+Plugin API version **13**. Version 2 adds `exchanges` (a data plugin serving several exchanges). Version 3 adds `password` settings, settings shown for another setting's value (`when`), a data folder for each plugin (`CANDLECRAFT_PLUGIN_DATA`), prompts to the user (`plugin.prompt`) and what the plugin is used for (`provides` in `plugin.configure`). Version 4 adds a data plugin's ready-made watchlists (`data.watchlists`). Version 5 adds a data plugin's symbol events: dividends, splits and earnings (`data.events`). Version 6 adds a symbol's extra series such as its open interest (`series`) and its instrument values (`fields`). Version 7 adds a broker's own tabs in the account manager, such as Holdings (`pages` in `broker.state`). Version 8 adds a data plugin's word that its symbols' info changed (`data.symbolInfoChanged`), short messages that go away by themselves (`plugin.toast`) and a data plugin's scripts (`data.scripts`). Version 9 adds the ticker a symbol trades as (`tradeTicker`). Version 10 adds what scripts read of an instrument (`root`, `expiration`, `isin`, `baseCurrency`, `country`, `sector`, `industry`, `volumeType`). Version 11 adds the bid and ask of a quote (`bid`, `ask`, `bidSize`, `askSize` in `data.quote`). Version 12 adds the app's server clock (`plugin.clock`) and a plugin's server time (`data.serverTime`). Version 13 adds the language of a plugin's script (`lang` in `data.scripts`): Pine. A plugin of an earlier version works unchanged.
 
 A plugin is a program outside CandleCraft that supplies:
 
@@ -306,14 +306,13 @@ The Watchlists dialog (Open list…) shows the lists under the plugin's name. A 
 
 ### `data.scripts` (plugin → app, notification)
 
-OakScript studies and strategies of the plugin, with their source (Plugin API 8): the user adds them to a chart from the Indicators dialog, where they are listed under the plugin's name.
+A plugin's studies and strategies, with their source (Plugin API 8): the user adds them to a chart from the Indicators dialog, where they are listed under the plugin's name. A script is OakScript (JavaScript) or Pine, as its `lang` says (Plugin API 13).
 
 ```json
 {"scripts":[
-  {"id":"pivot-study","name":"Pivot levels","kind":"indicator","source":"indicator(\"Pivot levels\", { overlay: true });
-…"},
-  {"id":"flow","name":"Flow","kind":"strategy","source":"strategy(\"Flow\");
-…"}]}
+  {"id":"pivot-study","name":"Pivot levels","kind":"indicator","lang":"javascript","source":"indicator(\"Pivot levels\", { overlay: true });\n…"},
+  {"id":"flow","name":"Flow","kind":"strategy","source":"strategy(\"Flow\");\n…"},
+  {"id":"ema","name":"EMA","lang":"pine","kind":"indicator","source":"//@version=6\nindicator(\"EMA\")\nplot(ta.ema(close, 20))\n"}]}
 ```
 
 Send the whole set once you know it (after `plugin.configure`, or once logged in), and again whenever it changes: it replaces the set sent before. The app keeps the last set while the plugin reconnects and forgets it when the plugin is turned off or stops serving chart data.
@@ -322,10 +321,11 @@ Send the whole set once you know it (after `plugin.configure`, or once logged in
 |---|---|
 | `id` | Your id of the script: letters, digits, `.`, `_` and `-`, up to 64 characters. The same id sent again is the same script: a chart showing it runs the new source. A chart keeps the script by this id, so keep it when you change the source. |
 | `name` | Shown in the Indicators dialog and the editor (the id when left out). |
+| `lang` | `"pine"` or `"javascript"` (Plugin API 13). Left out: `"javascript"`, as for a plugin of an earlier version. A Pine script is run by the Pine engine on charts, in alerts, in the Strategy Tester and in the screener; a JavaScript one by the OakScript engine. `language` is accepted as another name for this field. |
 | `kind` | `indicator` or `strategy`: how it goes on a chart before it was ever compiled (left out: a script whose line starts with `strategy(` is a strategy). |
-| `source` | The script, as the OakScript editor takes it, up to 512 KB. |
+| `source` | The script, as the OakScript editor or the Pine engine takes it, up to 512 KB. Both are sent as written: the app does not change the source. |
 
-A set holds at most 50 scripts; a script without an id or a source, or with an id already in the set, is dropped. A script runs like the user's own: on charts, in alerts, in the Strategy Tester and the screener. It is read-only: the editor shows its source (Source code… on its study) and offers "Make a copy" to change a copy. Studies of a script the plugin no longer sends stay in the user's layouts and draw nothing until it is sent again. Coding agents read the scripts through `list_scripts` and `read_script`.
+A set holds at most 50 scripts; a script without an id or a source, or with an id already in the set, is dropped. A script whose `lang` is neither `"pine"` nor `"javascript"` is a protocol error: it is not stored, the rest of the set still reads, and the app writes `-32602 Unsupported script language "<value>": use "pine" or "javascript".` to the plugin's log. A script runs like the user's own: on charts, in alerts, in the Strategy Tester and the screener. It is read-only: the editor shows its source (Source code… on its study) and offers "Make a copy" to change a copy. Studies of a script the plugin no longer sends stay in the user's layouts and draw nothing until it is sent again. Coding agents read the scripts through `list_scripts` and `read_script`.
 
 ### `data.events` (app → plugin, request)
 

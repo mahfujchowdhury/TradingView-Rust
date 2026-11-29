@@ -17,4 +17,4 @@ pub mod manifest;
 /// (`data.symbolInfoChanged`); short messages that go away by themselves (`plugin.toast`); a data
 /// plugin's scripts (`data.scripts`). 12: the app's server clock (`plugin.clock`) and a plugin's server time
 /// (`data.serverTime`).
-pub const API_VERSION: u32 = 12;
+pub const API_VERSION: u32 = 13;
