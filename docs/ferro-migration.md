@@ -25,18 +25,19 @@ plugin hook to run the app's own canvas code, so the 42k LOC of chart code stays
    `chartElement`, `paneSize`, `panes`, `subscribeClick`, `priceScale().width()`, and per-series
    `attachPrimitive`, `priceToCoordinate`, `getPane`, `dataByIndex`, `subscribeDataChanged`,
    `autoscaleInfoProvider`. Primitives draw on an overlay canvas from a FerroChart layer plugin.
-   Time axis from `axis-labels.ts`. **Done.**
+   The main chart's time axis is drawn by the adapter from `tickMarkFormatter`/`localization.timeFormatter`
+   (its own strip canvas), the compact charts use `axis-labels.ts`. **Done.**
 2. **Small surfaces**: community ticker page (**done**), community backtest chart (**done**),
    screener charts (**done**), tester family — kit + 10 files (**done**, now on FerroChart), equity chart
    (**done**). Known deltas there: `autoscaleInfoProvider` is not applied (the pretty scale's round levels
-   are not forced), `setCrosshairPosition` is a no-op (MarginChart's pinned crosshair has no line, its
-   tooltip still shows), price-axis labels the app draws itself get a 56 px gutter.
+   are not forced), price-axis labels the app draws itself get a 56 px gutter.
 3. **Custom series host**: `addCustomSeries(view)` draws the view's renderer on the overlay with the
    frame's `timeToX`/`priceToY`, and feeds the view's price columns to transparent line series so the pane
-   scale covers them. **Done in the adapter; the surfaces using it are not ported yet.**
-4. **Main chart**: `ChartView.tsx` on the adapter, then `src/window/chart/**` file by file (primitives →
-   1, custom series → 3, replay, profiles), then `src/window/drawings/**` (its overlays read chart
-   coordinates; the zoned axis is step 1's). Panes are the first gap: `panes()` returns one handle.
+   scale covers them. Markers ride on the first price column. **Done.**
+4. **Main chart**: `ChartView.tsx` on the adapter, then `src/window/chart/**` file by file (primitives â†’
+   1, custom series â†’ 3, replay, profiles), then `src/window/drawings/**` (its overlays read chart
+   coordinates; the zoned axis is step 1's). **Done.** Remaining: one price scale per pane (compare and
+   study overlay scales share it), `swapPanes`, `setSeriesOrder` and `autoscaleInfoProvider` are no-ops.
 5. **Removal**: switch every `from "lightweight-charts"` to the adapter (vite alias + tsconfig paths),
    delete `src/window/chart/__tests__/chart-library-patch.test.ts`, delete `scripts/patch-chart-library.mjs`
    and the `postinstall` entry (it patches a price-scale crash in the library's drag code, which does not
@@ -48,7 +49,9 @@ plugin hook to run the app's own canvas code, so the 42k LOC of chart code stays
   series drawn beneath an overlay canvas: use a translucent band instead.
 - Volume overlays become panes.
 - Gradient backgrounds: the compat layer draws the top colour only.
-- `subscribeClick`, `localization.*`, `trackingMode` are ignored by the compat layer; the adapter adds click.
+- `subscribeClick`, `trackingMode` are ignored by the compat layer; the adapter adds click. The adapter's
+  time axis uses `tickMarkFormatter` and `localization.timeFormatter`; price-axis text is FerroChart's
+  (its `priceFormat.precision`, not the app's formatter), so grouping and language marks differ.
 
 ## Verification that works on this machine
 

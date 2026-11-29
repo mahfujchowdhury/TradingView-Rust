@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseTimeTicks, unitAt } from "../time-ticks";
+import { chooseAxisTicks, chooseTimeTicks, unitAt, unitOfWeight } from "../time-ticks";
 
 const at = (year: number, month: number, day: number, hour = 0) => Date.UTC(year, month - 1, day, hour) / 1000;
 const utc = (sec: number) => sec * 1000;
@@ -42,5 +42,60 @@ describe("chooseTimeTicks", () => {
 
   it("returns nothing without bars", () => {
     expect(chooseTimeTicks([], utc, { from: 0, to: 0 }, { maxTicks: 4, gap: 10, xOf: () => 0 })).toEqual([]);
+  });
+});
+
+const weightsOf = (times: number[]): number[] => {
+  const out = [0];
+  for (let i = 1; i < times.length; i++) {
+    const unit = unitAt(times[i - 1] * 1000, times[i] * 1000);
+    out.push(unit === "year" ? 70 : unit === "month" ? 60 : unit === "day" ? 50 : unit === "hour" ? 30 : unit === "minute" ? 20 : 0);
+  }
+  return out;
+};
+
+describe("unitOfWeight", () => {
+  it("maps the library's weights to calendar units", () => {
+    expect(unitOfWeight(70)).toBe("year");
+    expect(unitOfWeight(60)).toBe("month");
+    expect(unitOfWeight(50)).toBe("day");
+    expect(unitOfWeight(33)).toBe("hour");
+    expect(unitOfWeight(20)).toBe("minute");
+    expect(unitOfWeight(0)).toBeNull();
+  });
+});
+
+describe("chooseAxisTicks", () => {
+  it("labels the month starts of daily bars", () => {
+    const times: number[] = [];
+    for (let day = 0; day < 120; day++) times.push(at(2024, 1, 1) + day * 86_400);
+    const ticks = chooseAxisTicks(times, weightsOf(times), { maxTicks: 6, gap: 0, xOf: (i) => i * 10, widthOf: () => 10 });
+    expect(ticks.length).toBeGreaterThanOrEqual(3);
+    expect(ticks.length).toBeLessThanOrEqual(6);
+    for (const tick of ticks) {
+      expect(tick.unit).toBe("month");
+      expect(new Date(times[tick.index] * 1000).getUTCDate()).toBe(1);
+    }
+  });
+
+  it("thins every day when a month has more days than labels", () => {
+    const times = Array.from({ length: 20 }, (_, i) => at(2024, 1, 1) + i * 86_400);
+    const ticks = chooseAxisTicks(times, weightsOf(times), { maxTicks: 4, gap: 0, xOf: (i) => i * 10, widthOf: () => 4 });
+    expect(ticks.length).toBeLessThanOrEqual(4);
+    expect(ticks.every((t) => t.unit === "day")).toBe(true);
+  });
+
+  it("drops labels closer than the pixel gap", () => {
+    const times = Array.from({ length: 40 }, (_, i) => at(2024, 1, 1) + i * 3600);
+    const ticks = chooseAxisTicks(times, weightsOf(times), { maxTicks: 8, gap: 100, xOf: (i) => i * 10, widthOf: () => 10 });
+    const xs = ticks.map((t) => t.index * 10);
+    for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(100);
+  });
+
+  it("labels evenly spaced bars when no bar starts a unit", () => {
+    const times = Array.from({ length: 10 }, (_, i) => at(2024, 1, 1) + i);
+    const ticks = chooseAxisTicks(times, Array(10).fill(0), { maxTicks: 4, gap: 0, xOf: (i) => i * 20, widthOf: () => 4 });
+    expect(ticks.length).toBe(4);
+    expect(ticks.every((t) => t.unit === "minute")).toBe(true);
   });
 });

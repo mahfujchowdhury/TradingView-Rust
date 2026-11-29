@@ -16,6 +16,7 @@
 import * as base from "@ferrochart/core/lightweight-charts";
 import type { PluginCtx } from "@ferrochart/core";
 import { priceAxisArea, priceOfY, priceSamples, timeAxisArea, yOfPrice, type PriceSample, type Rect } from "./pane-geometry";
+import { chooseAxisTicks, unitAt, unitOfWeight, type TickUnit } from "./time-ticks";
 // The app's pane views take the old library's rendering target (a fancy-canvas
 // class) and pass it to their own draw helpers typed with it. The adapter hands
 // them an object with the same two scope methods.
@@ -69,6 +70,35 @@ export enum PriceScaleMode {
 export const MismatchDirection = { None: 0, NearestLeft: -1, NearestRight: 1 } as const;
 
 export const TrackingModeExitMode = { OnTouchEnd: 0, OnNextTap: 1 } as const;
+
+/** The axis formatter's tick kind for a bar that starts `unit` (TickMarkType). */
+const TYPE_OF_UNIT: Record<TickUnit, number> = { year: 0, month: 1, day: 2, hour: 3, minute: 3 };
+
+/** A LineStyle (library numbers) as a canvas dash pattern. */
+function crosshairDash(style: unknown): number[] {
+  switch (Number(style)) {
+    case 1: return [1, 1];
+    case 2: return [4, 4];
+    case 3: return [8, 8];
+    case 4: return [1, 3];
+    default: return [];
+  }
+}
+
+/** Text colour for a coloured plate (the crosshair's time label). */
+function textOnColor(color: string): string {
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
+  const rgb = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(color.trim());
+  let r = 0, g = 0, b = 0;
+  if (hex) {
+    const h = hex[1].length === 3 ? hex[1].replace(/./g, (c) => c + c) : hex[1];
+    r = parseInt(h.slice(0, 2), 16); g = parseInt(h.slice(2, 4), 16); b = parseInt(h.slice(4, 6), 16);
+  } else if (rgb) {
+    r = Number(rgb[1]); g = Number(rgb[2]); b = Number(rgb[3]);
+  }
+  return 0.199 * r + 0.687 * g + 0.114 * b < 150 ? "#ffffff" : "#000000";
+}
+
 
 /** Options every custom series view starts from. */
 export const customSeriesDefaultOptions = { priceLineVisible: false, lastValueVisible: false } as const;
@@ -411,12 +441,15 @@ type PrimitiveEntry = { primitive: ISeriesPrimitive<any>; pane: number };
 class ChartHost {
   private readonly canvas = document.createElement("canvas");
   private readonly ctx: CanvasRenderingContext2D;
+  /** The time-axis strip, drawn above FerroChart's canvas and below the overlay. */
+  private readonly axisCanvas = document.createElement("canvas");
+  private readonly axisCtx: CanvasRenderingContext2D;
   /** FerroChart's own canvas, which the adapter narrows to leave a price gutter. */
   private readonly chartCanvas: HTMLCanvasElement | null;
   private gutter = 0;
-  /** One overlay layer per FerroChart pane (pane id → layer id). */
+  /** One overlay layer per FerroChart pane (pane id â†’ layer id). */
   private readonly layers = new Map<number, number>();
-  /** Pane id → index, read outside a frame (the build callback may not ask FerroChart). */
+  /** Pane id â†’ index, read outside a frame (the build callback may not ask FerroChart). */
   private readonly paneOrder = new Map<number, number>();
   /** One transparent proxy element per pane, so `getHTMLElement` gives that pane's box. */
   private readonly paneEls = new Map<number, HTMLDivElement>();
@@ -443,12 +476,37 @@ class ChartHost {
   /** The last known price-scale options of each pane (read inside a build). */
   private readonly scaleOptions = new Map<number, Record<string, any>>();
 
+  /** The visible bars' times (logical index `axisTimes.from` first), for the tick labels. */
+  private axisTimes: { from: number; times: number[] } = { from: 0, times: [] };
+  /** Where the time-axis strip is, from the last frame. */
+  private axisStrip: { y: number; height: number } | null = null;
+  /** The axis behaviour the app passed to `createChartEx` (its zone weights). */
+  private axisBehavior: unknown = null;
+  /** The chart options, read again after each applyOptions (the app's formatters). */
+  private optionsSource: (() => Record<string, any>) | null = null;
+  private axisFrame: number | null = null;
+  /** The crosshair's time label (time in seconds, x in CSS px), from the last move. */
+  private crosshairAt: { time: number; x: number } | null = null;
+  /** A crosshair pinned by `setCrosshairPosition` (a synced chart, a report hover). */
+  private pinned: { time: number; price: number; pane: number } | null = null;
+  private rangeListener: (() => void) | null = null;
+
+
   constructor(
     private readonly el: HTMLElement,
     readonly chart: IChartApi,
   ) {
     if (getComputedStyle(el).position === "static") el.style.position = "relative";
     this.chartCanvas = el.querySelector("canvas");
+    Object.assign(this.axisCanvas.style, {
+      position: "absolute",
+      left: "0",
+      bottom: "0",
+      pointerEvents: "none",
+      display: "none",
+      width: "100%",
+      height: "20px",
+    });
     Object.assign(this.canvas.style, {
       position: "absolute",
       inset: "0",
@@ -457,9 +515,30 @@ class ChartHost {
       width: "100%",
       height: "100%",
     });
-    el.append(this.canvas);
+    // The axis strip sits above FerroChart's canvas (whose own labels it covers)
+    // and below the overlay, so the app's axis pane views draw over it.
+    el.append(this.axisCanvas, this.canvas);
     this.ctx = this.canvas.getContext("2d")!;
+    this.axisCtx = this.axisCanvas.getContext("2d")!;
     void chart.whenReady().then(() => this.register());
+  }
+
+  /** The app's options, read back by `readOptions` (its formatters live there). */
+  setOptionsSource(source: () => Record<string, any>): void {
+    this.optionsSource = source;
+  }
+
+  /** The horizontal scale behaviour the app passed to `createChartEx`. */
+  setTimeBehavior(behavior: unknown): void {
+    this.axisBehavior = behavior;
+  }
+
+  /** The crosshair's time and x (seconds, CSS px), from a crosshair move; null leaves. */
+  setCrosshair(time: number | null, x: number | null): void {
+    const next = time !== null && x !== null && Number.isFinite(time) && Number.isFinite(x) ? { time, x } : null;
+    if (next === this.crosshairAt || (next && this.crosshairAt && next.time === this.crosshairAt.time && next.x === this.crosshairAt.x)) return;
+    this.crosshairAt = next;
+    this.scheduleAxisDraw();
   }
 
   /** The plot of a pane in the last frame (the main pane by default). */
@@ -616,6 +695,174 @@ class ChartHost {
     return this.customs;
   }
 
+  /** The app changed options; redraw the time-axis strip on the next frame. */
+  axisChanged(): void {
+    this.scheduleAxisDraw();
+  }
+
+  /** Pins the crosshair at a time and price (the library's setCrosshairPosition). */
+  setPinned(time: number, price: number, pane: number): void {
+    this.pinned = { time, price, pane };
+    this.invalidate();
+  }
+
+  clearPinned(): void {
+    if (!this.pinned) return;
+    this.pinned = null;
+    this.invalidate();
+  }
+
+  /** The axis weights the app's horizontal scale behaviour writes (or UTC). */
+  private axisWeights(times: readonly number[]): number[] {
+    if (!times.length) return [];
+    const points = times.map((t) => ({ timeWeight: 0, originalTime: t }));
+    const behavior = this.axisBehavior as { fillWeightsForPoints?: (p: unknown[], start: number) => void } | null;
+    if (behavior && typeof behavior.fillWeightsForPoints === "function") {
+      try {
+        behavior.fillWeightsForPoints(points, 0);
+        if (points.some((p) => p.timeWeight > 0)) return points.map((p) => p.timeWeight);
+      } catch {
+        // A behaviour that needs more than times: fall back to UTC units.
+      }
+    }
+    const out = new Array<number>(times.length).fill(0);
+    for (let i = 1; i < times.length; i++) {
+      const unit = unitAt(times[i - 1] * 1000, times[i] * 1000);
+      out[i] = unit === "year" ? 70 : unit === "month" ? 60 : unit === "day" ? 50 : unit === "hour" ? 30 : unit === "minute" ? 20 : 0;
+    }
+    return out;
+  }
+
+  /** Redraws the time-axis strip on the next animation frame (cheap; no primitives). */
+  private scheduleAxisDraw(): void {
+    if (this.axisFrame !== null || typeof requestAnimationFrame === "undefined") return;
+    this.axisFrame = requestAnimationFrame(() => {
+      this.axisFrame = null;
+      this.drawAxis();
+    });
+  }
+
+  /**
+   * The app's own time axis: FerroChart has no formatter hook, so its labels
+   * are covered and the app's `tickMarkFormatter` (zone, language, format)
+   * draws the ticks, with `localization.timeFormatter` for the crosshair label.
+   */
+  private drawAxis(): void {
+    const options = this.optionsSource?.() ?? {};
+    const timeScale = options.timeScale ?? {};
+    const tickFormat = timeScale.tickMarkFormatter as ((t: unknown, type: number) => string) | undefined;
+    const timeFormat = options.localization?.timeFormatter as ((t: unknown) => string) | undefined;
+    const strip = this.axisStrip;
+    if (timeScale.visible === false || !strip || strip.height <= 0 || (!tickFormat && !timeFormat)) {
+      this.axisCanvas.style.display = "none";
+      return;
+    }
+    const background = options.layout?.background ?? {};
+    const base = background.type === "gradient" ? background.topColor : background.color;
+    if (!base || base === "transparent" || /^rgba\([^)]*,\s*0(?:\.0+)?\s*\)$/i.test(base)) {
+      // No opaque background to cover FerroChart's labels: leave them.
+      this.axisCanvas.style.display = "none";
+      return;
+    }
+    const width = this.el.clientWidth;
+    const height = Math.max(1, Math.round(strip.height));
+    const dpr = window.devicePixelRatio || 1;
+    this.axisCanvas.style.display = "block";
+    this.axisCanvas.style.top = `${Math.round(strip.y)}px`;
+    this.axisCanvas.style.height = `${height}px`;
+    if (this.axisCanvas.width !== Math.round(width * dpr) || this.axisCanvas.height !== Math.round(height * dpr)) {
+      this.axisCanvas.width = Math.round(width * dpr);
+      this.axisCanvas.height = Math.round(height * dpr);
+    }
+    const ctx = this.axisCtx;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    if (background.type === "gradient") {
+      const g = ctx.createLinearGradient(0, -strip.y, 0, this.el.clientHeight - strip.y);
+      g.addColorStop(0, background.topColor ?? base);
+      g.addColorStop(1, background.bottomColor ?? base);
+      ctx.fillStyle = g;
+    } else {
+      ctx.fillStyle = base;
+    }
+    ctx.fillRect(0, 0, width, height);
+    if (timeScale.borderColor) {
+      ctx.fillStyle = timeScale.borderColor;
+      ctx.fillRect(0, 0, width, 1);
+    }
+
+    const fontSize = Number.isFinite(options.layout?.fontSize) ? Number(options.layout.fontSize) : 12;
+    const family = options.layout?.fontFamily || "sans-serif";
+    ctx.font = `${fontSize}px ${family}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = options.layout?.textColor ?? "#b8b8b8";
+
+    const rect = this.paneRect(Math.max(0, this.paneCount - 1));
+    const left = rect?.x ?? 0;
+    const right = rect ? rect.x + rect.width : width;
+    const { from, times } = this.axisTimes;
+    const weights = this.axisWeights(times);
+    const units = weights.map((w) => unitOfWeight(w));
+    const texts = new Map<number, string>();
+    const textAt = (index: number, unit: TickUnit): string => {
+      const key = index * 8 + TYPE_OF_UNIT[unit];
+      const cached = texts.get(key);
+      if (cached !== undefined) return cached;
+      const text = String(tickFormat?.(times[index], TYPE_OF_UNIT[unit]) ?? "");
+      texts.set(key, text);
+      return text;
+    };
+    const xOf = (index: number): number | null => {
+      const x = this.chart.timeScale().logicalToCoordinate(from + index);
+      return x === null ? null : (x as number);
+    };
+    if (typeof tickFormat === "function" && times.length > 1) {
+      const maxTicks = Math.max(2, Math.min(8, Math.floor((right - left) / 80)));
+      const ticks = chooseAxisTicks(times, weights, {
+        maxTicks,
+        gap: 8,
+        xOf,
+        widthOf: (index) => ctx.measureText(textAt(index, units[index] ?? "day")).width,
+        left,
+        right,
+      });
+      const y = height / 2;
+      for (const tick of ticks) {
+        const text = textAt(tick.index, tick.unit);
+        const x = xOf(tick.index);
+        if (!text || x === null) continue;
+        ctx.fillText(text, x, y);
+      }
+    }
+
+    const at = this.pinned
+      ? (() => {
+          const time = this.pinned!.time;
+          let x = this.chart.timeScale().timeToCoordinate(time as base.Time);
+          if (x === null) {
+            const index = this.chart.timeScale().timeToIndex?.(time as base.Time, true);
+            if (index !== null && index !== undefined) x = this.chart.timeScale().logicalToCoordinate(index);
+          }
+          return x === null ? null : { time, x: x as number };
+        })()
+      : this.crosshairAt;
+    // Hiding the vertical crosshair (over a lollipop) hides its time label too;
+    // a pinned crosshair is the app's own and keeps its label.
+    const labelShown = !!this.pinned || options.crosshair?.vertLine?.visible !== false;
+    if (at && labelShown && typeof timeFormat === "function" && at.x >= left && at.x <= right) {
+      const text = String(timeFormat(at.time));
+      const bw = ctx.measureText(text).width + 12;
+      const bh = Math.max(12, height - 4);
+      const bx = Math.max(left, Math.min(right - bw, at.x - bw / 2));
+      const bg = options.crosshair?.vertLine?.labelBackgroundColor ?? "#363a45";
+      ctx.fillStyle = bg;
+      ctx.fillRect(bx, (height - bh) / 2, bw, bh);
+      ctx.fillStyle = textOnColor(bg);
+      ctx.fillText(text, bx + bw / 2, height / 2);
+    }
+  }
+
   invalidate(): void {
     // FerroChart refuses re-entrant calls: a primitive that asks for a redraw
     // while the frame is being built waits for the next one.
@@ -643,12 +890,40 @@ class ChartHost {
       // Prime the logical→x cache the build may read (0 and 1 are enough: uniform).
       this.chart.timeScale().logicalToCoordinate(0);
       this.chart.timeScale().logicalToCoordinate(1);
+      this.spacing = Math.max(0.01, fc.barSpacing);
       for (const entry of this.customs) {
         const first = entry.rows[0];
         entry.off = first ? fc.indexOfTime(first.time * 1000) ?? 0 : 0;
       }
+      this.refreshAxisTimes();
     } catch {
       // Busy: keep the previous frame's geometry.
+    }
+  }
+
+  /** The visible bars' times (logical indices), read outside a frame for the axis. */
+  private refreshAxisTimes(): void {
+    const fc = this.chart.ferrochart;
+    if (!fc) return;
+    try {
+      const data = fc.dataRange();
+      if (!data) {
+        this.axisTimes = { from: 0, times: [] };
+        return;
+      }
+      const view = fc.visibleLogicalRange();
+      const lo = Math.max(data.from, Math.floor(view.from) - 2);
+      const hi = Math.min(data.to, Math.ceil(view.to) + 2);
+      const times: number[] = [];
+      if (hi >= lo && hi - lo <= 5000) {
+        for (let i = lo; i <= hi; i++) {
+          const ms = fc.timeAtIndex(i);
+          if (ms !== null && Number.isFinite(ms)) times.push(ms / 1000);
+        }
+      }
+      this.axisTimes = { from: lo - data.from, times };
+    } catch {
+      // Busy: keep the previous times.
     }
   }
 
@@ -684,7 +959,15 @@ class ChartHost {
   }
 
   destroy(): void {
+    if (this.axisFrame !== null) cancelAnimationFrame(this.axisFrame);
+    this.axisFrame = null;
+    const fc = this.chart.ferrochart;
+    if (fc && this.rangeListener) {
+      try { fc.off("visibleRangeChanged", this.rangeListener); } catch { /* chart already gone */ }
+      this.rangeListener = null;
+    }
     this.canvas.remove();
+    this.axisCanvas.remove();
     for (const el of this.paneEls.values()) el.remove();
     this.paneEls.clear();
   }
@@ -697,8 +980,17 @@ class ChartHost {
     out.height = Math.round(this.el.clientHeight * dpr);
     const ctx = out.getContext("2d");
     if (ctx) {
+      const base = this.el.getBoundingClientRect();
       for (const canvas of Array.from(this.el.querySelectorAll("canvas"))) {
-        ctx.drawImage(canvas, 0, 0, Math.round(canvas.clientWidth * dpr), Math.round(canvas.clientHeight * dpr));
+        const r = canvas.getBoundingClientRect();
+        if (!(r.width > 0 && r.height > 0)) continue;
+        ctx.drawImage(
+          canvas,
+          Math.round((r.left - base.left) * dpr),
+          Math.round((r.top - base.top) * dpr),
+          Math.round(r.width * dpr),
+          Math.round(r.height * dpr),
+        );
       }
     }
     return out;
@@ -708,6 +1000,16 @@ class ChartHost {
     if (!this.ensureLayers()) {
       if (attempt < 120) requestAnimationFrame(() => this.register(attempt + 1));
       return;
+    }
+    // FerroChart's own pan/zoom changes the visible bars without going through
+    // `invalidate`: keep the axis times and labels current.
+    const fc = this.chart.ferrochart;
+    if (fc && !this.rangeListener) {
+      this.rangeListener = () => {
+        this.refreshGeometry();
+        this.scheduleAxisDraw();
+      };
+      try { fc.on("visibleRangeChanged", this.rangeListener); } catch { /* no events */ }
     }
     this.invalidate();
   }
@@ -756,6 +1058,11 @@ class ChartHost {
       const rect = { x: ctx.rect.x, y: ctx.rect.y, width: ctx.rect.width, height: ctx.rect.height };
       this.paneRects.set(paneIndex, rect);
       this.samples.set(paneIndex, priceSamples((y) => ctx.yToPrice(y), rect));
+      const bottom = rect.y + rect.height;
+      if (bottom >= this.plotHeight()) {
+        this.axisStrip = { y: bottom, height: Math.max(0, this.el.clientHeight - bottom) };
+        this.scheduleAxisDraw();
+      }
       this.paint(ctx, paneIndex);
     } finally {
       this.building = false;
@@ -823,13 +1130,23 @@ class ChartHost {
 
     const axis = priceAxisArea(ctx.rect, width);
     const axisDraw = axis ? axisTarget(axis) : null;
+    const panePrimitives = this.primitives.filter((entry) => entry.pane === paneIndex);
+    for (const entry of panePrimitives) entry.primitive.updateAllViews?.();
+    const drawPaneViews = (z: PrimitivePaneViewZOrder) => {
+      for (const entry of panePrimitives) {
+        for (const view of entry.primitive.paneViews?.() ?? []) {
+          if ((view.zOrder?.() ?? "normal") !== z) continue;
+          view.renderer()?.draw(target as unknown as CanvasRenderingTarget2D);
+        }
+      }
+    };
+    // The bottom views (session tints, the replay watermark) go first; the
+    // custom series is the chart's series, so it draws over them and under the
+    // normal and top views.
+    drawPaneViews("bottom");
 
-    for (const entry of [...this.primitives]) {
-      if (entry.pane !== paneIndex) continue;
-      const primitive = entry.primitive;
-      primitive.updateAllViews?.();
-      for (const view of primitive.paneViews?.() ?? []) view.renderer()?.draw(target as unknown as CanvasRenderingTarget2D);
-      for (const view of primitive.priceAxisPaneViews?.() ?? []) {
+    for (const entry of panePrimitives) {
+      for (const view of entry.primitive.priceAxisPaneViews?.() ?? []) {
         const renderer = "renderer" in view ? view.renderer() : null;
         if (renderer) {
           renderer.draw((axisDraw ?? target) as unknown as CanvasRenderingTarget2D);
@@ -841,7 +1158,7 @@ class ChartHost {
         const y = view.coordinate?.();
         if (!text || shown === false || y === null || y === undefined) continue;
         const color = (typeof view.textColor === "function" ? view.textColor() : view.textColor) ?? "#b8b8b8";
-        const back = typeof view.backColor === "function" ? view.backColor() : view.backColor;
+        const back = (typeof view.backColor === "function" ? view.backColor() : view.backColor) ?? "";
         const aw = axis?.width ?? width;
         (axisDraw ?? target).useMediaCoordinateSpace(({ context }) => {
           context.font = "12px -apple-system, \"Trebuchet MS\", sans-serif";
@@ -901,12 +1218,65 @@ class ChartHost {
         return y === null ? null : y - ctx.rect.y;
       });
     }
+    drawPaneViews("normal");
+    drawPaneViews("top");
+
+    // A crosshair pinned by `setCrosshairPosition` (crosshair sync, report
+    // hovers): the same lines the library draws, without a pointer event.
+    const pinned = this.pinned;
+    if (pinned) {
+      const cross = (this.optionsSource?.() ?? {}).crosshair ?? {};
+      const x = ctx.timeToX(pinned.time * 1000);
+      if (x !== null) {
+        const line = cross.vertLine ?? {};
+        const color = line.color ?? "#9598a1";
+        const width = Math.max(1, Math.min(4, Number(line.width ?? 1)));
+        const dash = crosshairDash(line.style);
+        target.useMediaCoordinateSpace(({ context, mediaSize }) => {
+          context.save();
+          context.strokeStyle = color;
+          context.lineWidth = width;
+          context.setLineDash(dash);
+          const lx = Math.round(x - ctx.rect.x) + 0.5;
+          context.beginPath();
+          context.moveTo(lx, 0);
+          context.lineTo(lx, mediaSize.height);
+          context.stroke();
+          context.restore();
+        });
+      }
+      if (pinned.pane === paneIndex) {
+        const y = ctx.priceToY(pinned.price);
+        if (y !== null) {
+          const line = cross.horzLine ?? {};
+          const color = line.color ?? "#9598a1";
+          const width = Math.max(1, Math.min(4, Number(line.width ?? 1)));
+          const dash = crosshairDash(line.style);
+          target.useMediaCoordinateSpace(({ context, mediaSize }) => {
+            context.save();
+            context.strokeStyle = color;
+            context.lineWidth = width;
+            context.setLineDash(dash);
+            const ly = Math.round(y - ctx.rect.y) + 0.5;
+            context.beginPath();
+            context.moveTo(0, ly);
+            context.lineTo(mediaSize.width, ly);
+            context.stroke();
+            context.restore();
+          });
+        }
+      }
+    }
 
     // Time-axis views belong to the shared strip below the bottom pane. Draw
     // every pane's once, with that strip's own origin and size.
     if (paneIndex === this.paneCount - 1) {
       const strip = timeAxisArea(ctx.rect, height);
       if (strip) {
+        // The strip is outside every pane's band: clear it here so a label
+        // that moved or went away does not stay painted.
+        this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+        this.ctx.clearRect(0, Math.floor(strip.y * dpr), this.canvas.width, Math.ceil(strip.height * dpr));
         const timeDraw = axisTarget(strip);
         for (const entry of [...this.primitives]) {
           for (const view of entry.primitive.timeAxisPaneViews?.() ?? []) view.renderer()?.draw(timeDraw as unknown as CanvasRenderingTarget2D);
@@ -986,6 +1356,21 @@ class PriceFormatter {
   format(price: number): string {
     return this.formatPrice(price);
   }
+}
+
+/**
+ * The app's price format is a custom formatter plus `minMove`; FerroChart only
+ * reads `precision`, so a type-axis would guess its decimals. Pass the tick
+ * size's decimals through (the formatter stays, for the app's own labels).
+ */
+function withPricePrecision(options: SeriesOptions | undefined): SeriesOptions | undefined {
+  const pf = (options as unknown as { priceFormat?: { type?: string; precision?: number; minMove?: number } })?.priceFormat;
+  if (!pf || pf.type !== "custom" || typeof pf.precision === "number") return options;
+  const move = pf.minMove;
+  if (typeof move !== "number" || !(move > 0) || !Number.isFinite(move)) return options;
+  let digits = 0;
+  while (digits < 12 && Math.abs(Math.round(move * 10 ** digits) / 10 ** digits - move) > Math.abs(move) * 1e-9) digits++;
+  return { ...options, priceFormat: { ...pf, precision: digits } } as SeriesOptions;
 }
 
 function extendSeries<T extends base.SeriesType>(
@@ -1125,7 +1510,7 @@ function extendSeries<T extends base.SeriesType>(
         hidden = !options.visible;
         send();
       }
-      baseApplyOptions(options);
+      baseApplyOptions(withPricePrecision(options) ?? options);
       host.invalidate();
     },
     getPane() {
@@ -1237,6 +1622,31 @@ function toSeconds(time: base.Time): number {
   return Math.floor(Date.UTC(time.year, time.month - 1, time.day) / 1000);
 }
 
+/** The bar the library's `timeToIndex(time, true)` lands on: the first bar at
+ *  or after `ms` (the last bar past the data). */
+function nearestTimeIndex(
+  fc: { dataRange(): { from: number; to: number } | null; timeAtIndex(index: number): number | null },
+  ms: number,
+): number | null {
+  const range = fc.dataRange();
+  if (!range) return null;
+  let lo = range.from;
+  let hi = range.to;
+  const loTime = fc.timeAtIndex(lo);
+  const hiTime = fc.timeAtIndex(hi);
+  if (loTime === null || hiTime === null) return null;
+  if (ms <= loTime) return lo;
+  if (ms > hiTime) return hi;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    const t = fc.timeAtIndex(mid);
+    if (t === null) return null;
+    if (t < ms) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 /** FerroChart draws its logo on canvases of 320x160 CSS px and up unless told
  *  otherwise; every chart here asks for none, so the page keeps its design. */
 export async function hideAttribution(chart: {
@@ -1247,7 +1657,7 @@ export async function hideAttribution(chart: {
   chart.ferrochart?.setAttributionLogo(false);
 }
 
-export function createChart(container: HTMLElement | string, options?: base.ChartOptions): IChartApi {
+export function createChart(container: HTMLElement | string, options?: base.ChartOptions, behavior?: unknown): IChartApi {
   const el = typeof container === "string" ? document.getElementById(container) : container;
   if (!el) throw new Error(`chart container '${container}' not found`);
   // FerroChart has one price axis; a left-placed scale must still draw it.
@@ -1263,6 +1673,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
   const chart = base.createChart(el, createOptions) as unknown as IChartApi;
   if (options?.layout?.attributionLogo === false) void hideAttribution(chart);
   const host = new ChartHost(el, chart);
+  host.setTimeBehavior(behavior);
   const baseAddSeries = chart.addSeries.bind(chart) as unknown as (
     def: unknown,
     o?: unknown,
@@ -1273,6 +1684,10 @@ export function createChart(container: HTMLElement | string, options?: base.Char
   const sizeHandlers = new Set<(size: { width: number; height: number }) => void>();
   const series: ISeriesApi[] = [];
   const seriesPane = new Map<ISeriesApi, number>();
+  /** Panes made by `addSeries(..., paneIndex)`, which the library gives half a pane. */
+  const autoPanes = new Set<number>();
+  /** Pane indices the app made itself with `addPane`. */
+  const explicitPanes = new Set<number>([0]);
 
   const paneOf = (s: ISeriesApi) => {
     try { return s.getPane().paneIndex(); } catch { return seriesPane.get(s) ?? 0; }
@@ -1326,6 +1741,8 @@ export function createChart(container: HTMLElement | string, options?: base.Char
 
   const crosshairHandlers = new Set<(param: MouseEventParams<base.Time>) => void>();
   (chart as unknown as { subscribeCrosshairMove(h: (p: MouseEventParams<base.Time>) => void): void }).subscribeCrosshairMove((param) => {
+    // The time-axis label follows the pointer (the axis strip redraws alone).
+    host.setCrosshair(typeof param.time === "number" ? param.time : null, param.point?.x ?? null);
     enrich(param);
     for (const handler of [...crosshairHandlers]) handler(param);
   });
@@ -1371,6 +1788,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
     return optionsCache;
   };
   readOptions();
+  host.setOptionsSource(readOptions);
   const baseRemoveSeries = chart.removeSeries.bind(chart);
   const baseRemove = chart.remove.bind(chart);
   const sizeObserver =
@@ -1387,6 +1805,9 @@ export function createChart(container: HTMLElement | string, options?: base.Char
   const baseLogicalToCoordinate = timeScale.logicalToCoordinate.bind(timeScale);
   Object.assign(timeScale, {
     height: () => (chart.options().timeScale?.visible === false ? 0 : host.timeAxisHeight()),
+    // The plot's width (the library excludes the price scales); the compat
+    // layer answered with the whole canvas, which put overlays over the axis.
+    width: () => host.paneRect(0)?.width ?? host.paneSize(0).width,
     getVisibleLogicalRange: () => (host.isBuilding() ? host.logicalRange() : baseVisibleLogicalRange()),
     logicalToCoordinate: (logical: base.Logical) => {
       if (host.isBuilding()) return host.logicalToX(logical);
@@ -1407,13 +1828,16 @@ export function createChart(container: HTMLElement | string, options?: base.Char
     },
     // The app maps a time to its logical index (drawings, crosshair lock);
     // outside a frame the chart API answers, null while it is busy.
-    timeToIndex: (time: base.Time, _findNearest?: boolean) => {
+    timeToIndex: (time: base.Time, findNearest?: boolean) => {
       if (host.isBuilding()) return null;
       const fc = chart.ferrochart;
-      const index = fc?.indexOfTime(toSeconds(time) * 1000);
+      if (!fc) return null;
+      const ms = toSeconds(time) * 1000;
+      let index = fc.indexOfTime(ms);
+      if ((index === null || index === undefined) && findNearest) index = nearestTimeIndex(fc, ms);
       if (index === null || index === undefined) return null;
       // Logical indices count from the first bar of all series (the compat layer's convention).
-      return index - (fc?.dataRange()?.from ?? 0);
+      return index - (fc.dataRange()?.from ?? 0);
     },
     subscribeSizeChange: (handler: (size: { width: number; height: number }) => void) => {
       if (!sizeHandlers.size) sizeObserver?.observe(el);
@@ -1499,6 +1923,22 @@ export function createChart(container: HTMLElement | string, options?: base.Char
     return h;
   }
 
+  // Panes queued before the chart was ready (a series named a pane not made
+  // with addPane): give them the library's half-pane share.
+  void chart
+    .whenReady()
+    .then(() => {
+      const fc = chart.ferrochart;
+      if (!fc) return;
+      for (const index of autoPanes) {
+        const id = fc.panes()[index];
+        if (id !== undefined) fc.setPaneStretch(id, 0.5);
+      }
+      autoPanes.clear();
+      host.invalidate();
+    })
+    .catch(() => {});
+
   return Object.assign(chart, {
     chartElement: () => el,
     applyOptions: (o: base.ChartOptions) => {
@@ -1513,6 +1953,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       }
       optionsCache = null;
       readOptions();
+      host.axisChanged();
     },
     paneSize: (index?: number) => {
       const time = chart.options().timeScale?.visible === false ? 0 : host.timeAxisHeight();
@@ -1536,11 +1977,15 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       const fc = chart.ferrochart;
       if (!fc) {
         pendingPanes++;
-        return fallbackCount() - 1;
+        const index = fallbackCount() - 1;
+        explicitPanes.add(index);
+        return index;
       }
       const id = fc.addPane();
       host.invalidate();
-      return Math.max(0, fc.panes().indexOf(id));
+      const index = Math.max(0, fc.panes().indexOf(id));
+      explicitPanes.add(index);
+      return index;
     },
     // shortcut: FerroChart cannot reorder panes; the swap only changes the app's bookkeeping.
     swapPanes: () => {},
@@ -1558,16 +2003,35 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       // on a pane of its own; the app names the pane instead, so the id is kept
       // in the options only (overlay scales have no FerroChart equivalent).
       const create = o && o.priceScaleId !== undefined && o.priceScaleId !== "right" ? { ...o, priceScaleId: undefined } : o;
-      const extended = extendSeries(baseAddSeries(def, create, pane), chart, host, pane ?? 0, o?.visible === false);
+      const withFormat = withPricePrecision(create as SeriesOptions | undefined);
+      const fc = chart.ferrochart;
+      const before = fc?.panes().length ?? 0;
+      const extended = extendSeries(baseAddSeries(def, withFormat as typeof create, pane), chart, host, pane ?? 0, o?.visible === false);
       if (o?.priceScaleId !== undefined && o.priceScaleId !== "right") extended.applyOptions({ priceScaleId: o.priceScaleId });
+      if (pane !== undefined && pane > 0) {
+        if (!fc) {
+          if (!explicitPanes.has(pane)) autoPanes.add(pane);
+        } else if (pane >= before) {
+          // The library's own panes made for a new series take half a pane's
+          // height (the compat layer's were equal); keep its proportions.
+          const id = fc.panes()[pane];
+          if (id !== undefined) fc.setPaneStretch(id, 0.5);
+        }
+      }
       series.push(extended);
       seriesPane.set(extended, pane ?? 0);
       return extended;
     },
-    // shortcut: a pinned crosshair (MarginChart's marker hover) draws no line on
-    // FerroChart; the tooltip still shows. Implement when FerroChart exposes it.
-    setCrosshairPosition: () => {},
-    clearCrosshairPosition: () => {},
+    // A pinned crosshair (MarginChart's marker hover, crosshair sync between
+    // charts): the adapter draws its lines on the overlay.
+    setCrosshairPosition: (price: number, time: base.Time, s?: ISeriesApi) => {
+      const target = s ?? series[0];
+      if (!target) return;
+      let pane = seriesPane.get(target) ?? 0;
+      try { pane = target.getPane().paneIndex(); } catch { /* not laid out */ }
+      host.setPinned(toSeconds(time), price, pane);
+    },
+    clearCrosshairPosition: () => host.clearPinned(),
     // Phase 3 of docs/ferro-migration.md: the custom series draws itself on the
     // overlay; its price columns live in transparent line series, which is what
     // scales the pane (FerroChart scales from series data).
@@ -1602,6 +2066,16 @@ export function createChart(container: HTMLElement | string, options?: base.Char
         if (!carrier) return;
         for (const line of lines) line.handle ??= carrier.createPriceLine(line.options);
       };
+      // Markers have no custom-series series to sit on: the first price column
+      // (a transparent line at the same times) carries them.
+      let markerApi: base.ISeriesMarkersPluginApi | null = null;
+      let markerList: base.SeriesMarker[] = [];
+      const applyMarkers = () => {
+        const carrier = columns[0];
+        if (!carrier) return;
+        if (!markerApi) markerApi = base.createSeriesMarkers(carrier as unknown as base.ISeriesApi, markerList);
+        else markerApi.setMarkers(markerList);
+      };
 
       // shortcut: the columns are rebuilt whole on every change; update them bar
       // by bar when a live custom chart needs it.
@@ -1627,6 +2101,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
           );
         }
         applyLines();
+        applyMarkers();
       };
       const changed = () => {
         entry.pane = paneNow();
@@ -1700,8 +2175,11 @@ export function createChart(container: HTMLElement | string, options?: base.Char
           const [removed] = lines.splice(i, 1);
           if (removed.handle) columns[0]?.removePriceLine(removed.handle);
         },
-        setMarkers: () => {},
-        markers: () => [],
+        setMarkers(list: base.SeriesMarker[]) {
+          markerList = list.slice();
+          applyMarkers();
+        },
+        markers: () => markerList,
         setSeriesOrder: () => {},
         attachPrimitive(primitive: ISeriesPrimitive<any>) {
           primitives.add(primitive);
@@ -1725,7 +2203,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       seriesPane.set(entry.api, paneIndex);
       host.addCustom(entry);
       // `removeSeries` finds the view and its price columns here.
-      (api as any).__custom = { entry, columns, primitives };
+      (api as any).__custom = { entry, columns, primitives, dispose: () => markerApi?.detach?.() };
       return api as unknown as ISeriesApi<"Custom">;
     },
     priceScale: (id?: string, pane?: number) => extendPriceScale(basePriceScale(id, pane), chart, host, pane ?? 0, id),
@@ -1733,9 +2211,15 @@ export function createChart(container: HTMLElement | string, options?: base.Char
     options: () => readOptions(),
     removeSeries: (s: ISeriesApi) => {
       const custom = (s as any).__custom as
-        | { entry: CustomEntry; columns: base.ISeriesApi<base.SeriesType>[]; primitives: Set<ISeriesPrimitive<any>> }
+        | {
+            entry: CustomEntry;
+            columns: base.ISeriesApi<base.SeriesType>[];
+            primitives: Set<ISeriesPrimitive<any>>;
+            dispose?: () => void;
+          }
         | undefined;
       if (custom) {
+        custom.dispose?.();
         for (const primitive of custom.primitives) {
           primitive.detached?.();
           host.remove(primitive);
@@ -1802,8 +2286,8 @@ export function createSeriesMarkers(
 }
 
 /** The chart the custom series draw on (the horizontal scale is the adapter's). */
-export function createChartEx(container: HTMLElement | string, _behavior: unknown, options?: base.ChartOptions): IChartApi {
-  return createChart(container, options);
+export function createChartEx(container: HTMLElement | string, behavior: unknown, options?: base.ChartOptions): IChartApi {
+  return createChart(container, options, behavior);
 }
 
 /** A watermark over a pane: kept as a no-op until the overlay draws it. */

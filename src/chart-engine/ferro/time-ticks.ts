@@ -96,3 +96,102 @@ function thin(list: TimeTick[], max: number): TimeTick[] {
   for (let k = 0; k < max; k++) out.push(list[Math.round((k * (list.length - 1)) / (max - 1))]);
   return out;
 }
+
+// ---------------------------------------------------------------- weighted ticks
+
+/**
+ * The library's tick weights, as the app's horizontal scale behaviour writes
+ * them (`zoned-time-scale.ts`): year 70, month 60, day 50, hour 30, minute 20.
+ */
+export function unitOfWeight(weight: number): TickUnit | null {
+  if (!(weight > 0)) return null;
+  if (weight >= 70) return "year";
+  if (weight >= 60) return "month";
+  if (weight >= 50) return "day";
+  if (weight >= 30) return "hour";
+  return "minute";
+}
+
+export type AxisTickFit = {
+  /** Most labels the axis may show. */
+  maxTicks: number;
+  /** Closest two labels may be, CSS px. */
+  gap: number;
+  /** x (CSS px) of a bar, or null when it is not placeable. */
+  xOf: (index: number) => number | null;
+  /** Width (CSS px) of the label at `index`. */
+  widthOf: (index: number) => number;
+  /** Left and right edges of the plot, CSS px. */
+  left?: number;
+  right?: number;
+};
+
+/**
+ * The axis labels of a chart that has no axis formatter hook: the bars whose
+ * weight starts a calendar unit, strongest (year, month, day…) first when they
+ * do not all fit, thinned to a pixel gap. `weights[i]` is the weight of bar
+ * `i`, 0 for a bar inside a unit (see `unitOfWeight`).
+ */
+export function chooseAxisTicks(
+  times: readonly number[],
+  weights: readonly number[],
+  fit: AxisTickFit,
+): TimeTick[] {
+  const count = Math.min(times.length, weights.length);
+  if (count === 0) return [];
+  const candidates: (TimeTick & { weight: number })[] = [];
+  for (let i = 0; i < count; i++) {
+    const unit = unitOfWeight(weights[i]);
+    if (unit) candidates.push({ index: i, unit, weight: weights[i] });
+  }
+
+  let chosen: TimeTick[];
+  if (candidates.length) {
+    // The coarsest unit with at least two boundaries that still fits, so the
+    // axis reads "Feb, Mar, Apr" rather than every day.
+    const levels = [...new Set(candidates.map((c) => c.weight))].sort((a, b) => b - a);
+    let picked: (TimeTick & { weight: number })[] | null = null;
+    for (const level of levels) {
+      const same = candidates.filter((c) => c.weight >= level);
+      if (same.length >= 2 && same.length <= fit.maxTicks) {
+        picked = same;
+        break;
+      }
+    }
+    if (!picked) {
+      picked = candidates.filter((c) => c.weight >= levels[0]);
+      if (picked.length < 2) picked = candidates;
+    }
+    chosen = picked.length > fit.maxTicks ? thin(picked, fit.maxTicks) : picked;
+  } else {
+    chosen = fallbackTicks(times, fit.maxTicks);
+  }
+
+  const out: TimeTick[] = [];
+  let lastRight = -Infinity;
+  for (const tick of chosen) {
+    const x = fit.xOf(tick.index);
+    if (x === null || !Number.isFinite(x)) continue;
+    const half = fit.widthOf(tick.index) / 2;
+    const left = x - half;
+    const right = x + half;
+    if (fit.left !== undefined && left < fit.left + 1) continue;
+    if (fit.right !== undefined && right > fit.right - 1) continue;
+    if (left < lastRight + fit.gap) continue;
+    out.push({ index: tick.index, unit: tick.unit });
+    lastRight = right;
+  }
+  return out;
+}
+
+/** Evenly spaced labels when no bar starts a unit (second bars, one day of ticks). */
+function fallbackTicks(times: readonly number[], max: number): TimeTick[] {
+  const count = times.length;
+  if (count === 0) return [];
+  const step = count > 1 ? (times[count - 1] - times[0]) / (count - 1) : 0;
+  const unit: TickUnit = step >= 86_400 ? "day" : "minute";
+  const n = Math.min(count, Math.max(2, max));
+  const out: TimeTick[] = [];
+  for (let k = 0; k < n; k++) out.push({ index: Math.round((k * (count - 1)) / Math.max(1, n - 1)), unit });
+  return out;
+}
