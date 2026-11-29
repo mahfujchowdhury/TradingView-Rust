@@ -441,7 +441,6 @@ export function ChartView(props: ChartViewProps) {
       if (!cx.chart) return;
       cx.hostW = host.clientWidth;
       cx.hostH = host.clientHeight;
-      console.log(`[resize] hostW=${host.clientWidth} hostH=${host.clientHeight} raw=${cx.raw.length}`);
       cx.chart.applyOptions({
         width: host.clientWidth,
         height: host.clientHeight,

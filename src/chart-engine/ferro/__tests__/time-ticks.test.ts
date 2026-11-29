@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseAxisTicks, chooseTimeTicks, unitAt, unitOfWeight } from "../time-ticks";
+import { chooseAxisTicks, chooseTimeTicks, tickMarkTypeOfWeight, unitAt, unitOfWeight } from "../time-ticks";
 
 const at = (year: number, month: number, day: number, hour = 0) => Date.UTC(year, month - 1, day, hour) / 1000;
 const utc = (sec: number) => sec * 1000;
@@ -62,6 +62,25 @@ describe("unitOfWeight", () => {
     expect(unitOfWeight(33)).toBe("hour");
     expect(unitOfWeight(20)).toBe("minute");
     expect(unitOfWeight(0)).toBeNull();
+  });
+});
+
+describe("tickMarkTypeOfWeight", () => {
+  it("reads a second bar as a time with seconds when the axis shows them", () => {
+    expect(tickMarkTypeOfWeight(10, true, true)).toBe(4);
+    expect(tickMarkTypeOfWeight(10, true, false)).toBe(3);
+    expect(tickMarkTypeOfWeight(20, true, true)).toBe(3);
+  });
+
+  it("falls back to the day when the axis does not show times", () => {
+    expect(tickMarkTypeOfWeight(10, false, true)).toBe(2);
+    expect(tickMarkTypeOfWeight(30, false, false)).toBe(2);
+  });
+
+  it("keeps the calendar units", () => {
+    expect(tickMarkTypeOfWeight(50, true, true)).toBe(2);
+    expect(tickMarkTypeOfWeight(60, true, true)).toBe(1);
+    expect(tickMarkTypeOfWeight(70, true, true)).toBe(0);
   });
 });
 

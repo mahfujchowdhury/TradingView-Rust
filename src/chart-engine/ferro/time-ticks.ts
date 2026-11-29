@@ -112,6 +112,21 @@ export function unitOfWeight(weight: number): TickUnit | null {
   return "minute";
 }
 
+/**
+ * The old library's tick kind (TickMarkType) for a bar weight, given the axis
+ * settings: seconds read as a time with seconds when the chart shows them, any
+ * intraday bar as a time when the axis shows times and as a day otherwise. The
+ * weight alone cannot tell a second from a minute, so the axis options decide.
+ */
+export function tickMarkTypeOfWeight(weight: number, timeVisible: boolean, secondsVisible: boolean): number {
+  if (weight >= 70) return 0;
+  if (weight >= 60) return 1;
+  if (weight >= 50) return 2;
+  if (!(weight > 0)) return 2;
+  if (!timeVisible) return 2;
+  return secondsVisible && weight <= 10 ? 4 : 3;
+}
+
 export type AxisTickFit = {
   /** Most labels the axis may show. */
   maxTicks: number;

@@ -16,7 +16,7 @@
 import * as base from "@ferrochart/core/lightweight-charts";
 import type { PluginCtx } from "@ferrochart/core";
 import { priceAxisArea, priceOfY, priceSamples, timeAxisArea, yOfPrice, type PriceSample, type Rect } from "./pane-geometry";
-import { chooseAxisTicks, unitAt, unitOfWeight, type TickUnit } from "./time-ticks";
+import { chooseAxisTicks, tickMarkTypeOfWeight, unitAt } from "./time-ticks";
 // The app's pane views take the old library's rendering target (a fancy-canvas
 // class) and pass it to their own draw helpers typed with it. The adapter hands
 // them an object with the same two scope methods.
@@ -71,8 +71,9 @@ export const MismatchDirection = { None: 0, NearestLeft: -1, NearestRight: 1 } a
 
 export const TrackingModeExitMode = { OnTouchEnd: 0, OnNextTap: 1 } as const;
 
-/** The axis formatter's tick kind for a bar that starts `unit` (TickMarkType). */
-const TYPE_OF_UNIT: Record<TickUnit, number> = { year: 0, month: 1, day: 2, hour: 3, minute: 3 };
+/** Smallest bar spacing the app measures with, when the time scale options are
+ *  read back (the chart library's default). FerroChart has no such option. */
+const MIN_BAR_SPACING = 0.5;
 
 /** A LineStyle (library numbers) as a canvas dash pattern. */
 function crosshairDash(style: unknown): number[] {
@@ -803,13 +804,20 @@ class ChartHost {
     const right = rect ? rect.x + rect.width : width;
     const { from, times } = this.axisTimes;
     const weights = this.axisWeights(times);
-    const units = weights.map((w) => unitOfWeight(w));
+    // The library's own tick kinds: a second bar reads as a time with seconds
+    // when the axis shows them, any intraday weight as a time when it shows
+    // times and as a day otherwise. The weights alone cannot tell a second from
+    // a minute, so the axis options decide.
+    const timeVisible = timeScale.timeVisible === true;
+    const secondsVisible = timeScale.secondsVisible === true;
+    const types = weights.map((w) => tickMarkTypeOfWeight(w, timeVisible, secondsVisible));
     const texts = new Map<number, string>();
-    const textAt = (index: number, unit: TickUnit): string => {
-      const key = index * 8 + TYPE_OF_UNIT[unit];
+    const textAt = (index: number): string => {
+      const type = types[index] ?? 2;
+      const key = index * 8 + type;
       const cached = texts.get(key);
       if (cached !== undefined) return cached;
-      const text = String(tickFormat?.(times[index], TYPE_OF_UNIT[unit]) ?? "");
+      const text = String(tickFormat?.(times[index], type) ?? "");
       texts.set(key, text);
       return text;
     };
@@ -823,13 +831,13 @@ class ChartHost {
         maxTicks,
         gap: 8,
         xOf,
-        widthOf: (index) => ctx.measureText(textAt(index, units[index] ?? "day")).width,
+        widthOf: (index) => ctx.measureText(textAt(index)).width,
         left,
         right,
       });
       const y = height / 2;
       for (const tick of ticks) {
-        const text = textAt(tick.index, tick.unit);
+        const text = textAt(tick.index);
         const x = xOf(tick.index);
         if (!text || x === null) continue;
         ctx.fillText(text, x, y);
@@ -940,6 +948,13 @@ class ChartHost {
   /** The visible logical range of the last frame (the chart API refuses calls while building). */
   logicalRange(): { from: number; to: number } | null {
     return this.logical;
+  }
+
+  /** Time (UTC seconds) of a logical index from the last axis read, or null
+   *  when it is outside the cached visible bars. */
+  timeAtLogical(logical: number): number | null {
+    const i = Math.round(logical) - this.axisTimes.from;
+    return i >= 0 && i < this.axisTimes.times.length ? this.axisTimes.times[i] : null;
   }
 
   /** x of a logical index from the cached 0/1 positions (the bar spacing is uniform). */
@@ -1264,6 +1279,34 @@ class ChartHost {
             context.stroke();
             context.restore();
           });
+          // The price-axis label the library shows for a pinned crosshair:
+          // the pointer is not over the chart, so FerroChart draws none.
+          if (axisDraw && line.visible !== false && line.labelVisible !== false) {
+            let text: string;
+            try {
+              text = ctx.formatPrice(pinned.price);
+            } catch {
+              text = String(pinned.price);
+            }
+            const options = this.optionsSource?.() ?? {};
+            const fontSize = Number.isFinite(options.layout?.fontSize) ? Number(options.layout.fontSize) : 12;
+            const family = options.layout?.fontFamily || "sans-serif";
+            const bg = line.labelBackgroundColor ?? "#363a45";
+            const fg = textOnColor(bg);
+            axisDraw.useMediaCoordinateSpace(({ context, mediaSize }) => {
+              const plate = Math.min(mediaSize.height, Math.max(16, fontSize + 6));
+              const top = Math.max(0, Math.min(mediaSize.height - plate, y - ctx.rect.y - plate / 2));
+              context.save();
+              context.fillStyle = bg;
+              context.fillRect(0, top, mediaSize.width, plate);
+              context.fillStyle = fg;
+              context.font = `${fontSize}px ${family}`;
+              context.textAlign = "center";
+              context.textBaseline = "middle";
+              context.fillText(text, mediaSize.width / 2, top + plate / 2 + 0.5);
+              context.restore();
+            });
+          }
         }
       }
     }
@@ -1311,8 +1354,22 @@ function extendPriceScale(scale: base.IPriceScaleApi, chart: IChartApi, host: Ch
   const paneId = () => (chart.ferrochart?.panes() ?? [])[pane];
   const baseApplyOptions = scale.applyOptions.bind(scale);
   const baseOptions = scale.options.bind(scale);
+  /** Which price axes the app has visible (`options()` gives the merged ones). */
+  const sides = () => {
+    const o = chart.options() as { leftPriceScale?: { visible?: boolean }; rightPriceScale?: { visible?: boolean } };
+    return { left: o.leftPriceScale?.visible === true, right: o.rightPriceScale?.visible !== false };
+  };
   return Object.assign(scale, {
-    width: () => host.priceScaleWidth(),
+    // The library answers 0 for a side whose scale is hidden, which the app
+    // relies on to place the legend, hit-test the axes and offset the pointer.
+    // FerroChart draws one axis (on the right) for the whole chart; a left
+    // placement keeps it there, so both sides may report the same width.
+    width() {
+      const w = host.priceScaleWidth();
+      if (id === "left") return sides().left ? w : 0;
+      if (id === "right") return sides().right ? w : 0;
+      return w;
+    },
     getVisibleRange() {
       if (host.isBuilding()) return host.visibleRange(pane);
       const s = chart.ferrochart?.priceScale(paneId());
@@ -1473,6 +1530,17 @@ function extendSeries<T extends base.SeriesType>(
       : { time: (bar as unknown as { time: base.Time }).time };
   const whitespace = (bars: unknown) => (Array.isArray(bars) ? bars.map(gap) : bars);
   const send = () => setData(hidden || ownScale ? whitespace(data) : data);
+  /** First item whose time is at or after `sec` (the items are time-ordered). */
+  const lowerTime = (items: readonly { time?: base.Time }[], sec: number): number => {
+    let lo = 0;
+    let hi = items.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (toSeconds(items[mid].time as base.Time) < sec) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
 
   internals.setData = (bars: unknown) => {
     data.length = 0;
@@ -1482,9 +1550,30 @@ function extendSeries<T extends base.SeriesType>(
     host.invalidate();
   };
   internals.update = (bar: unknown) => {
-    if (bar && typeof bar === "object" && "time" in bar) data.push(bar);
-    if (hidden || ownScale) send();
-    else update(bar);
+    if (!bar || typeof bar !== "object" || !("time" in bar)) return;
+    // The library replaces the last bar when the time is the same and appends
+    // when it is newer; the local copy must do the same or the duplicate times
+    // shift dataByIndex and the whitespace data of hidden series.
+    const time = toSeconds((bar as { time: base.Time }).time);
+    const last = data[data.length - 1] as { time?: base.Time } | undefined;
+    if (!last || last.time === undefined) data.push(bar);
+    else {
+      const lastTime = toSeconds(last.time);
+      if (time > lastTime) data.push(bar);
+      else if (time === lastTime) data[data.length - 1] = bar;
+      else {
+        const at = data.findIndex((d) => toSeconds((d as { time: base.Time }).time) === time);
+        if (at >= 0) data[at] = bar;
+        else {
+          data.push(bar);
+          data.sort((a, b) => toSeconds((a as { time: base.Time }).time) - toSeconds((b as { time: base.Time }).time));
+        }
+      }
+    }
+    // A hidden series (or a histogram on its own hidden scale) keeps its values
+    // off FerroChart but its time on the axis: one whitespace bar updates the
+    // series in place instead of sending its whole history again.
+    update(hidden || ownScale ? gap(bar) : bar);
     for (const l of listeners) l();
     host.invalidate();
   };
@@ -1546,10 +1635,44 @@ function extendSeries<T extends base.SeriesType>(
     dataByIndex(logical: number, mismatch?: number) {
       const items = data as ({ time?: base.Time } & Record<string, unknown>)[];
       if (!items.length) return null;
+      const itemAt = (j: number) => items[j] as { time: base.Time } & Record<string, unknown>;
       const i = Math.round(logical);
-      if (i >= 0 && i < items.length) return items[i] as { time: base.Time } & Record<string, unknown>;
-      if (mismatch === MismatchDirection.NearestLeft) return items[Math.min(items.length - 1, Math.max(0, i - 1))] as { time: base.Time } & Record<string, unknown>;
-      if (mismatch === MismatchDirection.NearestRight) return items[Math.min(items.length - 1, Math.max(0, i))] as { time: base.Time } & Record<string, unknown>;
+      // The logical index counts the chart's first bar; a series may start
+      // later (a study, a compared symbol), so its own offset is looked up by
+      // time. Inside a frame the chart API is busy: the axis cache has the
+      // visible bar times.
+      let sec: number | null = null;
+      const fc = chart.ferrochart;
+      if (fc && !host.isBuilding()) {
+        try {
+          const range = fc.dataRange();
+          let at = i + (range?.from ?? 0);
+          // The library's nearest lookups past either end land on the last or
+          // first bar (the time lookup itself answers nothing out of range).
+          if (range) {
+            if (mismatch === MismatchDirection.NearestLeft) at = Math.min(at, range.to);
+            else if (mismatch === MismatchDirection.NearestRight) at = Math.max(at, range.from);
+          }
+          const ms = range ? fc.timeAtIndex(at) : null;
+          if (ms !== null && Number.isFinite(ms)) sec = ms / 1000;
+        } catch {
+          // Busy: the axis cache may still have the time.
+          sec = host.timeAtLogical(i);
+        }
+      } else {
+        sec = host.timeAtLogical(i);
+      }
+      if (sec !== null) {
+        const at = lowerTime(items, sec);
+        if (at < items.length && toSeconds(items[at].time as base.Time) === sec) return itemAt(at);
+        if (mismatch === MismatchDirection.NearestLeft) return at > 0 ? itemAt(at - 1) : null;
+        if (mismatch === MismatchDirection.NearestRight) return at < items.length ? itemAt(at) : null;
+        return null;
+      }
+      // No bar mapping (before the first frame): the rows line up with the bars.
+      if (i >= 0 && i < items.length) return itemAt(i);
+      if (mismatch === MismatchDirection.NearestLeft) return itemAt(Math.min(items.length - 1, Math.max(0, i - 1)));
+      if (mismatch === MismatchDirection.NearestRight) return itemAt(Math.min(items.length - 1, Math.max(0, i)));
       return null;
     },
     subscribeDataChanged(listener: () => void) {
@@ -1800,6 +1923,11 @@ export function createChart(container: HTMLElement | string, options?: base.Char
         });
   const timeScale = chart.timeScale() as ITimeScaleApi;
   const timeScaleOptions = timeScale.options.bind(timeScale);
+  const baseTimeScaleApplyOptions = timeScale.applyOptions.bind(timeScale);
+  /** The library's minimum bar spacing, which the app divides the width by to
+   *  know how many bars fit. FerroChart has no such limit: keep the library's
+   *  default until the app sets one. */
+  let minBarSpacing = MIN_BAR_SPACING;
   const baseTimeToCoordinate = timeScale.timeToCoordinate.bind(timeScale);
   const baseVisibleLogicalRange = timeScale.getVisibleLogicalRange.bind(timeScale);
   const baseLogicalToCoordinate = timeScale.logicalToCoordinate.bind(timeScale);
@@ -1815,13 +1943,17 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       if (logical === 0 || logical === 1) host.rememberLogicalX(logical, x);
       return x;
     },
+    applyOptions: (o: Record<string, any>) => {
+      if (typeof o.minBarSpacing === "number" && Number.isFinite(o.minBarSpacing) && o.minBarSpacing > 0) minBarSpacing = o.minBarSpacing;
+      baseTimeScaleApplyOptions(o as never);
+    },
     // FerroChart has no per-pane metric beyond the pane split.
     // The chart API is busy while a frame is built (primitives call this from
     // updateAllViews): the frame's own x, then the bar spacing of the last frame.
     options: () =>
       host.isBuilding()
-        ? { barSpacing: host.barSpacing(), rightOffset: 0, visible: true, fixLeftEdge: false, fixRightEdge: false }
-        : { ...timeScaleOptions(), fixLeftEdge: false, fixRightEdge: false },
+        ? { barSpacing: host.barSpacing(), rightOffset: 0, visible: true, fixLeftEdge: false, fixRightEdge: false, minBarSpacing }
+        : { ...timeScaleOptions(), fixLeftEdge: false, fixRightEdge: false, minBarSpacing },
     timeToCoordinate: (time: base.Time) => {
       const x = host.isBuilding() ? host.timeToX(toSeconds(time) * 1000) : null;
       return x ?? baseTimeToCoordinate(time);
@@ -1946,8 +2078,13 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       const lv = (o as { leftPriceScale?: { visible?: boolean } }).leftPriceScale?.visible;
       // FerroChart has one price axis: either side being shown keeps it drawn.
       // (Its side cannot follow 'left'; the app's own left overlays still work.)
+      // A side not given keeps its current visibility: hiding the left scale
+      // alone must not hide the right one (the main chart does this).
       if (rv !== undefined || lv !== undefined) {
-        baseApplyOptions({ ...o, rightPriceScale: { ...(o as any).rightPriceScale, visible: rv === true || lv === true } } as base.ChartOptions);
+        const current = readOptions() as { leftPriceScale?: { visible?: boolean }; rightPriceScale?: { visible?: boolean } };
+        const right = rv ?? (current.rightPriceScale?.visible !== false);
+        const left = lv ?? (current.leftPriceScale?.visible === true);
+        baseApplyOptions({ ...o, rightPriceScale: { ...o.rightPriceScale, visible: right || left } });
       } else {
         baseApplyOptions(o);
       }
@@ -2138,7 +2275,33 @@ export function createChart(container: HTMLElement | string, options?: base.Char
         },
         options: () => ({ priceFormat: { type: "price" }, ...entry.options }),
         data: () => entry.rows.map((row) => row.data),
-        dataByIndex: (index: number) => entry.rows[index]?.data ?? null,
+        dataByIndex(index: number) {
+          const i = Math.round(index);
+          let sec: number | null = null;
+          const fc = chart.ferrochart;
+          if (fc && !host.isBuilding()) {
+            try {
+              const range = fc.dataRange();
+              const ms = range ? fc.timeAtIndex(i + range.from) : null;
+              if (ms !== null && Number.isFinite(ms)) sec = ms / 1000;
+            } catch {
+              sec = host.timeAtLogical(i);
+            }
+          } else {
+            sec = host.timeAtLogical(i);
+          }
+          if (sec !== null) {
+            let lo = 0;
+            let hi = entry.rows.length;
+            while (lo < hi) {
+              const mid = (lo + hi) >> 1;
+              if (entry.rows[mid].time < sec) lo = mid + 1;
+              else hi = mid;
+            }
+            return entry.rows[lo]?.time === sec ? entry.rows[lo].data : null;
+          }
+          return entry.rows[i]?.data ?? null;
+        },
         priceFormatter() {
           const pf = entry.options.priceFormat as PriceFormat | undefined;
           const formatter = typeof pf?.formatter === "function" ? pf.formatter : null;
