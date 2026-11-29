@@ -278,7 +278,7 @@ export class PineEngineHost {
   async diagnostics(source: string): Promise<PineDiagnostic[]> {
     try {
       const result = await commands.pineDiagnostics(source);
-      return result.status === 'ok' ? result.data : typedDiagnosticsFromError(result.error);
+      return result.status === 'ok' ? (result.data as unknown as PineDiagnostic[]) : typedDiagnosticsFromError(result.error);
     } catch (thrown) {
       return typedDiagnosticsFromError(thrown instanceof Error ? thrown.message : String(thrown));
     }
@@ -302,4 +302,5 @@ export class PineEngineHost {
 
 /** The window's shared host: the editor and every chart share the compiled surface and command cache. */
 export const pineEngineHost = new PineEngineHost();
+
 

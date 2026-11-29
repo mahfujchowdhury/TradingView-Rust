@@ -1,5 +1,5 @@
-/*
- * OakScriptPanel — bottom-docked OakScript editor drawer ("Move script to
+﻿/*
+ * OakScriptPanel â€” bottom-docked OakScript editor drawer ("Move script to
  * bottom" mode).
  *
  * Vertical layout: resize handle | header | editor body | console (toggle) |
@@ -7,14 +7,14 @@
  * rename / create / recently-used / import / export / delete); scripts live
  * in the kv script store and execute in the shared worker engine.
  *
- * A built-in study's source (legend "Source code", study menu, Built-in…)
+ * A built-in study's source (legend "Source code", study menu, Built-inâ€¦)
  * shows read-only, as in the reference app: its name as title, a banner
  * "This script is read-only. To edit its code you can make a copy." (the
- * link gives a new "Untitled script" with the source), "Make a copy…" in the
+ * link gives a new "Untitled script" with the source), "Make a copyâ€¦" in the
  * menu asks for the copy's name ("<name> copy"), "Add to chart" adds the
  * built-in study itself.
  *
- * The ⋯ button at the right of the header opens the More menu (#324): Editor settings…, Profiler mode (#312: the
+ * The â‹¯ button at the right of the header opens the More menu (#324): Editor settingsâ€¦, Profiler mode (#312: the
  * shown script runs with a timer on each statement; the editor shows the times by line), Logs (#323: the right-side
  * panel of its log.*() messages) and Command palette.
  *
@@ -72,7 +72,7 @@ import type { OakCalculation } from "./engine";
 import { closeWarning, isHeavy, limitSeconds, wasClosed } from "./heavy-script";
 import { translate, translateAs, translatePlural, translateWith } from "../../i18n/translator";
 
-// Monaco (and the oakscriptjs typings) stay in this lazy chunk — nothing
+// Monaco (and the oakscriptjs typings) stay in this lazy chunk â€” nothing
 // editor-sized loads until the drawer first opens.
 const OakScriptEditor = lazy(() => import("./OakScriptEditor"));
 
@@ -95,7 +95,7 @@ function loadHeight(): number {
 
 type Props = {
   theme: "dark" | "light";
-  /** Active pane's indicator ids — drives the Add/Remove button state. */
+  /** Active pane's indicator ids â€” drives the Add/Remove button state. */
   indicators: string[];
   /** Same add/remove toggle the indicators dialog uses. */
   onToggleIndicator: (id: string) => void;
@@ -125,7 +125,7 @@ export function OakScriptPanel(props: Props) {
   const [cursor, setCursor] = createSignal<{ line: number; col: number } | null>(null);
   let rootRef: HTMLElement | undefined;
 
-  // ── Script store state ────────────────────────────────────────────────────
+  // â”€â”€ Script store state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // The editor's current item: a built-in or a plugin's script shown read-only, else the stored script
   // `currentScript` (kept as the one to come back to).
   const startBuiltin = builtinTypeOf(scripts.currentScriptId() ?? "");
@@ -238,7 +238,7 @@ export function OakScriptPanel(props: Props) {
     }),
   );
 
-  // ── Console + execution engine ────────────────────────────────────────────
+  // â”€â”€ Console + execution engine â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   type LogEntry = {
     time: string;
     kind: "info" | "error";
@@ -248,7 +248,7 @@ export function OakScriptPanel(props: Props) {
   const [consoleOpen, setConsoleOpen] = createSignal(kv.getItem(CONSOLE_KEY) === "1");
   const [logs, setLogs] = createSignal<LogEntry[]>([]);
   let consoleRef: HTMLDivElement | undefined;
-  // Shared with the chart layer — a script compiled here is hot for chart runs.
+  // Shared with the chart layer â€” a script compiled here is hot for chart runs.
   const engine = getOakEngine();
   // A script that declares strategy() goes on the chart as a strategy
   // (Strategy Tester) rather than as an indicator.
@@ -274,7 +274,7 @@ export function OakScriptPanel(props: Props) {
     setLogs((l) => [...l.slice(-(MAX_LOG_ENTRIES - 1)), { time, kind, text, loc }]);
   }
 
-  // ── Profiler mode (#312) ─────────────────────────────────────────────────
+  // â”€â”€ Profiler mode (#312) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // On for the editor; the shown stored script is the one compiled with the timers, its runs' profile is shown.
   const [profiler, setProfiler] = createSignal(false);
   const [profile, setProfile] = createSignal<OakProfile | null>(null);
@@ -328,7 +328,7 @@ export function OakScriptPanel(props: Props) {
   // Another script shown: its own profile comes with its runs.
   createEffect(on(() => currentScript().id, () => setProfile(null), { defer: true }));
 
-  // ── Heavy script warning (#325) ──────────────────────────────────────────
+  // â”€â”€ Heavy script warning (#325) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // The last whole calculation of the shown script's study on a chart; the warning shows while it took close to the
   // limit, unless closed for that script less than a day ago (`closedTick` re-reads that after a close).
   const [calculation, setCalculation] = createSignal<OakCalculation | undefined>();
@@ -359,7 +359,7 @@ export function OakScriptPanel(props: Props) {
   async function compileScript(scriptId: string, source: string): Promise<void> {
     const script = scripts.loadScript(scriptId);
     const name = script?.name ?? "script";
-    const pine = script !== undefined && scripts.scriptLanguage(script) === "pine";
+    const pine = script !== null && scripts.scriptLanguage(script) === "pine";
     // The shown script compiles with the timers in profiler mode (a script switch moves them); Pine has no profiler.
     if (!pine && scriptId === currentScript().id && !builtin()) applyProfiler(profiler() ? scriptId : null);
     log("info", "Compiling...");
@@ -428,8 +428,8 @@ export function OakScriptPanel(props: Props) {
     ),
   );
 
-  // ── Script menu actions ───────────────────────────────────────────────────
-  /** "Make a copy…": the reference's "Make copy of script" dialog, name "<name> copy" selected; the copy is a
+  // â”€â”€ Script menu actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  /** "Make a copyâ€¦": the reference's "Make copy of script" dialog, name "<name> copy" selected; the copy is a
    *  stored script, opened. */
   function copyScript(): void {
     const b = builtin();
@@ -457,7 +457,7 @@ export function OakScriptPanel(props: Props) {
     openScript(scripts.createScript(undefined, b.source).id);
   }
 
-  /** Built-in… dialog pick: a new script with that built-in's source. */
+  /** Built-inâ€¦ dialog pick: a new script with that built-in's source. */
   async function newFromBuiltin(typeId: string): Promise<void> {
     setBuiltinDialog(false);
     const source = await loadBuiltinSource(typeId);
@@ -501,7 +501,7 @@ export function OakScriptPanel(props: Props) {
     });
   }
 
-  /** Open script… pick: the stored script, made the current one. */
+  /** Open scriptâ€¦ pick: the stored script, made the current one. */
   function openFromList(id: string): void {
     setOpenDialog(false);
     openScript(id);
@@ -832,7 +832,7 @@ export function OakScriptPanel(props: Props) {
       </Show>
       <Show when={!minimized()}>
         <div class="oak-panel__body">
-          <Suspense fallback={<div class="ot-empty-state">Loading editor…</div>}>
+          <Suspense fallback={<div class="ot-empty-state">Loading editorâ€¦</div>}>
             <OakScriptEditor
               theme={props.theme}
               scriptId={currentScript().id}
@@ -912,3 +912,4 @@ export function OakScriptPanel(props: Props) {
     </section>
   );
 }
+
