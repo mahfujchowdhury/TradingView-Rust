@@ -91,7 +91,9 @@ fn binance_ticker(ticker: &str) -> String {
         return t;
     }
     const QUOTES: [&str; 7] = ["USDT", "USDC", "FDUSD", "TUSD", "BTC", "ETH", "BNB"];
-    if QUOTES.iter().any(|q| t.ends_with(q)) {
+    // A quote suffix needs a base before it: bare "BTC" is the base of
+    // BTC/USDT, while "ETHBTC" is already a pair.
+    if QUOTES.iter().any(|q| t.ends_with(q) && t.len() > q.len()) {
         return t;
     }
     if let Some(base) = t.strip_suffix("USD") {
@@ -652,6 +654,8 @@ mod tests {
         assert_eq!(binance_ticker("ETHUSDT"), "ETHUSDT");
         assert_eq!(binance_ticker("SOL-USD"), "SOLUSDT");
         assert_eq!(binance_ticker("PEPE"), "PEPEUSDT");
+        assert_eq!(binance_ticker("ETH"), "ETHUSDT");
+        assert_eq!(binance_ticker("ETHBTC"), "ETHBTC");
     }
 
     #[test]
