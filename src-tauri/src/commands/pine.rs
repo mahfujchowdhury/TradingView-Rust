@@ -221,6 +221,55 @@ pub async fn pine_backtest_dataset_json(
     .map_err(|error| error.to_string())
 }
 
+/// Open a persistent PineWASM session over an already-uploaded dataset. The
+/// reply is the same `{ result, fullRunReason }` envelope as a run; a full-run
+/// fallback carries the reason instead of pretending to be incremental.
+#[tauri::command]
+#[specta::specta]
+pub async fn pine_session_open(
+    engine: State<'_, PineEngine>,
+    dataset_id: String,
+    script_id: String,
+    source: String,
+    session_id: String,
+    inputs: Vec<PineInputOverride>,
+) -> Result<String, String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        engine.session_open(&dataset_id, &script_id, &source, &session_id, inputs)
+    })
+    .await
+    .map_err(|error| error.to_string())
+}
+
+/// Advance a session by the bars appended since the last call. The bars are the
+/// tail only; the VM keeps the earlier history.
+#[tauri::command]
+#[specta::specta]
+pub async fn pine_session_advance(
+    engine: State<'_, PineEngine>,
+    session_id: String,
+    bars: Vec<PineBar>,
+) -> Result<String, String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || engine.session_advance(&session_id, &bars))
+        .await
+        .map_err(|error| error.to_string())
+}
+
+/// Drop a session and its VM state. Closing an unknown id is a no-op.
+#[tauri::command]
+#[specta::specta]
+pub async fn pine_session_close(
+    engine: State<'_, PineEngine>,
+    session_id: String,
+) -> Result<bool, String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || engine.session_close(&session_id))
+        .await
+        .map_err(|error| error.to_string())
+}
+
 /// PineWASM runs cannot be interrupted; budgets stop a runaway script. This
 /// command exists so the frontend has one place to call when a future
 /// process-level guard can actually cancel a run.

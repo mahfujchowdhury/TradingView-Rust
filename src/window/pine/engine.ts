@@ -59,6 +59,51 @@ export function pineDatasetKey(bars: PineBar[]): string {
   return `${count}:${first.time}:${last.time}:${last.close}:${last.volume ?? 0}:${fnv1a(samples.join(";"))}`;
 }
 
+function barIdentity(bar: PineBar): string {
+  return `${bar.time},${bar.open},${bar.high},${bar.low},${bar.close},${bar.volume ?? 0}`;
+}
+
+function copyBar(bar: PineBar): PineBar {
+  return {
+    time: bar.time,
+    open: bar.open,
+    high: bar.high,
+    low: bar.low,
+    close: bar.close,
+    volume: bar.volume,
+  };
+}
+
+function sameBar(left: PineBar | undefined, right: PineBar | undefined): boolean {
+  return left !== undefined && right !== undefined && barIdentity(left) === barIdentity(right);
+}
+
+/** A stable identity for one bar series as it grows: the first bar stays the
+ *  same while updates append, so its key names the same chart stream. */
+export function pineDatasetStreamKey(bars: PineBar[]): string {
+  const first = bars[0];
+  return first ? `${first.time}:${fnv1a(barIdentity(first))}` : "empty";
+}
+
+/** The identity of one live session. The source and inputs are part of it in
+ *  full, so a changed script or setting cannot advance the previous VM state. */
+export function pineSessionKey(
+  scriptId: string | null,
+  source: string | null,
+  inputs: PineInputOverride[],
+  bars: PineBar[] = [],
+): string {
+  return JSON.stringify([scriptId, source, inputs, pineDatasetStreamKey(bars)]);
+}
+
+function extendsBars(stored: PineBar[], bars: PineBar[]): boolean {
+  if (bars.length < stored.length) return false;
+  for (let i = 0; i < stored.length; i++) {
+    if (!sameBar(stored[i], bars[i])) return false;
+  }
+  return true;
+}
+
 export type PineInputOverride = {
   id: number;
   kind: 'int' | 'float' | 'bool' | 'string';
@@ -109,13 +154,29 @@ type DatasetScriptCommand = (
 
 type DatasetPutCommand = (datasetId: string, bars: PineCommandBar[]) => Promise<CommandResult<unknown>>;
 
-/** The command surface this module uses. The dataset commands are optional so
- *  an older generated binding still runs through the raw per-run commands. */
+type SessionOpenCommand = (
+  datasetId: string,
+  scriptId: string,
+  source: string,
+  sessionId: string,
+  inputs: PineInputOverride[],
+) => Promise<CommandResult<string>>;
+
+type SessionAdvanceCommand = (sessionId: string, bars: PineCommandBar[]) => Promise<CommandResult<string>>;
+
+type SessionCloseCommand = (sessionId: string) => Promise<CommandResult<unknown>>;
+
+/** The command surface this module uses. The dataset and session commands are
+ *  optional so an older generated binding still runs through the raw per-run
+ *  commands. */
 type PineCommands = {
   pineDatasetPut?: DatasetPutCommand;
   pineRunDatasetJson?: DatasetScriptCommand;
   pineUpdateDatasetJson?: DatasetScriptCommand;
   pineBacktestDatasetJson?: DatasetScriptCommand;
+  pineSessionOpen?: SessionOpenCommand;
+  pineSessionAdvance?: SessionAdvanceCommand;
+  pineSessionClose?: SessionCloseCommand;
   pineRunJson: RawScriptCommand;
   pineUpdateJson: RawScriptCommand;
   pineBacktestJson: RawScriptCommand;
@@ -239,6 +300,10 @@ function parseRunEnvelope(text: string): PineRunEnvelopeWire | undefined {
   return value as unknown as PineRunEnvelopeWire;
 }
 
+function envelopeFailed(envelope: PineRunEnvelopeWire): boolean {
+  return envelope.result.diagnostics.some((diagnostic) => diagnostic.severity === 'error');
+}
+
 async function commandJson(call: () => Promise<CommandResult<string>>): Promise<{ json?: string; error?: string }> {
   try {
     const result = await call();
@@ -315,14 +380,29 @@ function failedRun(error: string | undefined, meta: OakCompiledMeta | undefined,
   return { ...pineRunToIndicatorResult(envelope, meta, bars), barsExecuted: 0 };
 }
 
+const MAX_HOST_SESSIONS = 8;
+
+type PineSessionState = {
+  sessionId: string;
+  streamKey: string;
+  bars: PineBar[];
+};
+
 export class PineEngineHost {
   private compiled = new Map<string, OakCompiledMeta>();
   private datasets = new Set<string>();
   private uploads = new Map<string, Promise<boolean>>();
+  private sessions = new Map<string, PineSessionState>();
+  private sessionSeq = 0;
 
   /** The dataset keys uploaded by this host; exposed for tests. */
   get datasetKeys(): string[] {
     return [...this.datasets];
+  }
+
+  /** The live session keys; exposed for tests. */
+  get sessionKeys(): string[] {
+    return [...this.sessions.keys()];
   }
 
   async compile(scriptId: string, source: string): Promise<PineCompileResult> {
@@ -349,7 +429,15 @@ export class PineEngineHost {
 
   update(scriptId: string | null, source: string | null, bars: PineBar[], inputs: PineInputs = []): Promise<PineRunResult> {
     const overrides = this.overridesFor(scriptId, inputs);
-    return this.executeScript('update', scriptId, source, bars, overrides);
+    return this.executeIncremental(scriptId, source, bars, overrides);
+  }
+
+  /** Close every live session; exposed for tests and for a window that drops
+   *  its charts. The commands stay optional, so an older binding is a no-op. */
+  async resetSessions(): Promise<void> {
+    const sessions = [...this.sessions.values()];
+    this.sessions.clear();
+    await Promise.all(sessions.map((session) => this.closeSession(session)));
   }
 
   backtest(scriptId: string | null, source: string | null, bars: PineBar[], inputs: PineInputs = []): Promise<PineRunResult> {
@@ -402,6 +490,114 @@ export class PineEngineHost {
     return this.execute(() => rawCommand(scriptId, source, commandBars(bars), overrides), scriptId, bars);
   }
 
+  /** A live update over a growing series: open a PineWASM session once, then
+   *  send only the bars appended since the last update. A source, input or
+   *  dataset change resets the session; a missing session command, a failed
+   *  open or a fallback reason re-runs the full history as before. */
+  private async executeIncremental(
+    scriptId: string | null,
+    source: string | null,
+    bars: PineBar[],
+    overrides: PineInputOverride[],
+  ): Promise<PineRunResult> {
+    const table = pineCommands();
+    const open = table.pineSessionOpen;
+    const advance = table.pineSessionAdvance;
+    const fullRun = () => this.executeScript('update', scriptId, source, bars, overrides);
+    if (!open || !advance || scriptId === null || source === null) return fullRun();
+
+    const id = scriptId;
+    const script = source;
+    const key = pineSessionKey(id, script, overrides, bars);
+    const streamKey = pineDatasetStreamKey(bars);
+    let state = this.sessions.get(key);
+    let resetReason: string | null = null;
+    if (state && (state.streamKey !== streamKey || !extendsBars(state.bars, bars))) {
+      resetReason = "full run (the data changed; the Pine session was rebuilt)";
+      this.sessions.delete(key);
+      await this.closeSession(state);
+      state = undefined;
+    }
+
+    if (state) {
+      const current = state;
+      const tail = bars.slice(current.bars.length);
+      const response = await commandJson(() => advance(current.sessionId, commandBars(tail)));
+      let advanceReason: string | null = null;
+      if (response.json !== undefined) {
+        const envelope = parseRunEnvelope(response.json);
+        if (envelope) {
+          if (envelope.fullRunReason === null && !envelopeFailed(envelope)) {
+            current.bars = bars.map(copyBar);
+            return this.mapEnvelope(envelope, id, bars);
+          }
+          advanceReason = envelope.fullRunReason;
+        }
+      }
+      // The session could not advance; drop it and let the existing full-run
+      // path answer with its own reason instead of pretending it was incremental.
+      this.sessions.delete(key);
+      await this.closeSession(current);
+      const fallback = await fullRun();
+      return advanceReason === null ? fallback : { ...fallback, fullRunReason: advanceReason };
+    }
+
+    if (await this.closeStreamSessions(streamKey, key)) {
+      resetReason = "full run (the script source or inputs changed; the Pine session was rebuilt)";
+    }
+
+    const put = table.pineDatasetPut;
+    const datasetId = pineDatasetKey(bars);
+    if (!put || !(await this.ensureDataset(datasetId, bars, put))) return fullRun();
+
+    // The local map keeps the full key (source and inputs included); the id the
+    // engine sees is compact, and the sequence makes two opens distinct even if
+    // the hash collides.
+    const sessionId = `${fnv1a(key)}#${++this.sessionSeq}`;
+    const response = await commandJson(() => open(datasetId, id, script, sessionId, overrides));
+    if (response.json === undefined) return fullRun();
+    const envelope = parseRunEnvelope(response.json);
+    if (!envelope) return failedRun(response.error, this.compiled.get(id), bars, response.json);
+    if (envelope.fullRunReason === null && !envelopeFailed(envelope)) {
+      this.sessions.set(key, { sessionId, streamKey, bars: bars.map(copyBar) });
+      this.trimSessions();
+    }
+    // A fallback with an error (for example an evicted dataset) still needs the
+    // upload-and-run path; a strategy fallback carries a real result instead.
+    if (envelope.fullRunReason !== null && envelopeFailed(envelope)) return fullRun();
+    const mapped = this.mapEnvelope(envelope, id, bars);
+    return resetReason !== null && envelope.fullRunReason === null
+      ? { ...mapped, fullRunReason: resetReason }
+      : mapped;
+  }
+
+  private async closeStreamSessions(streamKey: string, keepKey: string): Promise<boolean> {
+    let closed = false;
+    for (const [key, state] of [...this.sessions]) {
+      if (key === keepKey || state.streamKey !== streamKey) continue;
+      this.sessions.delete(key);
+      await this.closeSession(state);
+      closed = true;
+    }
+    return closed;
+  }
+
+  private async closeSession(state: PineSessionState): Promise<void> {
+    const close = pineCommands().pineSessionClose;
+    if (!close) return;
+    await commandStatus(() => close(state.sessionId));
+  }
+
+  private trimSessions(): void {
+    while (this.sessions.size > MAX_HOST_SESSIONS) {
+      const oldest = this.sessions.keys().next().value;
+      if (oldest === undefined) return;
+      const state = this.sessions.get(oldest);
+      this.sessions.delete(oldest);
+      if (state) void this.closeSession(state);
+    }
+  }
+
   /** Upload the series for `datasetId` once, even when several runs ask at the
    *  same time; a failed upload is retried by the next run. */
   private async ensureDataset(datasetId: string, bars: PineBar[], put: DatasetPutCommand): Promise<boolean> {
@@ -427,6 +623,11 @@ export class PineEngineHost {
     if (response.json === undefined) return failedRun(response.error, meta, bars);
     const envelope = parseRunEnvelope(response.json);
     if (!envelope) return failedRun(response.error, meta, bars, response.json);
+    return this.mapEnvelope(envelope, scriptId, bars);
+  }
+
+  private mapEnvelope(envelope: PineRunEnvelopeWire, scriptId: string | null, bars: PineBar[]): PineRunResult {
+    const meta = scriptId === null ? undefined : this.compiled.get(scriptId);
     const mapped = pineRunToIndicatorResult(envelope, meta, bars);
     return { ...mapped, barsExecuted: envelope.result.barsExecuted, runMs: envelope.result.runMs };
   }

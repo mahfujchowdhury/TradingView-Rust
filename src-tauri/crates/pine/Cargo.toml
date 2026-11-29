@@ -10,5 +10,8 @@ publish = false
 
 [dependencies]
 pinewasm_compiler = { git = "https://github.com/artificial-intelligence-edge/PineWASM.git", rev = "eb388bd10dd96015f2109b7127d8a2999a482c3c" }
+# The incremental session returns the VM's RunOutcome, which the compiler crate
+# does not re-export; the same pinned revision provides it.
+pinewasm_vm = { git = "https://github.com/artificial-intelligence-edge/PineWASM.git", rev = "eb388bd10dd96015f2109b7127d8a2999a482c3c" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

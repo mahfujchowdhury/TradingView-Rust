@@ -173,6 +173,9 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::pine::pine_run_dataset_json,
             commands::pine::pine_update_dataset_json,
             commands::pine::pine_backtest_dataset_json,
+            commands::pine::pine_session_open,
+            commands::pine::pine_session_advance,
+            commands::pine::pine_session_close,
             commands::pine::pine_cancel,
         ])
         .events(collect_events![

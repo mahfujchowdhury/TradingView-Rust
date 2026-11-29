@@ -13,8 +13,8 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use candlecraft_pine::{
-    compile, run_program, CompileOptions, Diagnostic, InputValue, MarketData, Program, RunOptions,
-    RunResult, Severity, Value,
+    compile, run_program, CompileOptions, Diagnostic, IncrementalSession, InputValue, MarketData,
+    Program, RunOptions, RunOutcome, RunResult, Severity, Tick, Value,
 };
 use serde::{Deserialize, Serialize};
 
@@ -49,7 +49,7 @@ impl From<&PineBar> for candlecraft_pine::PineBar {
 
 /// An `input.*` override from the Settings dialog. `kind` is the input's
 /// declared kind (`int`, `float`, `bool`, `string`); `value` is its text.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PineInputOverride {
     pub id: u32,
@@ -178,9 +178,18 @@ pub struct PineRunOutcome {
     pub full_run_reason: Option<String>,
 }
 
+/// Why a non-session update ran the whole series. Callers surface it so an
+/// incremental-looking result never hides a full run.
+const UPDATE_FULL_RUN_REASON: &str =
+    "full run (the update did not use an incremental Pine session)";
+
 /// How many uploaded bar series stay resident. A chart usually reuses one or
 /// two; the cap bounds memory while several tabs switch between symbols.
 const DATASET_CACHE_CAPACITY: usize = 8;
+
+/// How many live incremental sessions stay resident. A chart needs one per
+/// script/series pair; the cap keeps a forgotten tab from holding VM state.
+const SESSION_CACHE_CAPACITY: usize = 8;
 
 #[derive(Default)]
 struct EngineState {
@@ -189,6 +198,9 @@ struct EngineState {
     datasets: HashMap<String, Arc<MarketData>>,
     /// Insertion order of `datasets`, oldest first, so eviction is cheap.
     dataset_order: VecDeque<String>,
+    sessions: HashMap<String, SessionEntry>,
+    /// Insertion order of `sessions`, oldest first, so eviction is cheap.
+    session_order: VecDeque<String>,
 }
 
 impl EngineState {
@@ -203,6 +215,26 @@ impl EngineState {
         self.datasets.insert(dataset_id.clone(), market);
         self.dataset_order.push_back(dataset_id);
     }
+
+    fn insert_session(&mut self, session_id: String, entry: SessionEntry) {
+        if self.sessions.contains_key(&session_id) {
+            self.session_order.retain(|id| id != &session_id);
+        } else if self.sessions.len() >= SESSION_CACHE_CAPACITY {
+            if let Some(oldest) = self.session_order.pop_front() {
+                self.sessions.remove(&oldest);
+            }
+        }
+        self.sessions.insert(session_id.clone(), entry);
+        self.session_order.push_back(session_id);
+    }
+
+    fn remove_session(&mut self, session_id: &str) -> Option<SessionEntry> {
+        let entry = self.sessions.remove(session_id);
+        if entry.is_some() {
+            self.session_order.retain(|id| id != session_id);
+        }
+        entry
+    }
 }
 
 struct CachedProgram {
@@ -212,9 +244,23 @@ struct CachedProgram {
     generation: u64,
 }
 
-/// App-wide Pine engine: the compiled programs and the recent bar datasets,
-/// shared by the editor, every chart and the screener. Cloneable; both caches
-/// sit behind one mutex.
+/// One live PineWASM session. The VM owns the history it was opened with plus
+/// every stateful surface; the entry keeps the identity needed to reject a
+/// stale or out-of-order advance and to report which bars it already ran.
+struct SessionEntry {
+    session: IncrementalSession,
+    dataset_id: String,
+    dataset: Arc<MarketData>,
+    script_id: String,
+    source: String,
+    inputs: Vec<PineInputOverride>,
+    bars_advanced: usize,
+    last_time_ms: i64,
+}
+
+/// App-wide Pine engine: the compiled programs, the recent bar datasets and
+/// the live incremental sessions, shared by the editor, every chart and the
+/// screener. Cloneable; every cache sits behind one mutex.
 #[derive(Clone, Default)]
 pub struct PineEngine {
     state: Arc<Mutex<EngineState>>,
@@ -300,8 +346,8 @@ impl PineEngine {
         self.run_with_reason(script_id, source, bars, inputs, None)
     }
 
-    /// A live update. Incremental sessions arrive in Phase 4; this is a full
-    /// run with an explicit reason so callers do not pretend it was incremental.
+    /// A live update. The window's session path sends only the new tail through
+    /// `session_advance`; this stays the full-run fallback.
     pub fn update(
         &self,
         script_id: Option<&str>,
@@ -314,7 +360,7 @@ impl PineEngine {
             source,
             bars,
             inputs,
-            Some("full run (incremental Pine sessions are not wired yet)".to_string()),
+            Some(UPDATE_FULL_RUN_REASON.to_string()),
         )
     }
 
@@ -362,7 +408,7 @@ impl PineEngine {
             source,
             bars,
             inputs,
-            Some("full run (incremental Pine sessions are not wired yet)".to_string()),
+            Some(UPDATE_FULL_RUN_REASON.to_string()),
         )
     }
 
@@ -406,7 +452,7 @@ impl PineEngine {
             source,
             dataset_id,
             inputs,
-            Some("full run (incremental Pine sessions are not wired yet)".to_string()),
+            Some(UPDATE_FULL_RUN_REASON.to_string()),
         )
     }
 
@@ -418,6 +464,165 @@ impl PineEngine {
         inputs: Vec<PineInputOverride>,
     ) -> String {
         self.execute_dataset_json(script_id, source, dataset_id, inputs, None)
+    }
+
+    /// Open a PineWASM incremental session over an uploaded dataset. The
+    /// historical prefix runs once; later updates send only their new bars to
+    /// `session_advance`. A strategy or a session the VM cannot start falls
+    /// back to the full-run path with a reason, never to a fabricated result.
+    pub fn session_open(
+        &self,
+        dataset_id: &str,
+        script_id: &str,
+        source: &str,
+        session_id: &str,
+        inputs: Vec<PineInputOverride>,
+    ) -> String {
+        let market = self.lock().datasets.get(dataset_id).cloned();
+        let Some(market) = market else {
+            return json_envelope(
+                self.execute_dataset(Some(script_id), Some(source), dataset_id, inputs),
+                Some("full run (the dataset is not loaded)".to_string()),
+            );
+        };
+
+        let (program, source_text) = match self.program_for(Some(script_id), Some(source)) {
+            Ok(program) => program,
+            Err(diagnostics) => return json_envelope(Err(diagnostics), None),
+        };
+        if program.metadata.strategy.is_some() {
+            return json_envelope(
+                self.execute_dataset(Some(script_id), Some(source), dataset_id, inputs),
+                Some("full run (PineWASM incremental sessions do not run strategies)".to_string()),
+            );
+        }
+
+        let current_bars = market.bars();
+        let current_last = market.time.last().copied().unwrap_or(0);
+        let existing = self.lock().sessions.get(session_id).map(|entry| {
+            (
+                entry.dataset_id.clone(),
+                Arc::clone(&entry.dataset),
+                entry.script_id.clone(),
+                entry.source.clone(),
+                entry.inputs.clone(),
+                entry.bars_advanced,
+                entry.last_time_ms,
+            )
+        });
+        if let Some((
+            old_dataset_id,
+            old_market,
+            old_script,
+            old_source,
+            old_inputs,
+            old_bars,
+            old_last,
+        )) = existing
+        {
+            let same_source = old_script.as_str() == script_id && old_source == source_text;
+            if !same_source || old_inputs != inputs {
+                self.lock().remove_session(session_id);
+                return json_envelope(
+                    self.execute_dataset(Some(script_id), Some(source), dataset_id, inputs),
+                    Some(
+                        "full run (the Pine session source or inputs changed; it was rebuilt)"
+                            .to_string(),
+                    ),
+                );
+            }
+            if old_dataset_id == dataset_id
+                && Arc::ptr_eq(&old_market, &market)
+                && old_bars == current_bars
+                && old_last == current_last
+            {
+                let result = self
+                    .lock()
+                    .sessions
+                    .get(session_id)
+                    .map(|entry| run_result_from_outcome(entry.session.result()));
+                if let Some(result) = result {
+                    return json_envelope(Ok((result, source_text)), None);
+                }
+            } else {
+                self.lock().remove_session(session_id);
+            }
+        }
+
+        let options = run_options(&inputs);
+        match IncrementalSession::new(&program, market.as_ref(), &options) {
+            Ok(session) => {
+                let bars_advanced = session.resident_bars();
+                let result = run_result_from_outcome(session.result());
+                let entry = SessionEntry {
+                    session,
+                    dataset_id: dataset_id.to_string(),
+                    dataset: Arc::clone(&market),
+                    script_id: script_id.to_string(),
+                    source: source_text.clone(),
+                    inputs,
+                    bars_advanced,
+                    last_time_ms: current_last,
+                };
+                self.lock().insert_session(session_id.to_string(), entry);
+                json_envelope(Ok((result, source_text)), None)
+            }
+            Err(error) => json_envelope(
+                self.execute_dataset(Some(script_id), Some(source), dataset_id, inputs),
+                Some(format!(
+                    "full run (the Pine session could not start: {})",
+                    error.message
+                )),
+            ),
+        }
+    }
+
+    /// Advance an open session by the bars appended since the last call. The
+    /// caller sends the tail only; the VM keeps the earlier history. A missing,
+    /// failed, or out-of-order session returns a fallback envelope with a
+    /// reason so the window can run the full history again.
+    pub fn session_advance(&self, session_id: &str, bars: &[PineBar]) -> String {
+        let Some(mut entry) = self.lock().remove_session(session_id) else {
+            return session_fallback_envelope(
+                "full run (the Pine session is not open; it must be opened again)",
+            );
+        };
+        if entry.session.is_failed() {
+            return session_fallback_envelope(
+                "full run (the Pine session failed; it must be rebuilt)",
+            );
+        }
+        if !bars.is_empty() && !tail_extends(&entry, bars) {
+            return session_fallback_envelope(
+                "full run (the update did not extend the session's bars)",
+            );
+        }
+
+        let result = if bars.is_empty() {
+            run_result_from_outcome(entry.session.result())
+        } else {
+            run_result_from_outcome(advance_session(&mut entry.session, entry.bars_advanced, bars))
+        };
+        if entry.session.is_failed() {
+            return json_envelope(
+                Ok((result, entry.source.clone())),
+                Some("full run (the Pine session advance failed; it must be rebuilt)".to_string()),
+            );
+        }
+
+        entry.bars_advanced = entry.session.resident_bars();
+        if let Some(last) = bars.last() {
+            entry.last_time_ms = bar_time_ms(last);
+        }
+        let source = entry.source.clone();
+        self.lock().insert_session(session_id.to_string(), entry);
+        json_envelope(Ok((result, source)), None)
+    }
+
+    /// Drop an open session. Closing an unknown id is a no-op so a window that
+    /// already reset its state can still ask.
+    pub fn session_close(&self, session_id: &str) -> bool {
+        self.lock().remove_session(session_id).is_some()
     }
 
     fn execute_json(
@@ -494,6 +699,18 @@ impl PineEngine {
         market: &MarketData,
         inputs: Vec<PineInputOverride>,
     ) -> Result<(RunResult, String), Vec<PineDiagnostic>> {
+        let (program, source_text) = self.program_for(script_id, source)?;
+        let options = run_options(&inputs);
+        Ok((run_program(&program, market, &options), source_text))
+    }
+
+    /// The cached program for `script_id`, or a compile of `source` when the
+    /// cache has no matching revision. Shared by full runs and session opens.
+    fn program_for(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+    ) -> Result<(Program, String), Vec<PineDiagnostic>> {
         let id = script_id.unwrap_or("__adhoc__");
         let cached = {
             let state = self.lock();
@@ -503,8 +720,8 @@ impl PineEngine {
                 .filter(|c| source.is_none_or(|s| c.source == s))
                 .map(|c| (c.program.clone(), c.source.clone()))
         };
-        let (program, source_text) = match cached {
-            Some((program, source_text)) => (program, source_text),
+        match cached {
+            Some((program, source_text)) => Ok((program, source_text)),
             None => {
                 let Some(source) = source else {
                     return Err(vec![PineDiagnostic {
@@ -522,19 +739,113 @@ impl PineEngine {
                 if !compiled.success {
                     return Err(compiled.diagnostics);
                 }
-                let program = made_program(id, self);
-                (program, source.to_string())
-            }
-        };
-
-        let mut options = RunOptions::default();
-        for input in &inputs {
-            if let Some(value) = input_value(input) {
-                options.inputs.insert(input.id, value);
+                Ok((made_program(id, self), source.to_string()))
             }
         }
-        Ok((run_program(&program, market, &options), source_text))
     }
+}
+
+fn run_options(inputs: &[PineInputOverride]) -> RunOptions {
+    let mut options = RunOptions::default();
+    for input in inputs {
+        if let Some(value) = input_value(input) {
+            options.inputs.insert(input.id, value);
+        }
+    }
+    options
+}
+
+/// Bar open time in the millisecond unit Pine reads. The app sends seconds.
+fn bar_time_ms(bar: &PineBar) -> i64 {
+    (bar.time.round() as i64).saturating_mul(1000)
+}
+
+/// Whether `bars` continues after the session's last committed bar. A full
+/// history, a duplicate, a reordered series, or a value that cannot cross the
+/// tick wire is not an advance.
+fn tail_extends(entry: &SessionEntry, bars: &[PineBar]) -> bool {
+    let mut previous = entry.last_time_ms;
+    for bar in bars {
+        if !bar.is_finite() {
+            return false;
+        }
+        let time = bar_time_ms(bar);
+        if time <= previous {
+            return false;
+        }
+        previous = time;
+    }
+    true
+}
+
+impl PineBar {
+    fn is_finite(&self) -> bool {
+        self.time.is_finite()
+            && self.open.is_finite()
+            && self.high.is_finite()
+            && self.low.is_finite()
+            && self.close.is_finite()
+            && self.volume.is_none_or(f64::is_finite)
+    }
+}
+
+/// Run the appended bars as closing realtime ticks. The VM keeps the history
+/// it was opened with; only this tail executes.
+fn advance_session(session: &mut IncrementalSession, start: usize, bars: &[PineBar]) -> RunOutcome {
+    let ticks: Vec<Tick> = bars
+        .iter()
+        .enumerate()
+        .map(|(offset, bar)| Tick {
+            bar_index: start + offset,
+            open: bar.open,
+            high: bar.high,
+            low: bar.low,
+            close: bar.close,
+            volume: bar.volume.unwrap_or(0.0),
+            time: bar_time_ms(bar),
+            trading_day: None,
+            is_bar_close: true,
+        })
+        .collect();
+    session.advance(&ticks)
+}
+
+/// The session API returns the VM's `RunOutcome`; the app-facing JSON envelope
+/// uses the compiler's `RunResult` shape, which also carries diagnostics and
+/// timing fields. A session has no compile stage, so those stay empty/absent.
+fn run_result_from_outcome(outcome: RunOutcome) -> RunResult {
+    RunResult {
+        diagnostics: Vec::new(),
+        runtime_errors: outcome.errors,
+        plots: outcome.plots,
+        visuals: outcome.visuals,
+        fills: outcome.fills,
+        bars_executed: outcome.bars_executed,
+        realtime_trace: outcome.realtime_trace,
+        drawings: outcome.drawings,
+        logs: outcome.logs,
+        alerts: outcome.alerts,
+        strategy: outcome.strategy,
+        compile: None,
+        run_ms: None,
+        profile: outcome.profile,
+    }
+}
+
+/// A result-shaped envelope with no values and a reason to run the full
+/// history instead. Callers must not display it as the new state.
+fn session_fallback_envelope(reason: impl Into<String>) -> String {
+    serde_json::json!({
+        "result": {
+            "diagnostics": [],
+            "runtimeErrors": [],
+            "plots": [],
+            "barsExecuted": 0,
+            "compile": null
+        },
+        "fullRunReason": reason.into()
+    })
+    .to_string()
 }
 
 fn json_envelope(
@@ -774,11 +1085,15 @@ mod tests {
     use super::*;
 
     fn bars(closes: &[f64]) -> Vec<PineBar> {
+        bars_with_start(0, closes)
+    }
+
+    fn bars_with_start(start: usize, closes: &[f64]) -> Vec<PineBar> {
         closes
             .iter()
             .enumerate()
             .map(|(i, close)| PineBar {
-                time: 1_700_000_000.0 + i as f64 * 86_400.0,
+                time: 1_700_000_000.0 + (start + i) as f64 * 86_400.0,
                 open: *close,
                 high: *close,
                 low: *close,
@@ -895,5 +1210,124 @@ mod tests {
         let value: serde_json::Value = serde_json::from_str(&missing).expect("a JSON envelope");
         assert_eq!(value["result"]["barsExecuted"], 0);
         assert_eq!(value["result"]["diagnostics"][0]["severity"], "error");
+    }
+
+    #[test]
+    fn an_incremental_session_advances_only_the_appended_bars() {
+        let engine = PineEngine::default();
+        let source = "//@version=6\nindicator(\"Close\")\nplot(close)";
+        engine.put_dataset("series", &bars_with_start(0, &[1.0, 2.0, 3.0, 4.0]));
+
+        let opened = engine.session_open("series", "close", source, "s1", Vec::new());
+        let opened: serde_json::Value = serde_json::from_str(&opened).expect("a JSON envelope");
+        assert!(opened["fullRunReason"].is_null(), "{opened}");
+        assert_eq!(opened["result"]["barsExecuted"], 4);
+        assert_eq!(opened["result"]["plots"][0]["values"][3], 4.0);
+
+        // Only bars 5 and 6 are sent: the session already ran the first four.
+        let advanced = engine.session_advance("s1", &bars_with_start(4, &[5.0, 6.0]));
+        let advanced: serde_json::Value =
+            serde_json::from_str(&advanced).expect("a JSON envelope");
+        assert!(advanced["fullRunReason"].is_null(), "{advanced}");
+        assert_eq!(advanced["result"]["barsExecuted"], 6);
+        let values = advanced["result"]["plots"][0]["values"]
+            .as_array()
+            .expect("plot values");
+        assert_eq!(values.len(), 6);
+        assert_eq!(values[5], 6.0);
+
+        let state = engine.lock();
+        let entry = state.sessions.get("s1").expect("a live session");
+        assert_eq!(entry.bars_advanced, 6);
+    }
+
+    #[test]
+    fn an_empty_advance_returns_the_session_without_running() {
+        let engine = PineEngine::default();
+        let source = "//@version=6\nindicator(\"Close\")\nplot(close)";
+        engine.put_dataset("series", &bars_with_start(0, &[1.0, 2.0]));
+
+        let _ = engine.session_open("series", "close", source, "s1", Vec::new());
+        let unchanged = engine.session_advance("s1", &[]);
+        let unchanged: serde_json::Value =
+            serde_json::from_str(&unchanged).expect("a JSON envelope");
+        assert!(unchanged["fullRunReason"].is_null(), "{unchanged}");
+        assert_eq!(unchanged["result"]["barsExecuted"], 2);
+    }
+
+    #[test]
+    fn a_changed_source_falls_back_to_a_full_run() {
+        let engine = PineEngine::default();
+        let source = "//@version=6\nindicator(\"One\")\nplot(close)";
+        let changed = "//@version=6\nindicator(\"Two\")\nplot(close + 10)";
+        engine.put_dataset("series", &bars_with_start(0, &[1.0, 2.0, 3.0]));
+
+        let _ = engine.session_open("series", "script", source, "s1", Vec::new());
+        let rebuilt = engine.session_open("series", "script", changed, "s1", Vec::new());
+        let rebuilt: serde_json::Value = serde_json::from_str(&rebuilt).expect("a JSON envelope");
+        let reason = rebuilt["fullRunReason"]
+            .as_str()
+            .expect("a full-run reason");
+        assert!(reason.contains("source"), "{reason}");
+        assert_eq!(rebuilt["result"]["plots"][0]["values"][2], 13.0);
+        assert!(engine.lock().sessions.get("s1").is_none());
+    }
+
+    #[test]
+    fn a_strategy_falls_back_to_a_full_run() {
+        let engine = PineEngine::default();
+        let source = "//@version=6\nstrategy(\"S\")\nif close > close[1]\n    strategy.entry(\"L\", strategy.long)";
+        engine.put_dataset("series", &bars_with_start(0, &[1.0, 2.0, 1.0, 3.0]));
+
+        let json = engine.session_open("series", "strategy", source, "s1", Vec::new());
+        let value: serde_json::Value = serde_json::from_str(&json).expect("a JSON envelope");
+        let reason = value["fullRunReason"]
+            .as_str()
+            .expect("a full-run reason");
+        assert!(reason.contains("strateg"), "{reason}");
+        assert_eq!(value["result"]["barsExecuted"], 4);
+        assert!(engine.lock().sessions.get("s1").is_none());
+    }
+
+    #[test]
+    fn a_missing_session_falls_back_without_a_stale_result() {
+        let engine = PineEngine::default();
+        let json = engine.session_advance("absent", &bars_with_start(0, &[1.0]));
+        let value: serde_json::Value = serde_json::from_str(&json).expect("a JSON envelope");
+        assert!(value["fullRunReason"].as_str().is_some(), "{value}");
+        assert_eq!(value["result"]["barsExecuted"], 0);
+        assert_eq!(value["result"]["plots"].as_array().map(Vec::len), Some(0));
+    }
+
+    #[test]
+    fn a_full_history_advance_falls_back() {
+        let engine = PineEngine::default();
+        let source = "//@version=6\nindicator(\"Close\")\nplot(close)";
+        engine.put_dataset("series", &bars_with_start(0, &[1.0, 2.0]));
+
+        let _ = engine.session_open("series", "close", source, "s1", Vec::new());
+        let replayed = engine.session_advance("s1", &bars_with_start(0, &[1.0, 2.0, 3.0]));
+        let replayed: serde_json::Value =
+            serde_json::from_str(&replayed).expect("a JSON envelope");
+        assert!(replayed["fullRunReason"].as_str().is_some(), "{replayed}");
+        assert_eq!(replayed["result"]["barsExecuted"], 0);
+        assert!(engine.lock().sessions.get("s1").is_none());
+    }
+
+    #[test]
+    fn sessions_are_capped_and_evict_the_oldest() {
+        let engine = PineEngine::default();
+        let source = "//@version=6\nindicator(\"Close\")\nplot(close)";
+        engine.put_dataset("series", &bars_with_start(0, &[1.0]));
+
+        for i in 0..SESSION_CACHE_CAPACITY + 2 {
+            let _ = engine.session_open("series", "close", source, &format!("s{i}"), Vec::new());
+        }
+        let state = engine.lock();
+        assert_eq!(state.sessions.len(), SESSION_CACHE_CAPACITY);
+        assert!(!state.sessions.contains_key("s0"));
+        assert!(state
+            .sessions
+            .contains_key(&format!("s{}", SESSION_CACHE_CAPACITY + 1)));
     }
 }
