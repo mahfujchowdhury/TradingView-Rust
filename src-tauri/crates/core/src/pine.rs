@@ -19,11 +19,13 @@ use candlecraft_pine::{
 use serde::{Deserialize, Serialize};
 
 /// One OHLCV bar as the window sends it: `time` is the bar open in UNIX
-/// seconds (the app's unit); Pine reads milliseconds.
+/// seconds (the app's unit); Pine reads milliseconds. It is an `f64` on the
+/// wire because Specta refuses `i64` (a JavaScript number is exact for every
+/// UNIX-second timestamp), and becomes `i64` only inside the engine.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PineBar {
-    pub time: i64,
+    pub time: f64,
     pub open: f64,
     pub high: f64,
     pub low: f64,
@@ -35,7 +37,7 @@ pub struct PineBar {
 impl From<&PineBar> for candlecraft_pine::PineBar {
     fn from(b: &PineBar) -> Self {
         candlecraft_pine::PineBar {
-            time: b.time,
+            time: b.time.round() as i64,
             open: b.open,
             high: b.high,
             low: b.low,
@@ -539,7 +541,7 @@ mod tests {
             .iter()
             .enumerate()
             .map(|(i, close)| PineBar {
-                time: 1_700_000_000 + i as i64 * 86_400,
+                time: 1_700_000_000.0 + i as f64 * 86_400.0,
                 open: *close,
                 high: *close,
                 low: *close,
