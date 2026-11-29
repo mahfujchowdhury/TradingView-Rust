@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PluginScripts } from "../../bindings";
 import { changedScripts, pluginScriptLanguage, scriptsById, unsupportedScriptLanguage } from "../plugin-scripts";
 
-const set = (scripts: PluginScripts["scripts"]): PluginScripts[] => [{ plugin: "algo", pluginName: "OpenAlgo", scripts }];
+const set = (scripts: unknown[]): PluginScripts[] => [{ plugin: "algo", pluginName: "OpenAlgo", scripts } as unknown as PluginScripts];
 
 describe("plugin script languages", () => {
   it("accepts and stores a Pine script with its id, name and source unchanged", () => {
@@ -44,7 +44,7 @@ describe("plugin script languages", () => {
       set([
         { id: "ok", name: "Ok", kind: null, lang: "pine", source: "//@version=6\nplot(close)\n" },
         { id: "bad", name: "Bad", kind: null, lang: "coffee", source: "whatever" },
-        { id: "bad-kind", name: "Bad kind", kind: null, lang: 3, source: "whatever" },
+        { id: "bad-kind", name: "Bad kind", kind: null, lang: 3, source: "whatever" } as unknown as { id: string; name: string; kind: string; lang: string; source: string },
       ]),
     );
     expect(byId.has("plugin:algo:bad")).toBe(false);
