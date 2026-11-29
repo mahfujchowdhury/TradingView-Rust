@@ -5,16 +5,16 @@
 //! Tauri/HTTP boundary. PineWASM is AGPL-3.0-only, so the dependency is kept
 //! here rather than in the shared `candlecraft-core` crate.
 
-use pinewasm_compiler::{
-    compile, compile_and_run, CompileOptions, CompileResult, MarketData, RunOptions, RunResult,
-    Severity,
+pub use pinewasm_compiler::{
+    compile, compile_and_run, run_program, CompileOptions, CompileResult, Diagnostic,
+    IncrementalSession, InputDecl, InputValue, Label, LogEntry, MarketData, Program, RunOptions,
+    RunResult, RuntimeError, Severity, Span, StrategyOutcome, Value,
 };
 
 pub use pinewasm_compiler::{
-    compile as compile_pine, compile_and_run as compile_and_run_pine, run_program,
-    CompileResult as PineCompileResult, Diagnostic, IncrementalSession, InputDecl, InputValue,
-    Label, LogEntry, MarketData as PineMarketData, Program, RunOptions as PineRunOptions,
-    RunResult as PineRunResult, RuntimeError, Severity as PineSeverity, Span, StrategyOutcome, Value,
+    compile as compile_pine, compile_and_run as compile_and_run_pine,
+    CompileResult as PineCompileResult, MarketData as PineMarketData, RunOptions as PineRunOptions,
+    RunResult as PineRunResult, Severity as PineSeverity,
 };
 
 /// One OHLCV bar as CandleCraft keeps it: `time` is the bar open in UNIX
