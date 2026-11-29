@@ -4126,7 +4126,6 @@
   "Values": {"at":["data/chart-properties.ts:306","data/chart-properties.ts:364","window/chart/IndicatorSettingsDialog.tsx:1034"],"uses":9},
   "Values in status line": {"at":["window/chart/IndicatorSettingsDialog.tsx:637","window/chart/IndicatorSettingsDialog.tsx:1206"]},
   "Variance": {"at":["window/drawings/settings/inputs-tab.tsx:231"]},
-  "Version": {"at":["run time: index.html, the splash card"]},
   "Version {0} · {1}": {"at":["window/header/app-settings/AboutTab.tsx:27"],"values":["{0}","{1}"]},
   "Vertical": {"at":["window/drawings/settings/text-tab.tsx:114"]},
   "Vertical grid lines": {"at":["data/chart-properties.ts:410"]},

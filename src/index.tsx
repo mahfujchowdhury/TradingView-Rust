@@ -36,23 +36,21 @@ void hydrateKv().finally(async () => {
   initAppZoom();
   // The interface language, before anything is drawn.
   const { startTranslation } = await import("./i18n/language");
-  await startTranslation().finally(() => document.getElementById("splash")?.classList.add("is-translated"));
+  await startTranslation();
   const { render } = await import("solid-js/web");
   // The screener's own window (placement "Separate window") holds the screener only.
   if (new URLSearchParams(location.search).get("view") === "screener") {
     const { ScreenerWindow } = await import("./window/screener/ScreenerWindow");
     render(() => <ScreenerWindow />, document.getElementById("root") as HTMLElement);
-    hideSplash();
     return;
   }
   // The OakScript editor's own window (#325, "Open editor ▸ New window") holds the editor only.
   if (new URLSearchParams(location.search).get("view") === "oakscript") {
     const { OakScriptWindow } = await import("./window/oakscript/OakScriptWindow");
     render(() => <OakScriptWindow />, document.getElementById("root") as HTMLElement);
-    hideSplash();
     return;
   }
-  // An embedded widget (#339) holds that widget only (index.html shows no splash in an embed).
+  // An embedded widget (#339) holds that widget only.
   const embed = embedConfig();
   if (embed && embed.widget !== "chart") {
     const { EmbedWidget } = await import("./embed/widgets/EmbedWidget");
@@ -63,7 +61,6 @@ void hydrateKv().finally(async () => {
   }
   const { default: App } = await import("./App");
   render(() => <App />, document.getElementById("root") as HTMLElement);
-  hideSplash();
   // The indicator library is not part of the first download: it loads now,
   // after the first render (a chart showing one of its studies asks for it
   // already).
@@ -73,19 +70,3 @@ void hydrateKv().finally(async () => {
   const { initAnalytics } = await import("./data/analytics");
   initAnalytics();
 });
-
-/** Minimum time the startup splash stays up, from page start, so its delay
- *  warning can be read. The App renders and loads data underneath meanwhile. */
-const SPLASH_MIN_MS = 1500;
-
-/** Fade out the startup splash (index.html) once the App has rendered and the
- *  minimum time has passed. */
-function hideSplash(): void {
-  const splash = document.getElementById("splash");
-  if (!splash) return;
-  const fade = () => {
-    splash.classList.add("is-hidden");
-    splash.addEventListener("transitionend", () => splash.remove(), { once: true });
-  };
-  window.setTimeout(fade, Math.max(0, SPLASH_MIN_MS - performance.now()));
-}

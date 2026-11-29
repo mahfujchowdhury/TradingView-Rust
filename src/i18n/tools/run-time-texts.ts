@@ -129,7 +129,6 @@ const GROUPS: Record<string, string[]> = {
     "Housing",
     "Taxes",
   ],
-  "index.html, the splash card": ["Version"],
   "data/chart-properties.ts, Scales > Time hours format (written like an id, the scanner leaves them)": ["24-hours", "12-hours"],
   "data/community/api.ts, the errors the community panel shows when the server can't be reached (offline, or online but no answer)": [
     "Community is unreachable. Check your connection.",

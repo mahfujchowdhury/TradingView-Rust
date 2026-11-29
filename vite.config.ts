@@ -91,15 +91,6 @@ export default defineConfig(async ({ mode }: { mode: string }) => ({
     indicatorManifest(),
     // Vite watches only this project: also watch the drawing core so edits
     // there hot-reload here.
-    // The splash in index.html shows the app version (the installer's, from
-    // tauri.conf.json).
-    { name: "app-version", transformIndexHtml: (html: string) => html.replace("__APP_VERSION__", tauriConf.version) },
-    // Web version: the splash says the app also exists for the desktop.
-    {
-      name: "web-desktop-app",
-      transformIndexHtml: (html: string) =>
-        html.replace("<!--web-desktop-app-->", mode === "web" ? '<div class="splash-web">Also available as a free desktop app.</div>' : ""),
-    },
     // Web version: what search engines and link previews show for the demo, and a robots.txt that keeps
     // crawlers off the API (the single-page fallback would otherwise answer it with the app).
     ...(mode === "web" ? [webSeo(), webCacheHeaders()] : []),
