@@ -1,6 +1,6 @@
-/** Pine strategy run -> Strategy Tester BacktestOutput (src/window/pine/strategy.ts). */
+﻿/** Pine strategy run -> Strategy Tester BacktestOutput (src/window/pine/strategy.ts). */
 import { describe, expect, it } from "vitest";
-import type { Bar } from "../../backtester/types";
+import type { Bar } from "../../../backtester/types";
 import type { PineRunResult } from "../engine";
 import type { PineStrategyOutcomeWire } from "../pine-wire";
 import { pineStrategyOutput, type PineStrategyVisuals } from "../strategy";
@@ -143,3 +143,4 @@ describe("pineStrategyOutput", () => {
     expect(visuals.markers).toHaveLength(1);
   });
 });
+
