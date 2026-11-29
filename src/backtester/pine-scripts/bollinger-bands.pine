@@ -1,0 +1,22 @@
+//@version=6
+strategy("Bollinger Bands strategy", shorttitle="Bollinger Bands str", overlay=true)
+
+length = input.int(20, "length", minval=1)
+mult = input.float(2.0, "mult", minval=0.001, maxval=50)
+
+basis = ta.sma(close, length)
+deviation = ta.stdev(close, length) * mult
+upper = basis + deviation
+lower = basis - deviation
+buyEntry = ta.crossover(close, lower)
+sellEntry = ta.crossunder(close, upper)
+
+// The stop is the band just crossed, and the two entries cancel each other through the OCA group.
+if buyEntry
+    strategy.entry("BBandLE", strategy.long, stop=lower, oca_name="BollingerBands", oca_type=strategy.oca.cancel, comment="BBandLE")
+else
+    strategy.cancel("BBandLE")
+if sellEntry
+    strategy.entry("BBandSE", strategy.short, stop=upper, oca_name="BollingerBands", oca_type=strategy.oca.cancel, comment="BBandSE")
+else
+    strategy.cancel("BBandSE")

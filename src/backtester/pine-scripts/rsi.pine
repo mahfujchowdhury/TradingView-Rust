@@ -1,0 +1,17 @@
+//@version=6
+strategy("RSI strategy", shorttitle="RSI str", overlay=true)
+
+length = input.int(14, "Length")
+overSold = input.int(30, "Oversold")
+overBought = input.int(70, "Overbought")
+
+rsiValue = ta.rsi(close, length)
+crossedAboveOversold = ta.crossover(rsiValue, overSold)
+crossedBelowOverbought = ta.crossunder(rsiValue, overBought)
+
+// The original skips the warm-up bars, where the RSI is na and a cross cannot be read.
+if not na(rsiValue)
+    if crossedAboveOversold
+        strategy.entry("RsiLE", strategy.long, comment="RsiLE")
+    if crossedBelowOverbought
+        strategy.entry("RsiSE", strategy.short, comment="RsiSE")

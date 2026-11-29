@@ -1,0 +1,16 @@
+//@version=6
+strategy("Two moving averages crossover", shorttitle="2MA cross", overlay=true)
+
+fastLength = input.int(9, "fastLength")
+slowLength = input.int(18, "slowLength")
+
+fastMa = ta.sma(close, fastLength)
+slowMa = ta.sma(close, slowLength)
+crossedUp = ta.crossover(fastMa, slowMa)
+crossedDown = ta.crossunder(fastMa, slowMa)
+
+// Entry ids match the original script; an opposite entry reverses the open position.
+if crossedUp
+    strategy.entry("MA2CrossLE", strategy.long, comment="MA2CrossLE")
+if crossedDown
+    strategy.entry("MA2CrossSE", strategy.short, comment="MA2CrossSE")
