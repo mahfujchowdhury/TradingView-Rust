@@ -1,7 +1,8 @@
 /**
  * Built-in sources (issue #73): which studies have a source, which are scripts without one, the
- * study menu row, and that a built-in's source runs as a user script with the worker's module set
- * (oakscriptjs + the indicator helpers) and computes what the built-in computes.
+ * study menu row, and the policy that a built-in source is JavaScript and non-runnable. The library
+ * source still computes what the built-in computes with its own module set (oakscriptjs + helpers);
+ * the app only shows it read-only and never compiles or runs it as Pine.
  */
 import { describe, expect, it, vi } from "vitest";
 
@@ -17,12 +18,17 @@ import * as oak from "oakscriptjs";
 import * as helpers from "lightweight-charts-indicators/helpers";
 import { indicatorRegistry } from "lightweight-charts-indicators";
 import {
+  BUILTIN_SOURCE_POLICY,
   builtinName,
   builtinScriptId,
   builtinScriptRows,
+  builtinSourceInfo,
+  builtinSourceRows,
   builtinTypeOf,
   builtinWithSource,
+  isBuiltinSourceId,
   loadBuiltinSource,
+  loadBuiltinSourceInfo,
   sourceUnavailable,
 } from "../builtin-sources";
 import { editorScriptOfStudy } from "../editor-state";
@@ -38,9 +44,36 @@ describe("built-in sources", () => {
     expect(builtinWithSource("volume")).toBeNull();
     expect(builtinWithSource("vbp-visible")).toBeNull();
     expect(builtinWithSource("user:abc")).toBeNull();
-    expect(builtinScriptRows().map((r) => r.typeId).sort()).toEqual(standard.map((e) => e.id).sort());
-    const names = builtinScriptRows().map((r) => r.name);
+    expect(builtinSourceRows().map((r) => r.typeId).sort()).toEqual(standard.map((e) => e.id).sort());
+    const names = builtinSourceRows().map((r) => r.name);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+  });
+
+  it("marks every built-in source JavaScript and non-runnable; none is offered for a runnable script", () => {
+    expect(BUILTIN_SOURCE_POLICY).toEqual({ language: "javascript", runnable: false });
+    const rows = builtinSourceRows();
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.language === "javascript")).toBe(true);
+    expect(rows.every((r) => r.runnable === false)).toBe(true);
+    expect(builtinScriptRows()).toEqual([]);
+  });
+
+  it("gives the editor a built-in source shape with its language and non-runnable policy", async () => {
+    const info = await loadBuiltinSourceInfo("rsi");
+    expect(info).toMatchObject({
+      typeId: "rsi",
+      name: builtinName("rsi"),
+      language: "javascript",
+      runnable: false,
+    });
+    expect(info?.source).toBe(await loadBuiltinSource("rsi"));
+    expect(builtinSourceInfo("rsi", "// source")).toMatchObject({ language: "javascript", runnable: false });
+  });
+
+  it("guards the editor's compile path from a built-in source id", () => {
+    expect(isBuiltinSourceId(builtinScriptId("rsi"))).toBe(true);
+    expect(isBuiltinSourceId("stored-script")).toBe(false);
+    expect(isBuiltinSourceId("plugin:demo:rsi")).toBe(false);
   });
 
   it("maps editor ids both ways and names a built-in by its registry name", () => {
@@ -73,7 +106,7 @@ describe("built-in sources", () => {
     expect(row("vbp-visible")).toEqual([]);
   });
 
-  it("runs a built-in's source as a user script and computes the built-in's plots", async () => {
+  it("keeps the built-in's JavaScript source and computes the built-in's plots (the library source, not the app running it)", async () => {
     (globalThis as Record<string, unknown>).__t73oak = oak;
     (globalThis as Record<string, unknown>).__t73helpers = helpers;
     const shim = (global: string, mod: Record<string, unknown>) =>

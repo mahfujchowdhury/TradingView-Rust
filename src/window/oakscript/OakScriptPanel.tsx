@@ -12,7 +12,8 @@
  * "This script is read-only. To edit its code you can make a copy." (the
  * link gives a new "Untitled script" with the source), "Make a copy…" in the
  * menu asks for the copy's name ("<name> copy"), "Add to chart" adds the
- * built-in study itself.
+ * built-in study itself. The source is JavaScript with `runnable: false`,
+ * so the editor never compiles or runs it as Pine.
  *
  * The ⋮ button at the right of the header opens the More menu (#324): Editor settings…, Profiler mode (#312: the
  * shown script runs with a timer on each statement; the editor shows the times by line), Logs (#323: the right-side
@@ -59,7 +60,14 @@ import {
 import { typeIdOf } from "../chart/indicators/study-id";
 import { onAppEvent } from "../../data/app-events";
 import { confirmDelete, showConfirm, showRename } from "../../components/Dialogs";
-import { builtinName, builtinScriptId, builtinTypeOf, loadBuiltinSource } from "./builtin-sources";
+import {
+  type BuiltinSource,
+  builtinName,
+  builtinScriptId,
+  builtinTypeOf,
+  isBuiltinSourceId,
+  loadBuiltinSourceInfo,
+} from "./builtin-sources";
 import { isPluginScriptId, isPluginStrategy, onPluginScriptsChanged, pluginScript } from "../../data/plugin-scripts";
 import { setOpenedScript, setShownScriptName } from "./editor-state";
 import type { DetachMode } from "./detached-editor";
@@ -119,6 +127,9 @@ type Props = {
   onScriptChange?: (change: { kind: "compiled"; scriptId: string; source: string } | { kind: "renamed"; scriptId: string }) => void;
 };
 
+/** A source the editor shows read-only (a built-in's JavaScript source, a data plugin's script). */
+type ReadOnlySource = BuiltinSource & { script?: string };
+
 export function OakScriptPanel(props: Props) {
   const detached = () => (props.placement ?? "in-place") !== "in-place";
   const [height, setHeight] = createSignal<number>(loadHeight());
@@ -136,8 +147,9 @@ export function OakScriptPanel(props: Props) {
   const startBuiltin = builtinTypeOf(scripts.currentScriptId() ?? "");
   const startPlugin = isPluginScriptId(scripts.currentScriptId() ?? "") ? scripts.currentScriptId() : null;
   const [currentScript, setCurrentScript] = createSignal(startBuiltin || startPlugin ? storedFallback() : scripts.ensureCurrentScript());
-  /** The read-only item shown: `typeId` is what Add to chart adds; `script`, a plugin's script id (#402). */
-  const [builtin, setBuiltin] = createSignal<{ typeId: string; name: string; source: string; script?: string } | null>(null);
+  /** The read-only item shown: `typeId` is what Add to chart adds; `script`, a plugin's script id (#402).
+   *  Built-in sources carry `language: "javascript"` and `runnable: false`: the editor only displays them. */
+  const [builtin, setBuiltin] = createSignal<ReadOnlySource | null>(null);
   const [menuOpen, setMenuOpen] = createSignal(false);
   let nameBtn!: HTMLButtonElement;
   const [renaming, setRenaming] = createSignal(false);
@@ -188,19 +200,19 @@ export function OakScriptPanel(props: Props) {
     setIsStrategy(!!s.meta?.strategy);
   }
 
-  /** Show built-in `typeId` read-only (its source loads first). */
+  /** Show built-in `typeId` read-only (its source loads first). The shape carries the JavaScript/non-runnable
+   *  policy: `compileScript` refuses a `builtin:` id, so the editor never compiles or runs it as Pine. */
   async function openBuiltin(typeId: string): Promise<void> {
-    const source = await loadBuiltinSource(typeId);
-    if (source === undefined) return;
-    const name = builtinName(typeId);
+    const info = await loadBuiltinSourceInfo(typeId);
+    if (!info) return;
     scripts.setCurrentScriptId(builtinScriptId(typeId));
     const was = builtin();
-    setBuiltin({ typeId, name, source });
+    setBuiltin(info);
     setIsStrategy(false);
     // A built-in is not profiled: the stored script held behind it runs without the timers again.
     applyProfiler(null);
     setProfile(null);
-    if (was?.typeId !== typeId) log("info", translateWith("\"{0}\" opened", name));
+    if (was?.typeId !== typeId) log("info", translateWith("\"{0}\" opened", info.name));
   }
   if (startBuiltin) onMount(() => void openBuiltin(startBuiltin));
 
@@ -210,7 +222,15 @@ export function OakScriptPanel(props: Props) {
     if (!s) return;
     scripts.setCurrentScriptId(id);
     const was = builtin();
-    setBuiltin({ typeId: isPluginStrategy(id) ? userStrategyId(id) : userIndicatorId(id), name: s.name, source: s.source, script: id });
+    setBuiltin({
+      typeId: isPluginStrategy(id) ? userStrategyId(id) : userIndicatorId(id),
+      name: s.name,
+      source: s.source,
+      script: id,
+      // The editor only displays a plugin's script; it is never compiled or run from here.
+      language: "javascript",
+      runnable: false,
+    });
     setIsStrategy(false);
     applyProfiler(null);
     setProfile(null);
@@ -370,6 +390,9 @@ export function OakScriptPanel(props: Props) {
   }
 
   async function compileScript(scriptId: string, source: string): Promise<void> {
+    // Built-in sources are JavaScript from the indicator library: they are shown read-only and never compiled or
+    // run, by Pine or otherwise. The guard keeps every caller (open, save, profiler switch) on that policy.
+    if (isBuiltinSourceId(scriptId)) return;
     const script = scripts.loadScript(scriptId);
     const name = script?.name ?? "script";
     const pine = script !== null && scripts.scriptLanguage(script) === "pine";
@@ -466,7 +489,7 @@ export function OakScriptPanel(props: Props) {
       initialValue: `${shownName()} copy`,
       saveText: "Make copy",
       onSave: (name) => {
-        const copy = b ? scripts.createScript(name, b.source) : scripts.duplicateScript(held.id, name);
+        const copy = b ? scripts.createScript(name, b.source, b.language) : scripts.duplicateScript(held.id, name);
         if (copy) openScript(copy.id);
       },
     });
@@ -477,15 +500,16 @@ export function OakScriptPanel(props: Props) {
   function copyBuiltinQuick(): void {
     const b = builtin();
     if (!b) return;
-    openScript(scripts.createScript(undefined, b.source).id);
+    openScript(scripts.createScript(undefined, b.source, b.language).id);
   }
 
-  /** Built-in… dialog pick: a new script with that built-in's source. */
+  /** Built-in… pick: a new script with that built-in's source, explicitly kept JavaScript (never converted to
+   *  Pine). The built-in itself stays read-only and is not run. */
   async function newFromBuiltin(typeId: string): Promise<void> {
     setBuiltinDialog(false);
-    const source = await loadBuiltinSource(typeId);
-    if (source === undefined) return;
-    openScript(scripts.createScript(undefined, source).id);
+    const info = await loadBuiltinSourceInfo(typeId);
+    if (!info) return;
+    openScript(scripts.createScript(undefined, info.source, info.language).id);
   }
 
   function createNewScript(): void {
@@ -810,7 +834,13 @@ export function OakScriptPanel(props: Props) {
         </div>
       </header>
       <Show when={builtin() && !minimized()}>
-        <div class="oak-panel__readonly" role="note" data-qa-id="oakscript-readonly">
+        <div
+          class="oak-panel__readonly"
+          role="note"
+          data-qa-id="oakscript-readonly"
+          data-source-language={builtin()?.language}
+          data-source-runnable={builtin() ? String(builtin()!.runnable) : undefined}
+        >
           <span class="oak-panel__readonly-icon" aria-hidden="true">
             <svg viewBox="0 0 18 18" width="22" height="22">
               <path fill="currentColor" fill-rule="evenodd" d="M9 1a8 8 0 1 1 0 16A8 8 0 0 1 9 1Zm-.9 3.5h1.8l-.3 6.2H8.4l-.3-6.2ZM9 12a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z" />
