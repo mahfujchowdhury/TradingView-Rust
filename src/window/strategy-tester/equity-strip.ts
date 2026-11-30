@@ -156,9 +156,10 @@ export class EquityStrip implements ISeriesPrimitive<Time> {
 
   private drawStrip(target: Target): void {
     if (!this.visible || !this.chart || !this.series || !this.periods.length) return;
-    const paneHeight = this.series.getPane().getHeight();
     target.useBitmapCoordinateSpace((s) => {
       const { context: ctx, horizontalPixelRatio: hr, verticalPixelRatio: vr } = s;
+      // The pane's own height from the frame, not the chart API (busy in a build).
+      const paneHeight = s.bitmapSize.height / vr;
       const y = paneHeight - WIDTH;
       let hover: { a: number; b: number; width: number } | null = null;
       this.periods.forEach((p, i) => {
