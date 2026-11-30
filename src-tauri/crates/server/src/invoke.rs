@@ -611,7 +611,13 @@ async fn pine_backtest(state: &Shared, _: &HeaderMap, body: &Bytes) -> Answer {
     let engine = state.pine.engine.clone();
     let outcome = tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        engine.backtest(a.script_id.as_deref(), a.source.as_deref(), &a.bars, a.inputs)
+        engine.backtest(
+            a.script_id.as_deref(),
+            a.source.as_deref(),
+            &a.bars,
+            a.inputs,
+            a.strategy,
+        )
     })
     .await
     .map_err(pine_task)?;
@@ -626,7 +632,13 @@ async fn pine_backtest_json(state: &Shared, _: &HeaderMap, body: &Bytes) -> Answ
     let engine = state.pine.engine.clone();
     let json = tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        engine.backtest_json(a.script_id.as_deref(), a.source.as_deref(), &a.bars, a.inputs)
+        engine.backtest_json(
+            a.script_id.as_deref(),
+            a.source.as_deref(),
+            &a.bars,
+            a.inputs,
+            a.strategy,
+        )
     })
     .await
     .map_err(pine_task)?;

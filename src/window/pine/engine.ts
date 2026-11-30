@@ -9,6 +9,7 @@
  * diagnostic instead of a rejected promise, so the editor/legend can show it.
  */
 import { commands } from '../../bindings';
+import type { StrategyProperties } from '../../backtester/types';
 import type { OakBar, OakCompiledMeta } from '../oakscript/engine-types';
 import { pineMetaToOakMeta } from './meta';
 import { pineRunToIndicatorResult, type PineMappedRun } from './result';
@@ -110,6 +111,75 @@ export type PineInputOverride = {
   value: string;
 };
 
+/** Strategy property overrides sent with a backtest. Every field is omitted
+ *  when the app did not change it, so PineWASM keeps the script's declared
+ *  value; only the properties the app exposes are mapped. */
+export type PineStrategyOverrides = {
+  initialCapital?: number;
+  defaultQtyType?: StrategyProperties['defaultQtyType'];
+  defaultQtyValue?: number;
+  commissionType?: StrategyProperties['commissionType'];
+  commissionValue?: number;
+  slippage?: number;
+  pyramiding?: number;
+  backtestFillLimitsAssumption?: number;
+  processOrdersOnClose?: boolean;
+  closeEntriesRule?: StrategyProperties['closeEntriesRule'];
+  calcOnEveryTick?: boolean;
+  calcOnOrderFills?: boolean;
+  calcOnEveryHistoryTick?: boolean;
+  currency?: string;
+  marginLong?: number;
+  marginShort?: number;
+  useBarMagnifier?: boolean;
+  fillOrdersOnStandardOhlc?: boolean;
+};
+
+function finiteNumber(value: number | undefined): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+/** Pine reads these as unsigned integers; a fractional or negative value is
+ *  omitted rather than sent as something the command would reject. */
+function unsignedInteger(value: number | undefined): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xffff_ffff ? value : undefined;
+}
+
+/** Map the Strategy Tester's camelCase properties to the wire overrides. */
+export function pineStrategyOverrides(
+  properties: Partial<StrategyProperties> | undefined,
+): PineStrategyOverrides | undefined {
+  if (!properties) return undefined;
+  const overrides: PineStrategyOverrides = {};
+  const initialCapital = finiteNumber(properties.initialCapital);
+  if (initialCapital !== undefined) overrides.initialCapital = initialCapital;
+  if (properties.defaultQtyType !== undefined) overrides.defaultQtyType = properties.defaultQtyType;
+  const defaultQtyValue = finiteNumber(properties.defaultQtyValue);
+  if (defaultQtyValue !== undefined) overrides.defaultQtyValue = defaultQtyValue;
+  if (properties.commissionType !== undefined) overrides.commissionType = properties.commissionType;
+  const commissionValue = finiteNumber(properties.commissionValue);
+  if (commissionValue !== undefined) overrides.commissionValue = commissionValue;
+  const slippage = unsignedInteger(properties.slippage);
+  if (slippage !== undefined) overrides.slippage = slippage;
+  const pyramiding = unsignedInteger(properties.pyramiding);
+  if (pyramiding !== undefined) overrides.pyramiding = pyramiding;
+  const fillLimits = unsignedInteger(properties.fillLimitsTicks);
+  if (fillLimits !== undefined) overrides.backtestFillLimitsAssumption = fillLimits;
+  if (properties.processOrdersOnClose !== undefined) overrides.processOrdersOnClose = properties.processOrdersOnClose;
+  if (properties.closeEntriesRule !== undefined) overrides.closeEntriesRule = properties.closeEntriesRule;
+  if (properties.calcOnEveryTick !== undefined) overrides.calcOnEveryTick = properties.calcOnEveryTick;
+  if (properties.calcOnOrderFills !== undefined) overrides.calcOnOrderFills = properties.calcOnOrderFills;
+  if (properties.calcOnEveryHistoryTick !== undefined) overrides.calcOnEveryHistoryTick = properties.calcOnEveryHistoryTick;
+  if (properties.currency !== undefined) overrides.currency = properties.currency;
+  const marginLong = finiteNumber(properties.marginLong);
+  if (marginLong !== undefined) overrides.marginLong = marginLong;
+  const marginShort = finiteNumber(properties.marginShort);
+  if (marginShort !== undefined) overrides.marginShort = marginShort;
+  if (properties.barMagnifier !== undefined) overrides.useBarMagnifier = properties.barMagnifier;
+  if (properties.fillOrdersOnStandardOhlc !== undefined) overrides.fillOrdersOnStandardOhlc = properties.fillOrdersOnStandardOhlc;
+  return Object.keys(overrides).length ? overrides : undefined;
+}
+
 /** The typed diagnostic of `pine_diagnostics` (source positions are 1-based). */
 export type PineDiagnostic = {
   severity: string;
@@ -143,6 +213,7 @@ type RawScriptCommand = (
   source: string | null,
   bars: PineCommandBar[],
   inputs: PineInputOverride[],
+  strategy?: PineStrategyOverrides,
 ) => Promise<CommandResult<string>>;
 
 type DatasetScriptCommand = (
@@ -150,6 +221,7 @@ type DatasetScriptCommand = (
   source: string | null,
   datasetId: string,
   inputs: PineInputOverride[],
+  strategy?: PineStrategyOverrides,
 ) => Promise<CommandResult<string>>;
 
 type DatasetPutCommand = (datasetId: string, bars: PineCommandBar[]) => Promise<CommandResult<unknown>>;
@@ -440,9 +512,15 @@ export class PineEngineHost {
     await Promise.all(sessions.map((session) => this.closeSession(session)));
   }
 
-  backtest(scriptId: string | null, source: string | null, bars: PineBar[], inputs: PineInputs = []): Promise<PineRunResult> {
+  backtest(
+    scriptId: string | null,
+    source: string | null,
+    bars: PineBar[],
+    inputs: PineInputs = [],
+    properties?: Partial<StrategyProperties>,
+  ): Promise<PineRunResult> {
     const overrides = this.overridesFor(scriptId, inputs);
-    return this.executeScript('backtest', scriptId, source, bars, overrides);
+    return this.executeScript('backtest', scriptId, source, bars, overrides, pineStrategyOverrides(properties));
   }
 
   async cancel(runId: string): Promise<boolean> {
@@ -476,6 +554,7 @@ export class PineEngineHost {
     source: string | null,
     bars: PineBar[],
     overrides: PineInputOverride[],
+    strategy?: PineStrategyOverrides,
   ): Promise<PineRunResult> {
     const table = pineCommands();
     const put = table.pineDatasetPut;
@@ -484,10 +563,24 @@ export class PineEngineHost {
     if (put && datasetCommand) {
       const datasetId = pineDatasetKey(bars);
       if (await this.ensureDataset(datasetId, bars, put)) {
-        return this.execute(() => datasetCommand(scriptId, source, datasetId, overrides), scriptId, bars);
+        return this.execute(
+          () =>
+            strategy === undefined
+              ? datasetCommand(scriptId, source, datasetId, overrides)
+              : datasetCommand(scriptId, source, datasetId, overrides, strategy),
+          scriptId,
+          bars,
+        );
       }
     }
-    return this.execute(() => rawCommand(scriptId, source, commandBars(bars), overrides), scriptId, bars);
+    return this.execute(
+      () =>
+        strategy === undefined
+          ? rawCommand(scriptId, source, commandBars(bars), overrides)
+          : rawCommand(scriptId, source, commandBars(bars), overrides, strategy),
+      scriptId,
+      bars,
+    );
   }
 
   /** A live update over a growing series: open a PineWASM session once, then

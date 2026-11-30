@@ -5,6 +5,7 @@
  */
 use candlecraft_core::pine::{
     PineBar, PineCompiled, PineDiagnostic, PineEngine, PineInputOverride, PineRunOutcome,
+    PineStrategyOverrides,
 };
 use tauri::State;
 
@@ -109,10 +110,11 @@ pub async fn pine_backtest_json(
     source: Option<String>,
     bars: Vec<PineBar>,
     inputs: Vec<PineInputOverride>,
+    strategy: Option<PineStrategyOverrides>,
 ) -> Result<String, String> {
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        engine.backtest_json(script_id.as_deref(), source.as_deref(), &bars, inputs)
+        engine.backtest_json(script_id.as_deref(), source.as_deref(), &bars, inputs, strategy)
     })
     .await
     .map_err(|error| error.to_string())
@@ -143,10 +145,11 @@ pub async fn pine_backtest(
     source: Option<String>,
     bars: Vec<PineBar>,
     inputs: Vec<PineInputOverride>,
+    strategy: Option<PineStrategyOverrides>,
 ) -> Result<PineRunOutcome, String> {
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        engine.backtest(script_id.as_deref(), source.as_deref(), &bars, inputs)
+        engine.backtest(script_id.as_deref(), source.as_deref(), &bars, inputs, strategy)
     })
     .await
     .map_err(|error| error.to_string())
@@ -212,10 +215,17 @@ pub async fn pine_backtest_dataset_json(
     source: Option<String>,
     dataset_id: String,
     inputs: Vec<PineInputOverride>,
+    strategy: Option<PineStrategyOverrides>,
 ) -> Result<String, String> {
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        engine.backtest_dataset_json(script_id.as_deref(), source.as_deref(), &dataset_id, inputs)
+        engine.backtest_dataset_json(
+            script_id.as_deref(),
+            source.as_deref(),
+            &dataset_id,
+            inputs,
+            strategy,
+        )
     })
     .await
     .map_err(|error| error.to_string())

@@ -72,7 +72,7 @@ pub const SERVED: &[&str] = &[
 /// The arguments of the served commands as the bindings send them (camelCase).
 pub mod args {
     use super::{FilingQuery, ScanRequest};
-    use crate::pine::{PineBar, PineInputOverride};
+    use crate::pine::{PineBar, PineInputOverride, PineStrategyOverrides};
     use serde::Deserialize;
 
     #[derive(Deserialize)]
@@ -238,6 +238,8 @@ pub mod args {
         pub bars: Vec<PineBar>,
         #[serde(default)]
         pub inputs: Vec<PineInputOverride>,
+        #[serde(default)]
+        pub strategy: Option<PineStrategyOverrides>,
     }
 
     #[derive(Deserialize)]

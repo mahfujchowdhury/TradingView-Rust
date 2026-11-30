@@ -35,7 +35,13 @@ export type CatalogStrategyRun = {
 /** The host surface the Pine path needs (`pineEngineHost` in the window). */
 export type PineCatalogHost = {
   compile(scriptId: string, source: string): Promise<PineCompileResult>;
-  backtest(scriptId: string | null, source: string | null, bars: Bar[], inputs?: PineInputs): Promise<PineRunResult>;
+  backtest(
+    scriptId: string | null,
+    source: string | null,
+    bars: Bar[],
+    inputs?: PineInputs,
+    properties?: Partial<StrategyProperties>,
+  ): Promise<PineRunResult>;
 };
 
 /** The route of a catalog strategy key, derived from `PINE_SCRIPTS`. */
@@ -71,7 +77,7 @@ export async function runPineCatalogStrategy(
 ): Promise<BacktestOutput> {
   await ensureCompiled(host, target.key, target.source);
   const startedAt = performance.now();
-  const run = await host.backtest(target.key, target.source, req.bars, req.inputs);
+  const run = await host.backtest(target.key, target.source, req.bars, req.inputs, req.properties);
   return pineStrategyOutput(run, req.bars, req.title, req.properties, performance.now() - startedAt);
 }
 

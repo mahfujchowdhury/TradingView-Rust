@@ -112,7 +112,7 @@ describe("runCatalogStrategy", () => {
 
     expect(legacy).not.toHaveBeenCalled();
     expect(compile).toHaveBeenCalledWith("rsi", target.source);
-    expect(backtest).toHaveBeenCalledWith("rsi", target.source, series, request.inputs);
+    expect(backtest).toHaveBeenCalledWith("rsi", target.source, series, request.inputs, request.properties);
     expect(out?.report.trades).toHaveLength(1);
     expect(out?.report.trades[0]).toMatchObject({ direction: "long", entryId: "L", qty: 10, profit: 100, open: false });
     expect(out?.report.properties.initialCapital).toBe(10_000);

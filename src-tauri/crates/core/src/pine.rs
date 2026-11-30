@@ -57,6 +57,34 @@ pub struct PineInputOverride {
     pub value: String,
 }
 
+/// Optional Strategy Tester property overrides. Every field is `None` when the
+/// app did not change it, so PineWASM keeps the script's declared value; the
+/// names mirror PineWASM's `StrategyRunOverrides` (camelCase on the wire).
+/// Only fields the app actually exposes are listed, and an unsupported field is
+/// omitted rather than guessed.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PineStrategyOverrides {
+    pub initial_capital: Option<f64>,
+    pub default_qty_type: Option<String>,
+    pub default_qty_value: Option<f64>,
+    pub commission_type: Option<String>,
+    pub commission_value: Option<f64>,
+    pub slippage: Option<u32>,
+    pub pyramiding: Option<u32>,
+    pub backtest_fill_limits_assumption: Option<u32>,
+    pub process_orders_on_close: Option<bool>,
+    pub close_entries_rule: Option<String>,
+    pub calc_on_every_tick: Option<bool>,
+    pub calc_on_order_fills: Option<bool>,
+    pub calc_on_every_history_tick: Option<bool>,
+    pub currency: Option<String>,
+    pub margin_long: Option<f64>,
+    pub margin_short: Option<f64>,
+    pub use_bar_magnifier: Option<bool>,
+    pub fill_orders_on_standard_ohlc: Option<bool>,
+}
+
 /// A compile/runtime diagnostic positioned in the user's source. `line` and
 /// `column` are 1-based; `None` means the diagnostic has no source range.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -401,7 +429,7 @@ impl PineEngine {
         bars: &[PineBar],
         inputs: Vec<PineInputOverride>,
     ) -> PineRunOutcome {
-        self.run_with_reason(script_id, source, bars, inputs, None)
+        self.run_with_reason(script_id, source, bars, inputs, None, None)
     }
 
     /// A live update. The window's session path sends only the new tail through
@@ -419,6 +447,7 @@ impl PineEngine {
             bars,
             inputs,
             Some(UPDATE_FULL_RUN_REASON.to_string()),
+            None,
         )
     }
 
@@ -430,8 +459,9 @@ impl PineEngine {
         source: Option<&str>,
         bars: &[PineBar],
         inputs: Vec<PineInputOverride>,
+        strategy: Option<PineStrategyOverrides>,
     ) -> PineRunOutcome {
-        self.run_with_reason(script_id, source, bars, inputs, None)
+        self.run_with_reason(script_id, source, bars, inputs, None, strategy.as_ref())
     }
 
     /// PineWASM runs are synchronous and cannot be interrupted; the VM budgets
@@ -451,7 +481,7 @@ impl PineEngine {
         bars: &[PineBar],
         inputs: Vec<PineInputOverride>,
     ) -> String {
-        self.execute_json(script_id, source, bars, inputs, None)
+        self.execute_json(script_id, source, bars, inputs, None, None)
     }
 
     pub fn update_json(
@@ -467,6 +497,7 @@ impl PineEngine {
             bars,
             inputs,
             Some(UPDATE_FULL_RUN_REASON.to_string()),
+            None,
         )
     }
 
@@ -476,8 +507,9 @@ impl PineEngine {
         source: Option<&str>,
         bars: &[PineBar],
         inputs: Vec<PineInputOverride>,
+        strategy: Option<PineStrategyOverrides>,
     ) -> String {
-        self.execute_json(script_id, source, bars, inputs, None)
+        self.execute_json(script_id, source, bars, inputs, None, strategy.as_ref())
     }
 
     /// Keep a bar series in the engine so many scripts can run over it without
@@ -495,7 +527,7 @@ impl PineEngine {
         dataset_id: &str,
         inputs: Vec<PineInputOverride>,
     ) -> String {
-        self.execute_dataset_json(script_id, source, dataset_id, inputs, None)
+        self.execute_dataset_json(script_id, source, dataset_id, inputs, None, None)
     }
 
     pub fn update_dataset_json(
@@ -511,6 +543,7 @@ impl PineEngine {
             dataset_id,
             inputs,
             Some(UPDATE_FULL_RUN_REASON.to_string()),
+            None,
         )
     }
 
@@ -520,8 +553,9 @@ impl PineEngine {
         source: Option<&str>,
         dataset_id: &str,
         inputs: Vec<PineInputOverride>,
+        strategy: Option<PineStrategyOverrides>,
     ) -> String {
-        self.execute_dataset_json(script_id, source, dataset_id, inputs, None)
+        self.execute_dataset_json(script_id, source, dataset_id, inputs, None, strategy.as_ref())
     }
 
     /// Open a PineWASM incremental session over an uploaded dataset. The
@@ -539,7 +573,7 @@ impl PineEngine {
         let market = self.lock().datasets.get(dataset_id).cloned();
         let Some(market) = market else {
             return json_envelope(
-                self.execute_dataset(Some(script_id), Some(source), dataset_id, inputs),
+                self.execute_dataset(Some(script_id), Some(source), dataset_id, inputs, None),
                 Some("full run (the dataset is not loaded)".to_string()),
             );
         };
@@ -553,7 +587,7 @@ impl PineEngine {
         };
         if program.metadata.strategy.is_some() {
             return json_envelope(
-                self.execute_dataset(Some(script_id), Some(source), dataset_id, inputs),
+                self.execute_dataset(Some(script_id), Some(source), dataset_id, inputs, None),
                 Some("full run (PineWASM incremental sessions do not run strategies)".to_string()),
             );
         }
@@ -585,7 +619,7 @@ impl PineEngine {
             if !same_source || old_inputs != inputs {
                 self.lock().remove_session(session_id);
                 return json_envelope(
-                    self.execute_dataset(Some(script_id), Some(source), dataset_id, inputs),
+                    self.execute_dataset(Some(script_id), Some(source), dataset_id, inputs, None),
                     Some(
                         "full run (the Pine session source or inputs changed; it was rebuilt)"
                             .to_string(),
@@ -629,7 +663,7 @@ impl PineEngine {
                 json_envelope(Ok((result, source_text)), None)
             }
             Err(error) => json_envelope(
-                self.execute_dataset(Some(script_id), Some(source), dataset_id, inputs),
+                self.execute_dataset(Some(script_id), Some(source), dataset_id, inputs, None),
                 Some(format!(
                     "full run (the Pine session could not start: {})",
                     error.message
@@ -699,9 +733,10 @@ impl PineEngine {
         bars: &[PineBar],
         inputs: Vec<PineInputOverride>,
         full_run_reason: Option<String>,
+        strategy: Option<&PineStrategyOverrides>,
     ) -> String {
         json_envelope(
-            self.execute(script_id, source, bars, inputs),
+            self.execute(script_id, source, bars, inputs, strategy),
             full_run_reason,
         )
     }
@@ -713,9 +748,10 @@ impl PineEngine {
         dataset_id: &str,
         inputs: Vec<PineInputOverride>,
         full_run_reason: Option<String>,
+        strategy: Option<&PineStrategyOverrides>,
     ) -> String {
         json_envelope(
-            self.execute_dataset(script_id, source, dataset_id, inputs),
+            self.execute_dataset(script_id, source, dataset_id, inputs, strategy),
             full_run_reason,
         )
     }
@@ -727,8 +763,9 @@ impl PineEngine {
         bars: &[PineBar],
         inputs: Vec<PineInputOverride>,
         full_run_reason: Option<String>,
+        strategy: Option<&PineStrategyOverrides>,
     ) -> PineRunOutcome {
-        match self.execute(script_id, source, bars, inputs) {
+        match self.execute(script_id, source, bars, inputs, strategy) {
             Ok((result, source_text)) => outcome_of(result, &source_text, full_run_reason),
             Err(diagnostics) => PineRunOutcome::failure(diagnostics),
         }
@@ -740,10 +777,11 @@ impl PineEngine {
         source: Option<&str>,
         bars: &[PineBar],
         inputs: Vec<PineInputOverride>,
+        strategy: Option<&PineStrategyOverrides>,
     ) -> Result<(RunResult, String), Vec<PineDiagnostic>> {
         check_bar_count(bars.len())?;
         let market = market_data(bars);
-        self.execute_on_market(script_id, source, &market, inputs)
+        self.execute_on_market(script_id, source, &market, inputs, strategy)
     }
 
     fn execute_dataset(
@@ -752,13 +790,14 @@ impl PineEngine {
         source: Option<&str>,
         dataset_id: &str,
         inputs: Vec<PineInputOverride>,
+        strategy: Option<&PineStrategyOverrides>,
     ) -> Result<(RunResult, String), Vec<PineDiagnostic>> {
         let market = self.lock().datasets.get(dataset_id).cloned();
         let Some(market) = market else {
             return Err(vec![missing_dataset_diagnostic()]);
         };
         check_bar_count(market.close.len())?;
-        self.execute_on_market(script_id, source, &market, inputs)
+        self.execute_on_market(script_id, source, &market, inputs, strategy)
     }
 
     fn execute_on_market(
@@ -767,9 +806,11 @@ impl PineEngine {
         source: Option<&str>,
         market: &MarketData,
         inputs: Vec<PineInputOverride>,
+        strategy: Option<&PineStrategyOverrides>,
     ) -> Result<(RunResult, String), Vec<PineDiagnostic>> {
         let (program, source_text) = self.program_for(script_id, source)?;
-        let options = run_options(&inputs);
+        let mut options = run_options(&inputs);
+        apply_strategy_overrides(&mut options, strategy);
         Ok((run_program(&program, market, &options), source_text))
     }
 
@@ -864,6 +905,33 @@ fn run_options_with_budget(inputs: &[PineInputOverride], budget: RunBudget) -> R
         }
     }
     options
+}
+
+/// Put the Strategy Tester's property overrides into the run options. Only the
+/// backtest entry points call this, so an indicator run never sees them.
+fn apply_strategy_overrides(options: &mut RunOptions, overrides: Option<&PineStrategyOverrides>) {
+    let Some(overrides) = overrides else {
+        return;
+    };
+    let strategy = &mut options.strategy;
+    strategy.initial_capital = overrides.initial_capital;
+    strategy.default_qty_type = overrides.default_qty_type.clone();
+    strategy.default_qty_value = overrides.default_qty_value;
+    strategy.commission_type = overrides.commission_type.clone();
+    strategy.commission_value = overrides.commission_value;
+    strategy.slippage = overrides.slippage;
+    strategy.pyramiding = overrides.pyramiding;
+    strategy.backtest_fill_limits_assumption = overrides.backtest_fill_limits_assumption;
+    strategy.process_orders_on_close = overrides.process_orders_on_close;
+    strategy.close_entries_rule = overrides.close_entries_rule.clone();
+    strategy.calc_on_every_tick = overrides.calc_on_every_tick;
+    strategy.calc_on_order_fills = overrides.calc_on_order_fills;
+    strategy.calc_on_every_history_tick = overrides.calc_on_every_history_tick;
+    strategy.currency = overrides.currency.clone();
+    strategy.margin_long = overrides.margin_long;
+    strategy.margin_short = overrides.margin_short;
+    strategy.use_bar_magnifier = overrides.use_bar_magnifier;
+    strategy.fill_orders_on_standard_ohlc = overrides.fill_orders_on_standard_ohlc;
 }
 
 /// Reject oversized source before compilation, so an untrusted script cannot
@@ -1322,6 +1390,62 @@ mod tests {
         let run = engine.run(None, Some(source), &bars(&[1.0, 2.0, 1.0, 3.0]), Vec::new());
         assert!(run.runtime_errors.is_empty(), "{:?}", run.runtime_errors);
         assert_eq!(run.bars_executed, 4);
+    }
+
+    #[test]
+    fn strategy_overrides_change_the_result_but_missing_ones_keep_defaults() {
+        let engine = PineEngine::default();
+        let source = "//@version=6\n\
+            strategy(\"S\", initial_capital=10000, default_qty_value=1, process_orders_on_close=true)\n\
+            if bar_index == 0\n    strategy.entry(\"L\", strategy.long)\n\
+            if bar_index == 1\n    strategy.close_all()\n\
+            plot(close)";
+        let series = vec![
+            PineBar {
+                time: 1_700_000_000.0,
+                open: 9.0,
+                high: 10.0,
+                low: 8.0,
+                close: 10.0,
+                volume: Some(1.0),
+            },
+            PineBar {
+                time: 1_700_086_400.0,
+                open: 20.0,
+                high: 21.0,
+                low: 19.0,
+                close: 20.0,
+                volume: Some(1.0),
+            },
+        ];
+
+        let declared = engine
+            .backtest(None, Some(source), &series, Vec::new(), None)
+            .strategy
+            .expect("a strategy outcome");
+        assert_eq!(declared.initial_capital, 10_000.0);
+        assert_eq!(declared.trades, 1);
+        assert!((declared.net_profit - 10.0).abs() < 1e-9);
+
+        let overridden = engine
+            .backtest(
+                None,
+                Some(source),
+                &series,
+                Vec::new(),
+                Some(PineStrategyOverrides {
+                    initial_capital: Some(20_000.0),
+                    commission_type: Some("cash_per_order".into()),
+                    commission_value: Some(3.0),
+                    ..PineStrategyOverrides::default()
+                }),
+            )
+            .strategy
+            .expect("a strategy outcome");
+        assert_eq!(overridden.initial_capital, 20_000.0);
+        assert_eq!(overridden.trades, 1);
+        // Entry and exit each pay 3, so the declared 10 profit becomes 4.
+        assert!((overridden.net_profit - 4.0).abs() < 1e-9);
     }
 
     #[test]
