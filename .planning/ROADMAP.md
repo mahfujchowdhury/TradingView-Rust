@@ -13,7 +13,7 @@ worker throughout; `oakscriptjs` is retained for it and never removed.
 
 - [x] **Phase 1: Rust Pine foundation** — Pin PineWASM, build the engine crate and command seam, add AGPL artifacts.
 - [x] **Phase 2: Data-shape mapping** — Compile metadata, run lanes and inputs map to the existing contracts.
-- [ ] **Phase 3: Pine indicators and editor** — Stored Pine scripts, chart rendering, live updates, Pine editor.
+- [x] **Phase 3: Pine indicators and editor** — Stored Pine scripts, chart rendering, live updates, Pine editor.
 - [ ] **Phase 4: Strategy Tester on Pine** — Report adapter, live strategies, full Strategy Tester verification.
 - [ ] **Phase 5: Convert the 50 strategies** — Move built-in and community strategy bodies from JS to Pine.
 - [ ] **Phase 6: Remaining surfaces** — Screener, alerts, plugin scripts and MCP tools switch to Pine.
@@ -188,11 +188,11 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8.
 |-------|----------------|--------|-----------|
 | 1. Rust Pine foundation | 3/3 | Complete (CI 46248740225) | 2026-11-29 |
 | 2. Data-shape mapping | 3/3 | Complete (CI 46252275965) | 2026-11-29 |
-| 3. Pine indicators and editor | 3/4 | In progress | - |
+| 3. Pine indicators and editor | 4/4 | Complete (CI 46402598441) | 2026-11-30 |
 | 4. Strategy Tester on Pine | 3/4 | In progress (sessions done) | - |
 | 5. Convert the 50 strategies | 2/3 | In progress (50/50 converted; parity baseline pending) | - |
 | 6. Remaining surfaces | 4/4 | Complete (CI 46273991527) | 2026-11-29 |
-| 7. Remove OakScript, archive JS | 0/4 | Not started | - |
+| 7. Remove OakScript, archive JS | 2/4 | In progress (engine/worker/profiler gone, UI renamed; declarations and guard pending) | - |
 | 8. Harden and release | 3/4 | In progress (web, datasets, sessions, docs) | - |
 
 ## Risk References
