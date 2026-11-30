@@ -1641,7 +1641,6 @@ function extendSeries<T extends base.SeriesType>(
   const setData = internals.setData.bind(series);
   const update = internals.update.bind(series);
   const basePriceScale = internals.priceScale.bind(series);
-  const basePriceToCoordinate = internals.priceToCoordinate.bind(series);
   const data: unknown[] = [];
   const listeners = new Set<() => void>();
   const primitives = new Set<ISeriesPrimitive<any>>();
@@ -1899,12 +1898,10 @@ function extendSeries<T extends base.SeriesType>(
       listeners.delete(listener);
     },
     priceToCoordinate(price: number) {
-      const y = host.priceToPaneY(price, paneIndex());
-      // FerroChart refuses calls while a layer builds; a price the frame does
-      // not map (an old drawing, a hidden pane) has no y, and asking the base
-      // series there throws and aborts the whole layer.
-      if (host.isBuilding()) return y;
-      return y ?? basePriceToCoordinate(price);
+      // The last frame's mapping, never the base series: FerroChart refuses
+      // calls while a layer builds, and a primitive draws there. A price the
+      // frame does not map has no y (the primitive skips it).
+      return host.priceToPaneY(price, paneIndex());
     },
     coordinateToPrice(y: number) {
       return host.paneYToPrice(y, paneIndex());
