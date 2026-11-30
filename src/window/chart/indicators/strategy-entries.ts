@@ -10,6 +10,11 @@
  * the backtest worker too; their title, inputs and properties come from a run
  * of the script on zero bars.
  *
+ * A built-in or community key with a converted Pine v6 source
+ * (backtester/pine-scripts: `PINE_SCRIPTS`) keeps that same catalog entry but
+ * runs the source on PineWASM through window/pine/catalog-strategy.ts, so the
+ * id, title, inputs and properties still resolve saved layouts and reports.
+ *
  * OakScript strategies (editor panel scripts that declare strategy()) use the
  * same pipeline with key `user:<scriptId>` (id `strategy:user:<scriptId>`):
  * they run in the OakScript worker through the backtester's oakscriptjs
@@ -36,6 +41,7 @@ import * as scripts from "../../../data/oakscript-store";
 import { strategyTester } from "../../../data/strategy-tester-store";
 import { getOakEngine, OakEngineError } from "../../oakscript/engine";
 import { pineEngineHost } from "../../pine/engine";
+import { catalogStrategyTarget, runCatalogStrategy } from "../../pine/catalog-strategy";
 import { pineStrategyOutput } from "../../pine/strategy";
 import { typeIdOf } from "./study-id";
 import { addRequests, enterScope, noRequests, readRequests, seriesOf, type SymbolRequests } from "./symbol-requests";
@@ -388,6 +394,7 @@ function scriptDeclaration(def: ScriptStrategy): ScriptDeclaration {
 
 function scriptStrategyEntry(id: string, def: ScriptStrategy): IndicatorRegistryEntry {
   const d = scriptDeclaration(def);
+  const target = catalogStrategyTarget(def.key);
   const entry = {
     id,
     group: BUILTIN_STRATEGIES.includes(def) ? "standard" : "community",
@@ -402,12 +409,22 @@ function scriptStrategyEntry(id: string, def: ScriptStrategy): IndicatorRegistry
       def.key,
       () => d.defaultInputs,
       async (channel, bars, inputs, properties, chart, heikinAshi, symbols) => {
-        const out = await getBacktestClient().run(channel, { strategy: def.key, bars, inputs, properties, chart, heikinAshi, symbols }, { magnify: magnifies(def.key, properties), live: true });
+        // A converted key runs its Pine source on PineWASM; the catalog id, title, inputs and properties stay its own.
+        const out = await runCatalogStrategy(
+          pineEngineHost,
+          target,
+          { title: d.title, bars, inputs, properties },
+          () => getBacktestClient().run(channel, { strategy: def.key, bars, inputs, properties, chart, heikinAshi, symbols }, { magnify: magnifies(def.key, properties), live: true }),
+        );
         noteDrawingKinds(entry as unknown as IndicatorRegistryEntry, out?.visuals);
         return out;
       },
     ),
   } as Record<string, unknown>;
+  if (target.kind === "pine") {
+    entry.pineKey = target.key;
+    entry.pineSource = target.source;
+  }
   applyDrawingConfigs(entry, d.drawings);
   return entry as unknown as IndicatorRegistryEntry;
 }
@@ -479,6 +496,7 @@ export function getStrategyEntry(studyId: string): IndicatorRegistryEntry | unde
     entries.set(id, entry);
     return entry;
   }
+  const target = catalogStrategyTarget(def.key);
   const entry = {
     id,
     group: "community",
@@ -496,11 +514,20 @@ export function getStrategyEntry(studyId: string): IndicatorRegistryEntry | unde
       def.key,
       () => def.defaultInputs as Record<string, unknown>,
       (channel, bars, inputs, properties, chart, heikinAshi) =>
-        getBacktestClient().run(channel, { strategy: def.key, bars, inputs, properties, chart, heikinAshi }, { magnify: magnifies(def.key, properties), live: true }),
+        runCatalogStrategy(
+          pineEngineHost,
+          target,
+          { title: def.title, bars, inputs, properties },
+          () => getBacktestClient().run(channel, { strategy: def.key, bars, inputs, properties, chart, heikinAshi }, { magnify: magnifies(def.key, properties), live: true }),
+        ),
     ),
-  } as unknown as IndicatorRegistryEntry;
-  entries.set(id, entry);
-  return entry;
+  } as Record<string, unknown>;
+  if (target.kind === "pine") {
+    entry.pineKey = target.key;
+    entry.pineSource = target.source;
+  }
+  entries.set(id, entry as unknown as IndicatorRegistryEntry);
+  return entry as unknown as IndicatorRegistryEntry;
 }
 
 /** The OakScript strategy of `key`: a community script or a built-in one. */
