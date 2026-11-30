@@ -3,7 +3,7 @@
  * plain data (no worker boundary anymore: Pine runs in Rust).
  */
 
-import type { OtherSymbolData } from "../../backtester/oakscript";
+import type { OtherSymbolData } from "../../backtester/script-data";
 
 /** Bar shape a script's data is calculated on (time in UNIX seconds, same as the app's `Candle`). */
 export type OakBar = {
@@ -31,7 +31,7 @@ export type OakSymbolData = OtherSymbolData;
 
 /** Declarative surface of a compiled script (the lightweight-charts-indicators
  *  convention), echoed back so the host can render legend/inputs without
- *  another round trip. Configs are passed through untyped — the chart layer
+ *  another round trip. Configs are passed through untyped â€” the chart layer
  *  owns their validation (phase 6). */
 export type OakCompiledMeta = {
   title: string;

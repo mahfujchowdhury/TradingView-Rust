@@ -4,7 +4,7 @@
  * run in Rust instead (window/pine), never in this worker.
  */
 import { StrategyRuntimeError } from './broker';
-import { symbolOf } from './oakscript';
+import { symbolOf } from './script-data';
 import { runBacktest } from './run';
 import { provideTechnicalRatings, TECHNICAL_RATINGS_KEY } from './builtins/technical-ratings';
 import { STRATEGIES } from './strategies';
@@ -13,10 +13,10 @@ import { intervalSeconds } from './magnifier';
 import { intrabarsOf } from './intrabar-cache';
 // The chart's library studies calculate in this worker too (it carries the library already).
 import { calculateStudy, isStudyJob } from '../window/chart/indicators/study-calc';
-import { KeptRuns, type KeptStrategy, type LiveReply } from './live-runs';
+import { KeptRuns, type LiveReply } from './live-runs';
 
 /** The strategies on the charts, by channel (a port keeps its bars only). */
-const live = new KeptRuns<KeptStrategy | null>();
+const live = new KeptRuns<null>();
 
 /** The output of a request; null: a live request whose bars the worker no longer has. */
 function runStrategy(req: BacktestRequest): (Omit<BacktestOutput, 'fullRunReason'> & { live?: LiveReply }) | string | null {

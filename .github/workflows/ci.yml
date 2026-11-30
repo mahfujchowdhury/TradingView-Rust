@@ -62,6 +62,10 @@ jobs:
         working-directory: candlecraft
         run: npm ci
 
+      - name: Guard the indicator library's oakscriptjs dependency
+        working-directory: candlecraft
+        run: npm run check:oakscript
+
       # Builds the crates (desktop app, core, web server) and runs their unit
       # tests; export_bindings writes src/bindings.ts for the type check below.
       - name: Rust tests

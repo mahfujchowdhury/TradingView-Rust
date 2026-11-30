@@ -1442,6 +1442,7 @@
 "Exponential moving average": "指数移動平均",
 "Exponentiation": "べき乗",
 "Export failed": "エクスポートに失敗しました",
+"Export it and rewrite it in Pine Script v6.": "エクスポートして、Pine Script v6 で書き直してください。",
 "Export script…": "スクリプトをエクスポート…",
 "Export settings…": "設定をエクスポート…",
 "Ext": "時間外",

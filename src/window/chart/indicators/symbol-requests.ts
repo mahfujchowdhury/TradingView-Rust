@@ -6,7 +6,7 @@
  */
 import type { Bar } from "oakscriptjs";
 import type { SymbolEvents, SymbolInfo } from "oakscriptjs/script";
-import type { OtherSymbolData } from "../../../backtester/oakscript";
+import type { OtherSymbolData } from "../../../backtester/script-data";
 
 /** `events`: the dividends, splits and earnings of the symbol (`request.dividends`...), not bars. */
 export type SymbolRequest = { symbol: string; timeframe: string; events?: boolean };

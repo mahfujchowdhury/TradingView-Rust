@@ -45,7 +45,7 @@ import type { Tick } from "../../../bindings";
 import { cachedSymbolSessions } from "../../../data/session";
 import { getFundamentals, type Fundamentals } from "../../../data/fundamentals";
 import { onPluginEventsChanged } from "../../../data/plugin-events";
-import { scriptBars } from "../../../backtester/oakscript";
+import { scriptBars } from "../../../backtester/script-data";
 import { DEFAULT_SYMBOL } from "../../../backtester/types";
 import { scriptChartContext, scriptSymbolFields, symbolDetails, symbolDetailsLoaded } from "./script-chart";
 import { scriptEvents } from "./script-events";

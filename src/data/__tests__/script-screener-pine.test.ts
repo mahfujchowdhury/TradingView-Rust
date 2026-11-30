@@ -39,7 +39,7 @@ vi.mock("../../window/chart/indicators/other-symbols", () => ({
 }));
 vi.mock("../../window/chart/indicators/script-chart", () => ({ scriptChartContext: mocks.scriptChartContext }));
 vi.mock("../../window/chart/chart-aggregate", () => ({ aggregateCandles: vi.fn(), periodStart: vi.fn(() => 0) }));
-vi.mock("../../backtester/oakscript", () => ({ scriptBars: mocks.scriptBars }));
+vi.mock("../../backtester/script-data", () => ({ scriptBars: mocks.scriptBars }));
 vi.mock("../../bindings", () => ({ commands: { getDailyHistory: mocks.getDailyHistory } }));
 vi.mock("../datafeed", () => ({ getBars: vi.fn(), isAdjusted: () => true }));
 vi.mock("../local-series", () => ({ isLocalSymbol: () => false, localDailyBars: vi.fn() }));

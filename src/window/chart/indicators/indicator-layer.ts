@@ -1,5 +1,5 @@
 /*
- * IndicatorLayer — renders ONE indicator-registry entry onto an existing
+ * IndicatorLayer â€” renders ONE indicator-registry entry onto an existing
  * chart, scoped to a single pane.  The library computes the result
  * (`calculate()`) and draws it (`IndicatorRenderer` of
  * lightweight-charts-indicators/render: plots, fills, hlines, markers,
@@ -34,7 +34,7 @@ import { labelWanted, setSeriesScale } from '../scales/extra-axes';
 import { StepDiamondsPrimitive } from './step-diamonds';
 import { VolumeColumnsPrimitive, type ColumnPoint } from './volume-columns';
 import { FundamentalLabelsPrimitive, type FundamentalLabel } from './fundamental-labels';
-import { restoreTimes, scriptBars } from '../../../backtester/oakscript';
+import { restoreTimes, scriptBars } from '../../../backtester/script-data';
 import { isStrategyId } from './strategy-entries';
 import type { OtherSymbolBars } from './other-symbols';
 // From oakscriptjs (the indicator library re-exports it): this module stays out of the library's chunk.
@@ -172,7 +172,7 @@ type OffThreadRun = {
   sent: SentState;
 };
 /**
- * After a calculation of `ms`, the next live update of the study waits LIVE_PAUSE_FACTOR × ms (at most
+ * After a calculation of `ms`, the next live update of the study waits LIVE_PAUSE_FACTOR Ã— ms (at most
  * LIVE_PAUSE_MAX_MS; the newest one is calculated): a study that takes 400 ms recalculates about every 1.6 s and uses
  * a quarter of a worker, instead of calculating without a pause on every tick. A light study is not delayed (its pause
  * is shorter than the time between updates); a change of bars, inputs or symbol calculates at once.
@@ -331,7 +331,7 @@ function resetTransparency(color: string): string {
   return m ? `rgb(${m[1]}, ${m[2]}, ${m[3]})` : c;
 }
 
-/** A user override for one plot (Settings → Style). Any field left undefined
+/** A user override for one plot (Settings â†’ Style). Any field left undefined
  *  falls back to the registry's plotConfig default. */
 export type PlotStyleOverride = {
   color?: string;
@@ -408,8 +408,8 @@ export class IndicatorLayer {
   // Retained so the legend reflects per-plot colour/visibility overrides even
   // between redraws.
   private lastStyles: IndicatorStyleOverrides = {};
-  // Scales → "Indicators and financials": last-value axis labels on the PLOT
-  // series (hlines / fills / anchors stay unlabeled — they aren't study
+  // Scales â†’ "Indicators and financials": last-value axis labels on the PLOT
+  // series (hlines / fills / anchors stay unlabeled â€” they aren't study
   // values). Applied at series creation; render() re-creates the series, so a
   // change takes effect on the next render.
   private lastValueVisible = true;
@@ -573,7 +573,7 @@ export class IndicatorLayer {
 
   /** Recompute the study and (when `draw`) redraw it for the given bars.
    *  `styles` carries the user's per-plot colour/width/visibility overrides
-   *  (Settings → Style); empty = registry defaults. `live`: only the newest
+   *  (Settings â†’ Style); empty = registry defaults. `live`: only the newest
    *  bars changed, the drawn series are kept and take the new points (a full
    *  redraw of every series per live update was 10-200 ms on long histories). `calculate` false: a study that is not
    *  drawn and that nothing reads does not calculate (hidden studies kept the CPU busy on every live update); its
@@ -622,7 +622,7 @@ export class IndicatorLayer {
     this.lastResult = this.lastBars.length ? this.calculate(this.entry, this.lastBars, this.lastInputs, this.lastStyles) : null;
   }
 
-  // ── Off the window's thread (study-calc.ts) ───────────────────────────
+  // â”€â”€ Off the window's thread (study-calc.ts) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   /** Run state of the worker calculations (library studies). */
   private off: OffThreadRun = { key: null, result: null, error: null, series: '', running: false, queued: null, calls: [], scope: null, resend: false, version: null, raw: null, slot: undefined, liveAfter: 0, liveTimer: null, sent: { stateId: null, bars: null, data: new Map() } };
   /** The worker's result the last calculation gave (null: not a worker result), and the one drawn. */
@@ -995,7 +995,7 @@ export class IndicatorLayer {
     try {
       this.renderResult(renderer, entry, styled, plots, library, bars, overrides, ownScale, reuseSeries);
     } catch (err) {
-      // A result the chart library refuses (times out of order…) must not stop the chart's own update (a symbol
+      // A result the chart library refuses (times out of orderâ€¦) must not stop the chart's own update (a symbol
       // change left half applied, #307): the study shows the error instead.
       renderer.clear();
       this.error = studyErrorOf(err);
@@ -1203,14 +1203,14 @@ export class IndicatorLayer {
   }
 
   /** Pin a plot series to the entry's dedicated hidden scale when its
-   *  metadata asks for one (`ownScaleId`) — Volume draws inside the
+   *  metadata asks for one (`ownScaleId`) â€” Volume draws inside the
    *  price pane but on its own axis pinned to the bottom quarter, never on
    *  the symbol scale. */
   private applyOwnScale(series: ISeriesApi<SeriesType>, entry: IndicatorRegistryEntry): void {
     const md = entry.metadata as OwnScaleMeta | undefined;
     if (!md?.ownScaleId) return;
     // The scale is hidden, so a last-value badge would print raw volume
-    // numbers onto the PRICE axis strip — always off, whatever the
+    // numbers onto the PRICE axis strip â€” always off, whatever the
     // "Indicators and financials" setting says.
     applyChanged(series, { priceScaleId: md.ownScaleId, lastValueVisible: false });
     applyChanged(series.priceScale(), { scaleMargins: md.ownScaleMargins ?? { top: 0.75, bottom: 0 }, visible: false });
@@ -1312,7 +1312,7 @@ export class IndicatorLayer {
   }
 
   /** Per-plot current values at `time` (or the latest bar), each coloured by
-   *  its plot's configured colour — the study legend's value cells.  Only
+   *  its plot's configured colour â€” the study legend's value cells.  Only
    *  visible, finite-valued line/area/histogram plots are returned (crosses and
    *  hidden plots are skipped). */
   legendPlots(time?: number, withNa = false): IndicatorLegendPlot[] {

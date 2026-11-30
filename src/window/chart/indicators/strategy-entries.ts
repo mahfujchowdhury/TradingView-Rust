@@ -1,5 +1,5 @@
 /*
- * strategy-entries — the backtester's strategy ports as registry entries with
+ * strategy-entries â€” the backtester's strategy ports as registry entries with
  * id `strategy:<key>`. registry.ts routes those ids here, so a strategy is
  * added, persisted, listed in the legend and recomputed (load, history
  * paging, live bars) by the same pipeline as any indicator.
@@ -30,7 +30,7 @@ import type { ChartContext, LogEntry, StrategyProperties as ScriptStrategyProper
 import { BacktestFailed, getBacktestClient } from "../../../backtester/client";
 import type { StudyCalcContext } from "./indicator-layer";
 import { brokerProperties } from "../../../backtester/strategy-properties";
-import type { OtherSymbolData } from "../../../backtester/oakscript";
+import type { OtherSymbolData } from "../../../backtester/script-data";
 import { catalogDeclaration, catalogDeclarations, type CatalogStrategyDeclaration } from "../../../backtester/pine-scripts/declarations";
 import { STRATEGIES } from "../../../backtester/strategies";
 import { DEFAULT_PROPERTIES, type Bar, type StrategyProperties } from "../../../backtester/types";
@@ -207,7 +207,7 @@ function makeCalculate(
   }) as IndicatorRegistryEntry["calculate"];
 }
 
-// ── User strategies (editor panel scripts) ───────────────────────────────────
+// â”€â”€ User strategies (editor panel scripts) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /** Source each Pine user strategy was compiled with (the Pine host's compile
  *  cache moves with the source). */
@@ -344,7 +344,7 @@ onPluginScriptsChanged((ids) => {
   for (const id of ids) dropUserStrategy(id);
 });
 
-// ── Built-in OakScript strategies ────────────────────────────────────────────
+// â”€â”€ Built-in OakScript strategies â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function scriptStrategyEntry(id: string, key: string, d: CatalogStrategyDeclaration): IndicatorRegistryEntry {
   const target = catalogStrategyTarget(key);

@@ -40,7 +40,7 @@ import {
 } from "../window/chart/indicators/user-scripts";
 import { pineEngineHost, type PineRunResult } from "../window/pine/engine";
 import type { OakCompiledMeta } from "../window/oakscript/engine-types";
-import { scriptBars } from "../backtester/oakscript";
+import { scriptBars } from "../backtester/script-data";
 import { localDay } from "./session/zone";
 import {
   MAX_BARS,

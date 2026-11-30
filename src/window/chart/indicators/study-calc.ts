@@ -14,7 +14,7 @@ import { MissingSymbolDataError } from "oakscriptjs/script";
 import type { LoadedIndicator } from "lightweight-charts-indicators/loader";
 import { ACCESSORS, callKey, deltaSnapshot, encodeDelta, isBarList, withoutEmptyPlots, type StudyCall, type StudyJob, type StudyReply } from "./study-worker-types";
 import { forPost } from "./packed-points";
-import { restoreTimes, scriptBars } from "../../../backtester/oakscript";
+import { restoreTimes, scriptBars } from "../../../backtester/script-data";
 
 /** A run of a library study (lightweight-charts-indicators `createRun`, on the ported studies): `update` gives the
  *  result of `calculate` on these bars, calculated from bar `from` (the newest bars on a live update). */

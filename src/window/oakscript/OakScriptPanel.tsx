@@ -427,7 +427,8 @@ export function OakScriptPanel(props: Props) {
 
   function exportScript(): void {
     const s = builtin() ?? currentScript();
-    void saveFile(`${s.name.replace(/[\\/:*?"<>|]/g, "_")}.js`, s.source, "text/javascript");
+    const pine = scripts.scriptLanguage(s) === "pine";
+    void saveFile(`${s.name.replace(/[\\/:*?"<>|]/g, "_")}.${pine ? "pine" : "js"}`, s.source, pine ? "text/plain" : "text/javascript");
   }
 
   function importScript(file: File): void {
@@ -739,6 +740,20 @@ export function OakScriptPanel(props: Props) {
             <span class="oak-panel__readonly-header">This script is read-only.</span>
             <span>To edit its code you can</span>
             <a class="oak-panel__readonly-link" role="button" onClick={copyBuiltinQuick}>make a copy.</a>
+          </span>
+        </div>
+      </Show>
+      <Show when={!builtin() && scripts.isLegacyScript(currentScript()) && !minimized()}>
+        <div class="oak-panel__readonly" role="note" data-qa-id="oakscript-legacy">
+          <span class="oak-panel__readonly-icon" aria-hidden="true">
+            <svg viewBox="0 0 18 18" width="22" height="22">
+              <path fill="currentColor" fill-rule="evenodd" d="M9 1a8 8 0 1 1 0 16A8 8 0 0 1 9 1Zm-.9 3.5h1.8l-.3 6.2H8.4l-.3-6.2ZM9 12a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z" />
+            </svg>
+          </span>
+          <span>
+            <span class="oak-panel__readonly-header">This script is read-only.</span>
+            <span>Export it and rewrite it in Pine Script v6.</span>
+            <a class="oak-panel__readonly-link" role="button" onClick={exportScript}>Export script…</a>
           </span>
         </div>
       </Show>

@@ -16,7 +16,7 @@ import type { AlertRule, Operand } from "./alert-store";
 import { chartBars, chartLastPrice, indicatorPlotValue, type ChartBar } from "./chart-state-registry";
 import { getIndicatorEntry } from "../window/chart/indicators/registry";
 import { scriptChartContext } from "../window/chart/indicators/script-chart";
-import { scriptBars } from "../backtester/oakscript";
+import { scriptBars } from "../backtester/script-data";
 import { setSourceResolver, type Bar } from "oakscriptjs";
 import { alignToBars, sourceSpecsOf, SOURCES_KEY, visibleRangeOf, VISIBLE_RANGE_KEY, type SourceSpec } from "../window/chart/indicators/study-sources";
 import { priceOf } from "../window/chart/series-transforms";
@@ -36,7 +36,7 @@ import type { OakCompiledMeta } from "../window/oakscript/engine-types";
 /** Chart id the strategy runs of the alerts report under (the Strategy Tester shows charts' runs only). */
 export const ALERTS_CHART = "alerts";
 
-// ── Indicator operands ──
+// â”€â”€ Indicator operands â”€â”€
 // An alert on a study reads it on the alert's own symbol and interval, with
 // the inputs saved when the alert was made: what the chart shows later (other
 // interval, other symbol, changed or removed study) does not change it. The
@@ -50,7 +50,7 @@ export const INDICATOR_COMPUTE_MS = 1000;
 const indicatorValueCache = new Map<string, { sig: string; at: number; value: number | null }>();
 
 /** Latest finite value of one plot series (index per the entry's plotConfig
- *  order — the same order the dialog's plot-0 convention uses). */
+ *  order â€” the same order the dialog's plot-0 convention uses). */
 function lastPlotValue(result: unknown, plotId: string): number | null {
   const plots = (result as { plots?: Record<string, Array<{ value: number | null }>> } | null)?.plots;
   const series = plots?.[plotId];
@@ -221,7 +221,7 @@ export function studyOperandValue(symbol: string, op: Extract<Operand, { kind: "
   return indicatorOperandValue(symbol, op, resolution, session, chartLastPrice(symbol) ?? NaN);
 }
 
-// ── Study conditions ──
+// â”€â”€ Study conditions â”€â”€
 // An alert on a study's condition (alert_condition) reads the study as an
 // indicator operand does: on the alert's symbol, interval and session, with
 // the inputs saved on the alert, computed again when the bars change (at most
@@ -267,14 +267,14 @@ export function studyConditionNow(symbol: string, op: Extract<Operand, { kind: "
   return value;
 }
 
-// ── Script alert() calls ──
+// â”€â”€ Script alert() calls â”€â”€
 // An alert on "Any alert() function call" reads the script as a study
 // condition does (the alert's symbol, interval, session and inputs, computed
 // again when the bars change, at most once a second) and fires on the calls
 // of the newest bar, as each call's frequency allows:
-//  • alert.freq_all: every call of every run (a run = a new tick);
-//  • alert.freq_once_per_bar: the first such call in the bar;
-//  • alert.freq_once_per_bar_close: the calls of the bar's last run, read
+//  â€¢ alert.freq_all: every call of every run (a run = a new tick);
+//  â€¢ alert.freq_once_per_bar: the first such call in the bar;
+//  â€¢ alert.freq_once_per_bar_close: the calls of the bar's last run, read
 //    when the next bar starts (the run that has it gives the closed bar's
 //    final calls), like a once-per-bar call that only came at the close.
 // A call's message is sent as it is (no placeholders).
@@ -299,7 +299,7 @@ export function newCallsRun(calls: StudyAlertCall[], run: { result: unknown; bar
 }
 const callsCache = new Map<string, { sig: string; at: number; value: AlertCallsRun | null }>();
 
-// ── Pine scripts ──
+// â”€â”€ Pine scripts â”€â”€
 // A Pine script's alerts are read on its own engine (PineWASM), not through the
 // chart study adapter: compiled once per script and source (pineCompiled) and
 // run on the alert's bars and inputs. The run's alert() calls are the events
@@ -600,7 +600,7 @@ export async function conditionSeries(op: Extract<Operand, { kind: "indicator" }
   }
 }
 
-// ── Bars for the operands computed from bars ──
+// â”€â”€ Bars for the operands computed from bars â”€â”€
 // An anchored VWAP has no fixed level: its value comes from the bars since
 // its anchor, on the rule's interval; a study is computed from the bars of
 // the rule's interval. Both on the rule's session (regular or extended
