@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 8
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 29
-  completed_plans: 6
-  percent: 21
+  completed_plans: 26
+  percent: 88
 ---
 
 # Project State
@@ -21,12 +21,12 @@ chart/report experience — while every shipped built-in indicator keeps working
 
 ## Current Position
 
-Phase: 3 of 8 (Pine indicators and editor)
-Plan: 1 of 4 in current phase
-Status: Executing with workers A–D
-Last activity: 2026-11-29 — Phase 2 passed CI (run 46252275965); Phase 3 workers started
+Phase: 4–8 parallel slices (Strategy Tester, conversion, performance, web)
+Plan: 3 of 4 in Phase 3; Phase 4/6 slices landing
+Status: Executing with three workers (final strategies, catalog wiring, budgets)
+Last activity: 2026-11-30 — all 50 Pine strategies passed CI (run 46342320225); downloaded-script compatibility harness in progress
 
-Progress: [██░░░░░░░░] 21%
+Progress: [███░░░░░░░] 38%
 
 ## Performance Metrics
 
@@ -84,9 +84,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29 09:52
-Stopped at: Phase 1 complete (CI run 46248740225 green). Phase 2 in progress: raw JSON commands
-(`pine_compile_json`, `pine_run_json`, `pine_update_json`, `pine_backtest_json`), the Pine wire types, the
-compiled-surface mapper (`src/window/pine/meta.ts`) and the run-lane mapper (`src/window/pine/result.ts`).
-Drawings/table mapping and the TS wiring remain. No local builds; verification is GitHub Actions only.
+Last session: 2026-11-29 12:50
+Stopped at: Phase 1/2 complete; Phase 3 store/editor/adapter, Phase 4 Strategy Tester routing and Phase 6
+screener/alerts routing are committed. Pine diagnostics, Monaco markers, charts, strategies, screener and alerts
+now go through `pineEngineHost` for Pine scripts; legacy JS stays for migration. Next: plugin protocol, MCP tools,
+built-in source policy, and the Pine strategy conversion. No local builds; verification is GitHub Actions only.
 Resume file: None

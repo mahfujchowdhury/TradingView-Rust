@@ -188,12 +188,12 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8.
 |-------|----------------|--------|-----------|
 | 1. Rust Pine foundation | 3/3 | Complete (CI 46248740225) | 2026-11-29 |
 | 2. Data-shape mapping | 3/3 | Complete (CI 46252275965) | 2026-11-29 |
-| 3. Pine indicators and editor | 0/4 | Not started | - |
-| 4. Strategy Tester on Pine | 0/4 | Not started | - |
-| 5. Convert the 50 strategies | 0/3 | Not started | - |
-| 6. Remaining surfaces | 0/4 | Not started | - |
+| 3. Pine indicators and editor | 3/4 | In progress | - |
+| 4. Strategy Tester on Pine | 3/4 | In progress (sessions done) | - |
+| 5. Convert the 50 strategies | 2/3 | In progress (50/50 converted; parity baseline pending) | - |
+| 6. Remaining surfaces | 4/4 | Complete (CI 46273991527) | 2026-11-29 |
 | 7. Remove OakScript, archive JS | 0/4 | Not started | - |
-| 8. Harden and release | 0/4 | Not started | - |
+| 8. Harden and release | 3/4 | In progress (web, datasets, sessions, docs) | - |
 
 ## Risk References
 
