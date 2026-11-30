@@ -35,6 +35,7 @@ import {
   type StrategyEngine,
   type StrategyEntryOptions,
   type StrategyExitOptions,
+  type StrategyProperties as ScriptStrategyProperties,
   type StrategyRiskRule,
   type StrategyTrade,
   type StrategyVariable,
@@ -55,6 +56,7 @@ import {
 } from './types';
 
 export { brokerProperties } from './strategy-properties';
+import { brokerProperties } from './strategy-properties';
 
 function unsupported(what: string): never {
   throw new Error(`${what} is not supported by the CandleCraft broker`);
