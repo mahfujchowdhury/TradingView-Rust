@@ -1,0 +1,52 @@
+name: Export strategy declarations
+
+# One-off helper: runs the archived JavaScript strategy declarations in CI and uploads the JSON the runtime keeps
+# after those bodies are removed from the app. Triggered by hand on the migration branch.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  export:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout CandleCraft
+        uses: actions/checkout@v7
+        with:
+          path: candlecraft
+
+      - name: Read drawing core ref
+        id: refs
+        shell: bash
+        working-directory: candlecraft
+        run: echo "drawing=$(node -p "require('./package.json').config.drawingRef")" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout drawing core
+        uses: actions/checkout@v7
+        with:
+          repository: deepentropy/lightweight-charts-drawing
+          ref: ${{ steps.refs.outputs.drawing }}
+          path: lightweight-charts-drawing
+
+      - name: Install Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: "npm"
+          cache-dependency-path: candlecraft/package-lock.json
+
+      - name: Install npm dependencies
+        working-directory: candlecraft
+        run: npm ci
+
+      - name: Export declarations
+        working-directory: candlecraft
+        env:
+          EXPORT_DECLARATIONS: "1"
+        run: npx vitest run src/backtester/__tests__/export-declarations.test.ts
+
+      - name: Upload declarations
+        uses: actions/upload-artifact@v4
+        with:
+          name: strategy-declarations
+          path: candlecraft/.tmp/strategy-declarations.json
