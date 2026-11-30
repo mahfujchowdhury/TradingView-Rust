@@ -29,8 +29,14 @@ import {
   userStrategyId,
 } from "../window/chart/indicators/strategy-entries";
 import { typeIdOf } from "../window/chart/indicators/study-id";
-import { notifyScriptCompiled, scriptIdOfStudy, userIndicatorId, userScriptErrors } from "../window/chart/indicators/user-scripts";
-import { OakEngineError, getOakEngine, type OakCompiledMeta } from "../window/oakscript/engine";
+import {
+  LEGACY_JAVASCRIPT_READ_ONLY,
+  notifyScriptCompiled,
+  scriptIdOfStudy,
+  userIndicatorId,
+  userScriptErrors,
+} from "../window/chart/indicators/user-scripts";
+import type { OakCompiledMeta } from "../window/oakscript/engine";
 import { pineEngineHost } from "../window/pine/engine";
 import { OVERLAY_SPECS, defaultStyleFor } from "lightweight-charts-drawing/core/specs";
 import type { Drawing, DrawingKind, NewDrawing } from "lightweight-charts-drawing/core/types";
@@ -38,7 +44,7 @@ import type { AppTabs } from "../window/shell/app-tabs";
 import type { DrawingStore } from "../window/drawings/drawing-store";
 import type { createChartEdits } from "../window/shell/chart-edits";
 import { AgentError, type AgentTool } from "./mcp";
-import { locateSyntaxError, pineScriptDiagnostics, type ScriptDiagnostic } from "./syntax";
+import { pineScriptDiagnostics, type ScriptDiagnostic } from "./syntax";
 import { createScreenerTools } from "./screener-tools";
 import { createJournalTools } from "./journal-tools";
 import { createSeriesTools } from "./series-tools";
@@ -112,11 +118,6 @@ function describeInputs(inputConfig: unknown[] | undefined) {
   });
 }
 
-function compileError(e: unknown): { message: string; line?: number; column?: number } {
-  if (e instanceof OakEngineError) return { message: e.detail.message, line: e.detail.line, column: e.detail.col };
-  return { message: e instanceof Error ? e.message : String(e) };
-}
-
 type ScriptLanguage = "pine" | "javascript";
 
 /** The `language` argument; Pine unless a fallback says otherwise. */
@@ -126,11 +127,6 @@ function requestedScriptLanguage(args: Record<string, unknown>, fallback?: Scrip
   if (value === "pine" || value === "pinescript" || value === "pine script") return "pine";
   if (value === "javascript" || value === "js" || value === "oakscript") return "javascript";
   throw new AgentError('"language" must be "pine" (Pine Script v6) or "javascript" (legacy OakScript).');
-}
-
-/** A legacy OakScript engine error as the diagnostics an agent reads. */
-function legacyErrorDiagnostics(message: string, line?: number, column?: number): ScriptDiagnostic[] {
-  return [{ severity: "error", message, line: line ?? null, column: column ?? null, endLine: null, endColumn: null, code: null }];
 }
 
 /** The first diagnostic in the compact `error` shape older tool results used. */
@@ -204,37 +200,28 @@ export function createAgentTools(host: AgentHost): AgentTool[] {
     return { scriptId, name, language: "pine" as const, compiled: true as const, success: true as const, ...metaSummary(meta), diagnostics };
   }
 
-  /** Legacy OakScript JavaScript: the engine has no positioned syntax errors, so the editor's JS service finds one. */
-  async function compileLegacy(script: NonNullable<ReturnType<typeof scripts.loadScript>>) {
-    try {
-      const meta = await getOakEngine().compile(script.id, script.source);
-      notifyScriptCompiled(script.id, meta);
-      notifyUserStrategyCompiled(script.id, meta);
-      return {
-        scriptId: script.id,
-        name: script.name,
-        language: "javascript" as const,
-        compiled: true as const,
-        success: true as const,
-        ...metaSummary(meta),
-        diagnostics: [] as ScriptDiagnostic[],
-      };
-    } catch (e) {
-      const error: { message: string; line?: number; column?: number; syntax?: string } = compileError(e);
-      if (error.line === undefined) {
-        const place = await locateSyntaxError(script.source).catch(() => null);
-        if (place) Object.assign(error, { line: place.line, column: place.column, syntax: place.message });
-      }
-      return {
-        scriptId: script.id,
-        name: script.name,
-        language: "javascript" as const,
-        compiled: false as const,
-        success: false as const,
-        diagnostics: legacyErrorDiagnostics(error.syntax ?? error.message, error.line, error.column),
-        error,
-      };
-    }
+  /** Legacy OakScript JavaScript is read-only at runtime: only Pine runs, so no engine is asked to compile or run it.
+   *  The stable read-only code comes back in the same shape as a compile failure. */
+  function compileLegacy(script: NonNullable<ReturnType<typeof scripts.loadScript>>) {
+    return {
+      scriptId: script.id,
+      name: script.name,
+      language: "javascript" as const,
+      compiled: false as const,
+      success: false as const,
+      diagnostics: [
+        {
+          severity: "error" as const,
+          message: LEGACY_JAVASCRIPT_READ_ONLY,
+          line: null,
+          column: null,
+          endLine: null,
+          endColumn: null,
+          code: LEGACY_JAVASCRIPT_READ_ONLY,
+        },
+      ],
+      error: { message: LEGACY_JAVASCRIPT_READ_ONLY, code: LEGACY_JAVASCRIPT_READ_ONLY },
+    };
   }
 
   /** Add a study type to the focused chart and give its instance id. */
@@ -611,7 +598,7 @@ export function createAgentTools(host: AgentHost): AgentTool[] {
       name: "write_script",
       title: "Write script",
       description:
-        "Save a script's source (a new script without scriptId) and compile it. A new script is Pine Script v6 by default; pass language \"javascript\" only for a legacy OakScript file. Gives the compile result (inputs and plots) and every diagnostic with 1-based line and column to fix. A chart showing the script redraws it.",
+        "Save a script's source (a new script without scriptId) and compile it. A new script is Pine Script v6 by default; a legacy OakScript file (language \"javascript\") is saved read-only and is not compiled. Gives the compile result (inputs and plots) and every diagnostic with 1-based line and column to fix. A chart showing the script redraws it.",
       inputSchema: {
         type: "object",
         properties: {
@@ -654,7 +641,7 @@ export function createAgentTools(host: AgentHost): AgentTool[] {
       name: "compile_script",
       title: "Compile script",
       description:
-        "Compile a saved script with its own language: Pine Script v6 through PineWASM, or a legacy OakScript JavaScript file. With source instead of scriptId it checks unsaved Pine v6 text without saving it. Gives success, the inputs and plots, and every diagnostic with 1-based line and column.",
+        "Compile a saved script with its own language: Pine Script v6 through PineWASM. A legacy OakScript JavaScript file is read-only and gives the read-only diagnostic. With source instead of scriptId it checks unsaved Pine v6 text without saving it. Gives success, the inputs and plots, and every diagnostic with 1-based line and column.",
       inputSchema: {
         type: "object",
         properties: {

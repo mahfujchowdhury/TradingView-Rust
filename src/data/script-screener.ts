@@ -1,9 +1,10 @@
 /*
  * Script screener scan: one indicator of the Indicators dialog (a built-in, a
  * Pine script or the user's own OakScript) run over every symbol of a list,
- * read on the newest bar (./script-screen). A user script is compiled once
- * (Pine through the PineWASM host, OakScript in the script worker) and run on
- * every symbol; the compile is reused while the source does not change.
+ * read on the newest bar (./script-screen). A Pine script is compiled once
+ * through the PineWASM host and run on every symbol; the compile is reused
+ * while the source does not change. A legacy JavaScript script is read-only:
+ * every row gets the read-only error instead of reaching the OakScript worker.
  *
  * Bars and gateway load:
  *  - daily, weekly, monthly: the daily history comes from the same command
@@ -32,11 +33,14 @@ import * as scripts from "./oakscript-store";
 import { aggregateCandles, periodStart, type AggregatePeriod } from "../window/chart/chart-aggregate";
 import { scriptChartContext } from "../window/chart/indicators/script-chart";
 import { OtherSymbolBars } from "../window/chart/indicators/other-symbols";
-import { USER_INDICATOR_PREFIX, isUserIndicatorId } from "../window/chart/indicators/user-scripts";
-import { getOakEngine, OakEngineError } from "../window/oakscript/engine";
+import {
+  LEGACY_JAVASCRIPT_READ_ONLY,
+  USER_INDICATOR_PREFIX,
+  isUserIndicatorId,
+} from "../window/chart/indicators/user-scripts";
 import { pineEngineHost, type PineRunResult } from "../window/pine/engine";
 import type { OakCompiledMeta } from "../window/oakscript/engine-types";
-import { scriptBars, type OtherSymbolData } from "../backtester/oakscript";
+import { scriptBars } from "../backtester/oakscript";
 import { localDay } from "./session/zone";
 import {
   MAX_BARS,
@@ -124,12 +128,11 @@ export type ScanEvents = {
   wanted: () => boolean;
 };
 
-/** How a user script runs during the scan: compiled once, then run on every symbol's bars. */
+/** How a Pine user script runs during the scan: compiled once, then run on every symbol's bars. */
 type UserPlan = {
   scriptId: string;
-  language: "oakscript" | "pine";
   source: string;
-  /** The declarative surface the cells are read with (a Pine script's fresh compile, an OakScript's stored one). */
+  /** The declarative surface the cells are read with (the fresh compile's). */
   entry: IndicatorRegistryEntry;
 };
 
@@ -166,8 +169,8 @@ export async function runScriptScan(spec: ScanSpec, ev: ScanEvents): Promise<voi
   // once for the whole scan; a run that needs bars not loaded yet waits for them.
   const arrivals = new Arrivals();
   const others = new OtherSymbolBars(arrivals.notify, "script-screener");
-  // A user script is compiled once for the scan (Pine: once per source, shared by later scans); every symbol then
-  // runs on that compile.
+  // A Pine user script is compiled once for the scan (once per source, shared by later scans); every symbol then
+  // runs on that compile. A non-Pine script never reaches an engine: its compile fails with the read-only error.
   let user: Promise<UserPlan> | null = null;
   if (isUserIndicatorId(spec.entry.id)) {
     const scriptId = spec.entry.id.slice(USER_INDICATOR_PREFIX.length);
@@ -189,12 +192,11 @@ export async function runScriptScan(spec: ScanSpec, ev: ScanEvents): Promise<voi
   }
 }
 
-/** Compile a user script the way its language runs: Pine in the PineWASM host, an OakScript in the script worker. */
+/** Compile a user script: Pine in the PineWASM host. A legacy JavaScript script is read-only, so its compile fails
+ *  with the stable read-only code before any engine is asked to compile or run it. */
 function compileUser(baseEntry: IndicatorRegistryEntry, scriptId: string, script: scripts.OakScript): Promise<UserPlan> {
   if (scripts.scriptLanguage(script) === "pine") return compilePine(baseEntry, scriptId, script.source);
-  return getOakEngine()
-    .compile(scriptId, script.source)
-    .then(() => ({ scriptId, language: "oakscript" as const, source: script.source, entry: baseEntry }));
+  return Promise.reject(new Error(LEGACY_JAVASCRIPT_READ_ONLY));
 }
 
 /** The compile of a Pine source, done once per script id and source (the host keeps the compiled surface too). */
@@ -203,7 +205,7 @@ function compilePine(baseEntry: IndicatorRegistryEntry, scriptId: string, source
   if (cached?.source === source) return cached.plan;
   const plan = pineEngineHost.compile(scriptId, source).then((compiled) => {
     if (!compiled.success || !compiled.meta) throw new Error(pineDiagnosticText(compiled.diagnostics));
-    return { scriptId, language: "pine" as const, source, entry: pineEntry(baseEntry, compiled.meta) };
+    return { scriptId, source, entry: pineEntry(baseEntry, compiled.meta) };
   });
   const record = { source, plan };
   pineCompiled.set(scriptId, record);
@@ -295,7 +297,7 @@ async function scanSymbol(
     const dense: Bar[] = recent.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume ?? 0 }) as Bar);
     const given = scriptBars(dense, context);
     const run = user
-      ? await runUserScript(spec, symbol, given, context, others, arrivals, user, ev)
+      ? await runUserScript(spec, given, user)
       : { entry: spec.entry, result: await runBuiltIn(spec, given, context, others, arrivals, ev) };
     const before = marks.size;
     const cells = readRun(run.entry, run.result, given, dense.map((b) => b.time as number), spec.inputs, marks);
@@ -326,43 +328,16 @@ async function runBuiltIn(spec: ScanSpec, given: Bar[], context: object, others:
   }
 }
 
-/** A user script: Pine runs in the PineWASM host, an OakScript in the script worker (a run asking for bars of other
- *  symbols waits for them, a few times). */
+/** A Pine user script runs in the PineWASM host. A legacy JavaScript script's plan is a read-only rejection, which
+ *  the row turns into its error. */
 async function runUserScript(
   spec: ScanSpec,
-  symbol: string,
   given: Bar[],
-  context: object,
-  others: OtherSymbolBars,
-  arrivals: Arrivals,
   user: Promise<UserPlan>,
-  ev: ScanEvents,
 ): Promise<{ entry: IndicatorRegistryEntry; result: unknown }> {
   const plan = await user;
-  if (plan.language === "pine") {
-    const out = await pineEngineHost.run(plan.scriptId, plan.source, given, structuredClone(spec.inputs));
-    const error = pineRunError(out);
-    if (error) throw new Error(error);
-    return { entry: plan.entry, result: out.result };
-  }
-  const symbols: OtherSymbolData = { bars: {}, info: {} };
-  for (let attempt = 0; ; attempt++) {
-    try {
-      const result = await getOakEngine().run(plan.scriptId, given, structuredClone(spec.inputs), { ...context, studyId: symbol } as never, symbols);
-      return { entry: plan.entry, result };
-    } catch (e) {
-      const missing = e instanceof OakEngineError ? e.detail.missing : undefined;
-      if (!missing?.length || attempt >= 3 || !ev.wanted()) throw e;
-      for (const m of missing) {
-        let bars = others.bars(m.symbol, m.timeframe, spec.interval);
-        if (!bars) {
-          await arrivals.wait(15_000);
-          bars = others.bars(m.symbol, m.timeframe, spec.interval);
-        }
-        symbols.bars[`${m.symbol}|${m.timeframe}`] = bars ?? [];
-        const info = others.symbolInfo(m.symbol);
-        if (info) symbols.info[m.symbol] = info;
-      }
-    }
-  }
+  const out = await pineEngineHost.run(plan.scriptId, plan.source, given, structuredClone(spec.inputs));
+  const error = pineRunError(out);
+  if (error) throw new Error(error);
+  return { entry: plan.entry, result: out.result };
 }

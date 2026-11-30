@@ -30,6 +30,7 @@ vi.mock("../../window/oakscript/engine", () => ({
   },
 }));
 vi.mock("../../window/chart/indicators/user-scripts", () => ({
+  LEGACY_JAVASCRIPT_READ_ONLY: "legacy_javascript_read_only",
   USER_INDICATOR_PREFIX: "user:",
   isUserIndicatorId: (id: string) => id.startsWith("user:"),
 }));
@@ -160,25 +161,20 @@ describe("runScriptScan with a Pine script", () => {
     expect(rows).toEqual([{ symbol: "NASDAQ:AAA", cells: {}, error: "line 1: syntax error" }]);
   });
 
-  it("keeps the OakScript path for a legacy script", async () => {
+  it("marks every row of a legacy JavaScript script read-only, without compiling or running it", async () => {
     mocks.loadScript.mockReturnValue(script("legacy-1", "legacy source", "javascript"));
     mocks.scriptLanguage.mockReturnValue("javascript");
-    mocks.compileOak.mockResolvedValue(undefined);
-    mocks.runOak.mockResolvedValue({
-      plots: { "plot-0": [{ time: T0 + DAY, value: 1 }, { time: T0 + 2 * DAY, value: 2 }] },
-    });
     const { rows, ev } = collect();
 
     await runScriptScan(spec(entry("user:legacy-1"), ["NASDAQ:AAA", "NASDAQ:BBB"]), ev);
 
-    expect(mocks.compileOak).toHaveBeenCalledTimes(1);
-    expect(mocks.compileOak).toHaveBeenCalledWith("legacy-1", "legacy source");
-    expect(mocks.runOak).toHaveBeenCalledTimes(2);
+    expect(mocks.compileOak).not.toHaveBeenCalled();
+    expect(mocks.runOak).not.toHaveBeenCalled();
     expect(mocks.pineCompile).not.toHaveBeenCalled();
     expect(mocks.pineRun).not.toHaveBeenCalled();
-    expect(rows.map((r) => r.cells["out:plot-0"])).toEqual([
-      { value: 2, prev: 1 },
-      { value: 2, prev: 1 },
+    expect(rows).toEqual([
+      { symbol: "NASDAQ:AAA", cells: {}, error: "legacy_javascript_read_only" },
+      { symbol: "NASDAQ:BBB", cells: {}, error: "legacy_javascript_read_only" },
     ]);
   });
 });

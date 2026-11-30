@@ -8,13 +8,18 @@ import { Show, createEffect, on, onCleanup } from "solid-js";
 import type { AppTabs } from "../shell/app-tabs";
 import type { createChartEdits } from "../shell/chart-edits";
 import { DEFAULT_PANELS } from "../shell/tabs";
-import { getOakEngine } from "./engine";
 import * as scripts from "../../data/oakscript-store";
+import { pineEngineHost } from "../pine/engine";
 import { OakScriptPanel } from "./OakScriptPanel";
 import { shownScriptName } from "./editor-state";
 import { hostEditorWindow, openEditorWindow, showInEditorWindow, type DetachMode } from "./detached-editor";
 import { openScriptLogs } from "./logs/script-logs";
-import { dropUserScriptRuntime, notifyScriptCompiled, notifyScriptRenamed } from "../chart/indicators/user-scripts";
+import {
+  LEGACY_JAVASCRIPT_READ_ONLY,
+  dropUserScriptRuntime,
+  notifyScriptCompiled,
+  notifyScriptRenamed,
+} from "../chart/indicators/user-scripts";
 import { dropUserStrategy, notifyUserStrategyCompiled } from "../chart/indicators/strategy-entries";
 
 type Deps = {
@@ -56,17 +61,22 @@ export function createEditorPlacements(d: Deps) {
       if (scriptId) scripts.setCurrentScriptId(scriptId);
       inPlace(tabs.tabOf(tab) ? tab : tabs.activeTabId());
     },
-    // This window runs the script's studies: it compiles the new source itself.
+    // This window runs the script's studies: it compiles the new Pine source itself. A legacy JavaScript script is
+    // read-only at runtime, so the OakScript engine is never asked to compile it.
     compiled: (scriptId, source) => {
-      void getOakEngine()
-        .compile(scriptId, source)
-        .then(
-          (meta) => {
-            notifyScriptCompiled(scriptId, meta);
-            notifyUserStrategyCompiled(scriptId, meta);
-          },
-          () => {},
-        );
+      const script = scripts.loadScript(scriptId);
+      if (!script || scripts.scriptLanguage(script) !== "pine") {
+        if (script) console.warn(`[oakscript] "${scriptId}" is read-only: ${LEGACY_JAVASCRIPT_READ_ONLY}`);
+        return;
+      }
+      void pineEngineHost.compile(scriptId, source).then(
+        (compiled) => {
+          if (!compiled.success || !compiled.meta) return;
+          notifyScriptCompiled(scriptId, compiled.meta);
+          notifyUserStrategyCompiled(scriptId, compiled.meta);
+        },
+        () => {},
+      );
     },
     renamed: (scriptId) => notifyScriptRenamed(scriptId),
   });

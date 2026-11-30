@@ -314,25 +314,14 @@ export function OakScriptPanel(props: Props) {
       if (profiler() && !builtin() && scriptId === currentScript().id) setProfile(p);
     }),
   );
-  /** Script `id` (null: none) is the one compiled with the timers; the one before is compiled without them again. */
+  /** Script `id` (null: none) is the one compiled with the timers. Only Pine is compiled at all now, and the Pine
+   *  host has no OakScript profiler, so no script is ever recompiled here. */
   function applyProfiler(id: string | null): void {
     if (profiledId === id) return;
     const before = profiledId;
     profiledId = id;
     if (id) engine.setProfiled(id, true);
-    if (before) {
-      engine.setProfiled(before, false);
-      const s = scripts.loadScript(before);
-      if (s) {
-        void engine.compile(before, s.source).then(
-          (meta) => {
-            notifyScriptCompiled(before, meta);
-            notifyUserStrategyCompiled(before, meta);
-          },
-          () => {},
-        );
-      }
-    }
+    if (before) engine.setProfiled(before, false);
   }
   function toggleProfiler(): void {
     if (builtin()) {
