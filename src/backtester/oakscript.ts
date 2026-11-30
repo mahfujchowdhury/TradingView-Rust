@@ -35,7 +35,6 @@ import {
   type StrategyEngine,
   type StrategyEntryOptions,
   type StrategyExitOptions,
-  type StrategyProperties as ScriptStrategyProperties,
   type StrategyRiskRule,
   type StrategyTrade,
   type StrategyVariable,

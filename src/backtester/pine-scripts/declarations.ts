@@ -1,7 +1,7 @@
 /*
  * Catalog declarations of the fifty converted Pine strategies: the title, inputs, strategy() properties and drawing
  * configs the Strategy Tester, the chart legend and the Inputs tab read. Generated once from the archived JavaScript
- * bodies (see `src/backtester/__tests__/export-declarations.test.ts`) so the runtime never executes them.
+ * bodies (a one-off CI export while those bodies still existed) so the runtime never executes them.
  */
 import raw from "./declarations.json";
 
