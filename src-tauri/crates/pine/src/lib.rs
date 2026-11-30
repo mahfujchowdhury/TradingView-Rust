@@ -8,7 +8,7 @@
 pub use pinewasm_compiler::{
     compile, compile_and_run, run_program, CompileOptions, CompileResult, Diagnostic,
     IncrementalSession, InputDecl, InputValue, Label, LogEntry, MarketData, Program, RunOptions,
-    RunResult, RuntimeError, Severity, Span, StrategyOutcome, Tick, Value,
+    RunResult, RuntimeError, RuntimeErrorKind, Severity, Span, StrategyOutcome, Tick, Value,
 };
 
 pub use pinewasm_compiler::{

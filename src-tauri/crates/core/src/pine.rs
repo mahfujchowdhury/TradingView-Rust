@@ -191,6 +191,46 @@ const DATASET_CACHE_CAPACITY: usize = 8;
 /// script/series pair; the cap keeps a forgotten tab from holding VM state.
 const SESSION_CACHE_CAPACITY: usize = 8;
 
+// ── Untrusted-script limits ──
+//
+// PineWASM is synchronous: once a run starts it cannot be interrupted from
+// another thread, so there is no wall-clock cancellation guard to add here.
+// The VM's deterministic instruction, string, collection, VM-byte and stack
+// budgets are the guard, and this module rejects oversized source and bar
+// series before the engine sees them. The desktop limits below are generous
+// enough for normal scripts; the web build layers stricter quotas on top
+// (crates/server/src/invoke.rs: 256 KiB source, 200,000 bars, 2 concurrent
+// runs).
+
+/// Largest Pine source the desktop engine accepts, in UTF-8 bytes (1 MiB).
+pub const MAX_PINE_SOURCE_BYTES: usize = 1024 * 1024;
+
+/// Largest bar series a desktop Pine run/update/backtest accepts.
+pub const MAX_PINE_BARS: usize = 1_000_000;
+
+/// Per-bar instruction ceiling for a desktop run. This is PineWASM's own
+/// conservative default, set explicitly so the host owns the value.
+pub const MAX_PINE_INSTRUCTIONS_PER_BAR: u64 = 64_000_000;
+
+/// Cumulative instruction ceiling across one desktop run.
+pub const MAX_PINE_INSTRUCTIONS_PER_RUN: u64 = 1_000_000_000;
+
+/// Cumulative runtime-string budget for one desktop run (32 MiB).
+pub const MAX_PINE_STRING_BYTES: usize = 32 * 1024 * 1024;
+
+/// Deterministic VM-owned state budget for one desktop run (256 MiB).
+pub const MAX_PINE_VM_BYTES: usize = 256 * 1024 * 1024;
+
+/// Operand-stack depth ceiling for one desktop run.
+pub const MAX_PINE_STACK_DEPTH: usize = 4_096;
+
+/// Live collection-element ceiling for one desktop run.
+pub const MAX_PINE_COLLECTION_ELEMENTS: usize = 100_000;
+
+/// Diagnostic codes a client can match without parsing the sentence.
+const PINE_SOURCE_TOO_LARGE: &str = "pine_source_too_large";
+const PINE_TOO_MANY_BARS: &str = "pine_too_many_bars";
+
 #[derive(Default)]
 struct EngineState {
     generation: u64,
@@ -278,6 +318,13 @@ impl PineEngine {
 
     /// Compile `source` and cache the program under `script_id`.
     pub fn compile(&self, script_id: &str, source: &str) -> PineCompiled {
+        if let Err(diagnostics) = check_source(source) {
+            return PineCompiled {
+                success: false,
+                meta: None,
+                diagnostics,
+            };
+        }
         let result = compile(source, CompileOptions::default());
         let diagnostics = diagnostics_of(&result.diagnostics, source);
         let meta = result.program.as_ref().map(meta_of);
@@ -295,6 +342,14 @@ impl PineEngine {
     /// surface (inputs, plots, visuals, fills) as plain JSON. The program is
     /// cached here; the response never carries the opaque program.
     pub fn compile_json(&self, script_id: &str, source: &str) -> String {
+        if let Err(diagnostics) = check_source(source) {
+            return serde_json::json!({
+                "success": false,
+                "diagnostics": diagnostics,
+                "meta": null,
+            })
+            .to_string();
+        }
         let result = compile(source, CompileOptions::default());
         let meta = result.program.as_ref().map(|program| {
             serde_json::json!({
@@ -332,6 +387,9 @@ impl PineEngine {
 
     /// Compile without running, for the editor and the agent's syntax check.
     pub fn diagnostics(&self, source: &str) -> Vec<PineDiagnostic> {
+        if let Err(diagnostics) = check_source(source) {
+            return diagnostics;
+        }
         diagnostics_of(&compile(source, CompileOptions::default()).diagnostics, source)
     }
 
@@ -485,6 +543,9 @@ impl PineEngine {
                 Some("full run (the dataset is not loaded)".to_string()),
             );
         };
+        if let Err(diagnostics) = check_bar_count(market.close.len()) {
+            return json_envelope(Err(diagnostics), None);
+        }
 
         let (program, source_text) = match self.program_for(Some(script_id), Some(source)) {
             Ok(program) => program,
@@ -592,6 +653,12 @@ impl PineEngine {
                 "full run (the Pine session failed; it must be rebuilt)",
             );
         }
+        let next_total = entry.bars_advanced.saturating_add(bars.len());
+        if next_total > MAX_PINE_BARS {
+            return session_fallback_envelope(format!(
+                "full run (the Pine session would hold {next_total} bars, over the {MAX_PINE_BARS} bar limit)"
+            ));
+        }
         if !bars.is_empty() && !tail_extends(&entry, bars) {
             return session_fallback_envelope(
                 "full run (the update did not extend the session's bars)",
@@ -674,6 +741,7 @@ impl PineEngine {
         bars: &[PineBar],
         inputs: Vec<PineInputOverride>,
     ) -> Result<(RunResult, String), Vec<PineDiagnostic>> {
+        check_bar_count(bars.len())?;
         let market = market_data(bars);
         self.execute_on_market(script_id, source, &market, inputs)
     }
@@ -689,6 +757,7 @@ impl PineEngine {
         let Some(market) = market else {
             return Err(vec![missing_dataset_diagnostic()]);
         };
+        check_bar_count(market.close.len())?;
         self.execute_on_market(script_id, source, &market, inputs)
     }
 
@@ -711,6 +780,9 @@ impl PineEngine {
         script_id: Option<&str>,
         source: Option<&str>,
     ) -> Result<(Program, String), Vec<PineDiagnostic>> {
+        if let Some(source) = source {
+            check_source(source)?;
+        }
         let id = script_id.unwrap_or("__adhoc__");
         let cached = {
             let state = self.lock();
@@ -745,14 +817,95 @@ impl PineEngine {
     }
 }
 
+/// The VM budgets for one run. `DESKTOP` is the production policy; tests use
+/// the same builder with a smaller value to prove an exhausted budget becomes
+/// a structured runtime error instead of a hang or panic.
+#[derive(Debug, Clone, Copy)]
+struct RunBudget {
+    instructions_per_bar: u64,
+    instructions_per_run: u64,
+    string_bytes: usize,
+    vm_bytes: usize,
+    stack_depth: usize,
+    collection_elements: usize,
+}
+
+impl RunBudget {
+    const DESKTOP: Self = Self {
+        instructions_per_bar: MAX_PINE_INSTRUCTIONS_PER_BAR,
+        instructions_per_run: MAX_PINE_INSTRUCTIONS_PER_RUN,
+        string_bytes: MAX_PINE_STRING_BYTES,
+        vm_bytes: MAX_PINE_VM_BYTES,
+        stack_depth: MAX_PINE_STACK_DEPTH,
+        collection_elements: MAX_PINE_COLLECTION_ELEMENTS,
+    };
+}
+
+/// One builder for every run path (full runs and session opens), so the typed,
+/// JSON and dataset surfaces cannot drift apart. PineWASM is synchronous and
+/// cannot be interrupted, so these explicit budgets are the guard.
 fn run_options(inputs: &[PineInputOverride]) -> RunOptions {
-    let mut options = RunOptions::default();
+    run_options_with_budget(inputs, RunBudget::DESKTOP)
+}
+
+fn run_options_with_budget(inputs: &[PineInputOverride], budget: RunBudget) -> RunOptions {
+    let mut options = RunOptions {
+        max_instructions_per_bar: budget.instructions_per_bar,
+        max_instructions_per_run: budget.instructions_per_run,
+        max_string_bytes_per_run: budget.string_bytes,
+        max_vm_bytes_per_run: budget.vm_bytes,
+        max_stack_depth: budget.stack_depth,
+        max_collection_elements: budget.collection_elements,
+        ..RunOptions::default()
+    };
     for input in inputs {
         if let Some(value) = input_value(input) {
             options.inputs.insert(input.id, value);
         }
     }
     options
+}
+
+/// Reject oversized source before compilation, so an untrusted script cannot
+/// make the parser allocate without a bound.
+fn check_source(source: &str) -> Result<(), Vec<PineDiagnostic>> {
+    if source.len() > MAX_PINE_SOURCE_BYTES {
+        return Err(vec![limit_diagnostic(
+            PINE_SOURCE_TOO_LARGE,
+            format!(
+                "Source is {} bytes; the desktop Pine engine accepts at most {} bytes (1 MiB).",
+                source.len(),
+                MAX_PINE_SOURCE_BYTES
+            ),
+        )]);
+    }
+    Ok(())
+}
+
+/// Reject an oversized bar series before it reaches the VM.
+fn check_bar_count(count: usize) -> Result<(), Vec<PineDiagnostic>> {
+    if count > MAX_PINE_BARS {
+        return Err(vec![limit_diagnostic(
+            PINE_TOO_MANY_BARS,
+            format!(
+                "The series has {count} bars; the desktop Pine engine accepts at most {MAX_PINE_BARS} bars per run."
+            ),
+        )]);
+    }
+    Ok(())
+}
+
+fn limit_diagnostic(code: &str, message: String) -> PineDiagnostic {
+    PineDiagnostic {
+        severity: "error".into(),
+        code: Some(code.to_string()),
+        message,
+        line: None,
+        column: None,
+        end_line: None,
+        end_column: None,
+        notes: Vec::new(),
+    }
 }
 
 /// Bar open time in the millisecond unit Pine reads. The app sends seconds.
@@ -1061,6 +1214,7 @@ fn line_col(source: &str, byte_offset: u32) -> (Option<u32>, Option<u32>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use candlecraft_pine::RuntimeErrorKind;
 
     fn bars(closes: &[f64]) -> Vec<PineBar> {
         bars_with_start(0, closes)
@@ -1100,6 +1254,74 @@ mod tests {
         assert_eq!(values[1], Some(1.5));
         assert_eq!(values[2], Some(2.5));
         assert_eq!(values[3], Some(3.5));
+    }
+
+    #[test]
+    fn source_over_the_desktop_cap_is_a_structured_error() {
+        let engine = PineEngine::default();
+        let over = "x".repeat(MAX_PINE_SOURCE_BYTES + 1);
+        let compiled = engine.compile("too-big", &over);
+        assert!(!compiled.success);
+        assert!(compiled.meta.is_none());
+        let diagnostic = compiled
+            .diagnostics
+            .iter()
+            .find(|d| d.code.as_deref() == Some(PINE_SOURCE_TOO_LARGE))
+            .expect("the source cap diagnostic");
+        assert_eq!(diagnostic.severity, "error");
+
+        let run = engine.run(None, Some(&over), &bars(&[1.0]), Vec::new());
+        assert_eq!(run.bars_executed, 0);
+        assert!(run
+            .diagnostics
+            .iter()
+            .any(|d| d.code.as_deref() == Some(PINE_SOURCE_TOO_LARGE)));
+
+        let json = engine.compile_json("too-big", &over);
+        let value: serde_json::Value = serde_json::from_str(&json).expect("a JSON envelope");
+        assert_eq!(value["success"], false);
+        assert_eq!(value["diagnostics"][0]["code"], PINE_SOURCE_TOO_LARGE);
+    }
+
+    #[test]
+    fn bars_over_the_desktop_cap_are_a_structured_error() {
+        assert!(check_bar_count(MAX_PINE_BARS).is_ok());
+        let failure = check_bar_count(MAX_PINE_BARS + 1).expect_err("over the cap");
+        assert_eq!(failure[0].severity, "error");
+        assert_eq!(failure[0].code.as_deref(), Some(PINE_TOO_MANY_BARS));
+    }
+
+    #[test]
+    fn a_script_over_a_small_budget_returns_a_runtime_error() {
+        let source = "//@version=6\nindicator(\"Close\")\nplot(close)";
+        let program = compile(source, CompileOptions::default())
+            .program
+            .expect("the script compiles");
+        let budget = RunBudget {
+            instructions_per_bar: 8,
+            instructions_per_run: 16,
+            ..RunBudget::DESKTOP
+        };
+        let options = run_options_with_budget(&[], budget);
+        let result = run_program(&program, &market_data(&bars(&[1.0; 64])), &options);
+        assert!(
+            result.runtime_errors.iter().any(|error| matches!(
+                &error.kind,
+                RuntimeErrorKind::RunInstructionLimitExceeded
+                    | RuntimeErrorKind::InstructionLimitExceeded
+            )),
+            "{:?}",
+            result.runtime_errors
+        );
+    }
+
+    #[test]
+    fn the_desktop_budget_does_not_stop_a_normal_strategy() {
+        let engine = PineEngine::default();
+        let source = "//@version=6\nstrategy(\"S\")\nif close > close[1]\n    strategy.entry(\"L\", strategy.long)";
+        let run = engine.run(None, Some(source), &bars(&[1.0, 2.0, 1.0, 3.0]), Vec::new());
+        assert!(run.runtime_errors.is_empty(), "{:?}", run.runtime_errors);
+        assert_eq!(run.bars_executed, 4);
     }
 
     #[test]
