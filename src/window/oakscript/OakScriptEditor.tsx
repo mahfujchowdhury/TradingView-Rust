@@ -64,7 +64,6 @@ export default function OakScriptEditor(props: Props) {
   let host!: HTMLDivElement;
   let editor: monaco.editor.IStandaloneCodeEditor | undefined;
   let diffMarks: DiffDecorations | undefined;
-  const [shownEditor, setShownEditor] = createSignal<monaco.editor.IStandaloneCodeEditor>();
   let saveTimer: number | undefined;
   /** The script the CURRENT model belongs to (saves are keyed to this, not to
    *  props.scriptId, which may already point at the next script mid-switch). */
@@ -121,7 +120,6 @@ export default function OakScriptEditor(props: Props) {
       fixedOverflowWidgets: true,
       ...editorOptions(editorSettings()),
     });
-    setShownEditor(editor);
     props.onReady?.({
       commandPalette: () => {
         editor?.focus();
