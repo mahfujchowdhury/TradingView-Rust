@@ -1,0 +1,5784 @@
+{
+  "bar-up-dn": {
+    "family": "builtin",
+    "name": "Bar up/down strategy",
+    "author": "",
+    "title": "Bar up/down strategy",
+    "shortTitle": "Bar up/dn str",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "max_intraday_loss",
+        "type": "float",
+        "defval": 1,
+        "title": "Max intraday loss (%)"
+      }
+    ],
+    "defaultInputs": {
+      "max_intraday_loss": 1
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 10,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "bollinger-bands": {
+    "family": "builtin",
+    "name": "Bollinger Bands strategy",
+    "author": "",
+    "title": "Bollinger Bands strategy",
+    "shortTitle": "Bollinger Bands str",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "length",
+        "type": "int",
+        "defval": 20,
+        "title": "length",
+        "min": 1
+      },
+      {
+        "id": "mult",
+        "type": "float",
+        "defval": 2,
+        "title": "mult",
+        "min": 0.001,
+        "max": 50
+      }
+    ],
+    "defaultInputs": {
+      "length": 20,
+      "mult": 2
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "bollinger-bands-directed": {
+    "family": "builtin",
+    "name": "Bollinger Bands strategy directed",
+    "author": "",
+    "title": "Bollinger Bands strategy directed",
+    "shortTitle": "Bollinger Bands str directed",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "length",
+        "type": "int",
+        "defval": 20,
+        "title": "length",
+        "min": 1
+      },
+      {
+        "id": "mult",
+        "type": "float",
+        "defval": 2,
+        "title": "mult",
+        "min": 0.001,
+        "max": 50
+      },
+      {
+        "id": "strategy_direction",
+        "type": "int",
+        "defval": 0,
+        "title": "Strategy Direction",
+        "min": -1,
+        "max": 1
+      }
+    ],
+    "defaultInputs": {
+      "length": 20,
+      "mult": 2,
+      "strategy_direction": 0
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "channel-breakout": {
+    "family": "builtin",
+    "name": "Channel breakout strategy",
+    "author": "",
+    "title": "Channel breakout strategy",
+    "shortTitle": "Channel break str",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "length",
+        "type": "int",
+        "defval": 5,
+        "title": "Length",
+        "min": 1,
+        "max": 1000
+      }
+    ],
+    "defaultInputs": {
+      "length": 5
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "consecutive-up-down": {
+    "family": "builtin",
+    "name": "Consecutive up/down strategy",
+    "author": "",
+    "title": "Consecutive up/down strategy",
+    "shortTitle": "Consecutive up/dn str",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "consecutive_bars_up",
+        "type": "int",
+        "defval": 3,
+        "title": "Consecutive bars up"
+      },
+      {
+        "id": "consecutive_bars_down",
+        "type": "int",
+        "defval": 3,
+        "title": "Consecutive bars down"
+      }
+    ],
+    "defaultInputs": {
+      "consecutive_bars_up": 3,
+      "consecutive_bars_down": 3
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "greedy": {
+    "family": "builtin",
+    "name": "Greedy strategy",
+    "author": "",
+    "title": "Greedy strategy",
+    "shortTitle": "Greedy str",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "take_profit",
+        "type": "int",
+        "defval": 10,
+        "title": "Take profit"
+      },
+      {
+        "id": "stop_loss",
+        "type": "int",
+        "defval": 10,
+        "title": "Stop loss"
+      },
+      {
+        "id": "max_intraday_filled_orders",
+        "type": "int",
+        "defval": 5,
+        "title": "Max intraday filled orders"
+      }
+    ],
+    "defaultInputs": {
+      "take_profit": 10,
+      "stop_loss": 10,
+      "max_intraday_filled_orders": 5
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 100,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "inside-bar": {
+    "family": "builtin",
+    "name": "Inside bar strategy",
+    "author": "",
+    "title": "Inside bar strategy",
+    "shortTitle": "Inside bar strategy",
+    "overlay": true,
+    "inputConfig": [],
+    "defaultInputs": {},
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "keltner-channels": {
+    "family": "builtin",
+    "name": "Keltner channels strategy",
+    "author": "",
+    "title": "Keltner channels strategy",
+    "shortTitle": "Keltner channels strategy",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "length",
+        "type": "int",
+        "defval": 20,
+        "title": "length",
+        "min": 1
+      },
+      {
+        "id": "multiplier",
+        "type": "float",
+        "defval": 2,
+        "title": "Multiplier"
+      },
+      {
+        "id": "source",
+        "type": "source",
+        "defval": "close",
+        "title": "Source"
+      },
+      {
+        "id": "use_exponential_ma",
+        "type": "bool",
+        "defval": true,
+        "title": "Use Exponential MA",
+        "display": "none"
+      },
+      {
+        "id": "bands_style",
+        "type": "string",
+        "defval": "Average True Range",
+        "title": "Bands Style",
+        "options": [
+          "Average True Range",
+          "True Range",
+          "Range"
+        ],
+        "display": "none"
+      },
+      {
+        "id": "atr_length",
+        "type": "int",
+        "defval": 10,
+        "title": "ATR Length",
+        "display": "none"
+      }
+    ],
+    "defaultInputs": {
+      "length": 20,
+      "multiplier": 2,
+      "source": "close",
+      "use_exponential_ma": true,
+      "bands_style": "Average True Range",
+      "atr_length": 10
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "macd": {
+    "family": "builtin",
+    "name": "MACD strategy",
+    "author": "",
+    "title": "MACD strategy",
+    "shortTitle": "MACD strategy",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "fast_length",
+        "type": "int",
+        "defval": 12,
+        "title": "Fast length"
+      },
+      {
+        "id": "slow_length",
+        "type": "int",
+        "defval": 26,
+        "title": "Slow length"
+      },
+      {
+        "id": "macd_length",
+        "type": "int",
+        "defval": 9,
+        "title": "MACD length"
+      }
+    ],
+    "defaultInputs": {
+      "fast_length": 12,
+      "slow_length": 26,
+      "macd_length": 9
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "momentum": {
+    "family": "builtin",
+    "name": "Momentum strategy",
+    "author": "",
+    "title": "Momentum strategy",
+    "shortTitle": "Momentum strategy",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "length",
+        "type": "int",
+        "defval": 12,
+        "title": "length"
+      }
+    ],
+    "defaultInputs": {
+      "length": 12
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "ma-cross": {
+    "family": "builtin",
+    "name": "Moving average crossover",
+    "author": "",
+    "title": "Moving average crossover",
+    "shortTitle": "Moving average crossover",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "length",
+        "type": "int",
+        "defval": 9,
+        "title": "Length"
+      },
+      {
+        "id": "confirm_bars",
+        "type": "int",
+        "defval": 1,
+        "title": "Confirm bars"
+      }
+    ],
+    "defaultInputs": {
+      "length": 9,
+      "confirm_bars": 1
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "outside-bar": {
+    "family": "builtin",
+    "name": "Outside bar strategy",
+    "author": "",
+    "title": "Outside bar strategy",
+    "shortTitle": "Outside bar strategy",
+    "overlay": true,
+    "inputConfig": [],
+    "defaultInputs": {},
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "parabolic-sar": {
+    "family": "builtin",
+    "name": "Parabolic SAR strategy",
+    "author": "",
+    "title": "Parabolic SAR strategy",
+    "shortTitle": "Parabolic SAR strategy",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "start",
+        "type": "float",
+        "defval": 0.02,
+        "title": "start"
+      },
+      {
+        "id": "increment",
+        "type": "float",
+        "defval": 0.02,
+        "title": "increment"
+      },
+      {
+        "id": "maximum",
+        "type": "float",
+        "defval": 0.2,
+        "title": "maximum"
+      }
+    ],
+    "defaultInputs": {
+      "start": 0.02,
+      "increment": 0.02,
+      "maximum": 0.2
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "SAR",
+        "color": "#FF9800",
+        "lineWidth": 3,
+        "style": "cross"
+      },
+      {
+        "id": "plot1",
+        "title": "Next bar SAR",
+        "color": "#00BCD4",
+        "lineWidth": 3,
+        "style": "cross"
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "pivot-extension": {
+    "family": "builtin",
+    "name": "Pivot extension strategy",
+    "author": "",
+    "title": "Pivot extension strategy",
+    "shortTitle": "Pivot extension strategy",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "pivot_lookback_left",
+        "type": "int",
+        "defval": 4,
+        "title": "Pivot Lookback Left"
+      },
+      {
+        "id": "pivot_lookback_right",
+        "type": "int",
+        "defval": 2,
+        "title": "Pivot Lookback Right"
+      }
+    ],
+    "defaultInputs": {
+      "pivot_lookback_left": 4,
+      "pivot_lookback_right": 2
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "pivot-reversal": {
+    "family": "builtin",
+    "name": "Pivot reversal strategy",
+    "author": "",
+    "title": "Pivot reversal strategy",
+    "shortTitle": "Pivot reversal strategy",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "pivot_lookback_left",
+        "type": "int",
+        "defval": 4,
+        "title": "Pivot Lookback Left"
+      },
+      {
+        "id": "pivot_lookback_right",
+        "type": "int",
+        "defval": 2,
+        "title": "Pivot Lookback Right"
+      }
+    ],
+    "defaultInputs": {
+      "pivot_lookback_left": 4,
+      "pivot_lookback_right": 2
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "price-channel": {
+    "family": "builtin",
+    "name": "Price channel strategy",
+    "author": "",
+    "title": "Price channel strategy",
+    "shortTitle": "Price channel strategy",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "length",
+        "type": "int",
+        "defval": 20,
+        "title": "length"
+      }
+    ],
+    "defaultInputs": {
+      "length": 20
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "rb-adx-breakout": {
+    "family": "builtin",
+    "name": "Rob Booker — ADX breakout",
+    "author": "",
+    "title": "Rob Booker — ADX breakout",
+    "shortTitle": "RB ADX breakout",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "adx_smoothing_period",
+        "type": "int",
+        "defval": 14,
+        "title": "ADX Smoothing Period"
+      },
+      {
+        "id": "adx_period",
+        "type": "int",
+        "defval": 14,
+        "title": "ADX Period"
+      },
+      {
+        "id": "adx_lower_level",
+        "type": "int",
+        "defval": 18,
+        "title": "ADX Lower Level"
+      },
+      {
+        "id": "profit_target_box_width_multiple",
+        "type": "int",
+        "defval": 1,
+        "title": "Profit Target Box Width Multiple"
+      },
+      {
+        "id": "stop_loss_box_width_multiple",
+        "type": "float",
+        "defval": 0.5,
+        "title": "Stop Loss Box Width Multiple"
+      },
+      {
+        "id": "breakoutbox_lookback_period",
+        "type": "int",
+        "defval": 20,
+        "title": "BreakoutBox Lookback Period"
+      },
+      {
+        "id": "both_0_long_1_short_1",
+        "type": "int",
+        "defval": 0,
+        "title": "Both(0), Long(1), Short(-1)"
+      }
+    ],
+    "defaultInputs": {
+      "adx_smoothing_period": 14,
+      "adx_period": 14,
+      "adx_lower_level": 18,
+      "profit_target_box_width_multiple": 1,
+      "stop_loss_box_width_multiple": 0.5,
+      "breakoutbox_lookback_period": 20,
+      "both_0_long_1_short_1": 0
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "fixed",
+      "defaultQtyValue": 1,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 0,
+      "marginShort": 0,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "Box Upper Level",
+        "color": "rgba(0, 0, 0, 0.65)"
+      },
+      {
+        "id": "plot1",
+        "title": "Box Lower Level",
+        "color": "rgba(0, 0, 0, 0.65)"
+      },
+      {
+        "id": "plot2",
+        "title": "StopLossLine",
+        "color": "rgba(255, 0, 0, 0.65)",
+        "lineWidth": 2
+      },
+      {
+        "id": "plot3",
+        "title": "ProfitTargetLine",
+        "color": "rgba(0, 0, 255, 0.65)",
+        "lineWidth": 2
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [
+      {
+        "id": "bgcolor0",
+        "kind": "bgcolor",
+        "title": "Background Color",
+        "outputIndex": 2
+      }
+    ],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "rsi": {
+    "family": "builtin",
+    "name": "RSI strategy",
+    "author": "",
+    "title": "RSI strategy",
+    "shortTitle": "RSI str",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "length",
+        "type": "int",
+        "defval": 14,
+        "title": "Length"
+      },
+      {
+        "id": "oversold",
+        "type": "int",
+        "defval": 30,
+        "title": "Oversold"
+      },
+      {
+        "id": "overbought",
+        "type": "int",
+        "defval": 70,
+        "title": "Overbought"
+      }
+    ],
+    "defaultInputs": {
+      "length": 14,
+      "oversold": 30,
+      "overbought": 70
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "stochastic-slow": {
+    "family": "builtin",
+    "name": "Stochastic slow strategy",
+    "author": "",
+    "title": "Stochastic slow strategy",
+    "shortTitle": "Stoch slow str",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "length",
+        "type": "int",
+        "defval": 14,
+        "title": "Length",
+        "min": 1
+      },
+      {
+        "id": "overbought",
+        "type": "int",
+        "defval": 80,
+        "title": "Overbought"
+      },
+      {
+        "id": "oversold",
+        "type": "int",
+        "defval": 20,
+        "title": "Oversold"
+      }
+    ],
+    "defaultInputs": {
+      "length": 14,
+      "overbought": 80,
+      "oversold": 20
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "supertrend": {
+    "family": "builtin",
+    "name": "Supertrend strategy",
+    "author": "",
+    "title": "Supertrend strategy",
+    "shortTitle": "Supertrend str",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "atr_length",
+        "type": "int",
+        "defval": 10,
+        "title": "ATR Length"
+      },
+      {
+        "id": "factor",
+        "type": "float",
+        "defval": 3,
+        "title": "Factor",
+        "step": 0.01
+      }
+    ],
+    "defaultInputs": {
+      "atr_length": 10,
+      "factor": 3
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 15,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "technical-ratings": {
+    "family": "builtin",
+    "name": "Technical ratings strategy",
+    "author": "",
+    "title": "Technical ratings strategy",
+    "shortTitle": "Technicals str",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "indicator_timeframe",
+        "type": "timeframe",
+        "defval": "",
+        "title": "Indicator Timeframe"
+      },
+      {
+        "id": "rating_is_based_on",
+        "type": "string",
+        "defval": "All",
+        "title": "Rating is based on",
+        "options": [
+          "MAs",
+          "Oscillators",
+          "All"
+        ]
+      }
+    ],
+    "defaultInputs": {
+      "indicator_timeframe": "",
+      "rating_is_based_on": "All"
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 5,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "ma2-cross": {
+    "family": "builtin",
+    "name": "Two moving averages crossover",
+    "author": "",
+    "title": "Two moving averages crossover",
+    "shortTitle": "2MA cross",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "fastlength",
+        "type": "int",
+        "defval": 9,
+        "title": "fastLength"
+      },
+      {
+        "id": "slowlength",
+        "type": "int",
+        "defval": 18,
+        "title": "slowLength"
+      }
+    ],
+    "defaultInputs": {
+      "fastlength": 9,
+      "slowlength": 18
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "volty-expan-close": {
+    "family": "builtin",
+    "name": "Volatility expansion-close strategy",
+    "author": "",
+    "title": "Volatility expansion-close strategy",
+    "shortTitle": "Volatility exp-close str",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "length",
+        "type": "int",
+        "defval": 5,
+        "title": "Length"
+      },
+      {
+        "id": "atr_mult",
+        "type": "float",
+        "defval": 0.75,
+        "title": "ATR Mult"
+      }
+    ],
+    "defaultInputs": {
+      "length": 5,
+      "atr_mult": 0.75
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "ut-bot-v2": {
+    "family": "script",
+    "name": "UT Bot v2 - ATR Trailing Stop",
+    "author": "QuantNomad",
+    "title": "UT Bot v2 — ATR Trailing Stop",
+    "shortTitle": "UT Bot v2",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "multipier",
+        "type": "float",
+        "defval": 1,
+        "title": "Multipier",
+        "min": 0.1,
+        "step": 0.1,
+        "group": "Config",
+        "tooltip": "Controls the distance of the trailing stop. Higher values create wider stops and fewer trend flips."
+      },
+      {
+        "id": "atr_period",
+        "type": "int",
+        "defval": 10,
+        "title": "ATR Period",
+        "min": 1,
+        "group": "Config",
+        "tooltip": "Number of bars used to calculate ATR volatility."
+      },
+      {
+        "id": "source",
+        "type": "source",
+        "defval": "close",
+        "title": "Source",
+        "group": "Config",
+        "tooltip": "Price source used for trailing stop calculations."
+      },
+      {
+        "id": "use_backtest_date_range",
+        "type": "bool",
+        "defval": true,
+        "title": "Use Backtest Date Range",
+        "group": "Backtesting Range"
+      },
+      {
+        "id": "start_date",
+        "type": "time",
+        "defval": 1577836800000,
+        "title": "Start Date",
+        "group": "Backtesting Range"
+      },
+      {
+        "id": "end_date",
+        "type": "time",
+        "defval": 1893456000000,
+        "title": "End Date",
+        "group": "Backtesting Range"
+      },
+      {
+        "id": "show_buy_sell_signals",
+        "type": "bool",
+        "defval": true,
+        "title": "Show Buy/Sell Signals",
+        "group": "Display"
+      },
+      {
+        "id": "color_bars_by_trend",
+        "type": "bool",
+        "defval": false,
+        "title": "Color Bars by Trend",
+        "group": "Display"
+      },
+      {
+        "id": "show_trailing_stop_line",
+        "type": "bool",
+        "defval": true,
+        "title": "Show Trailing Stop Line",
+        "group": "Display"
+      }
+    ],
+    "defaultInputs": {
+      "multipier": 1,
+      "atr_period": 10,
+      "source": "close",
+      "use_backtest_date_range": true,
+      "start_date": 1577836800000,
+      "end_date": 1893456000000,
+      "show_buy_sell_signals": true,
+      "color_bars_by_trend": false,
+      "show_trailing_stop_line": true
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "Plot",
+        "color": "#2962FF",
+        "lineWidth": 2
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [
+      {
+        "id": "shape0",
+        "kind": "shape",
+        "title": "Buy",
+        "style": "labelup",
+        "location": "belowbar",
+        "color": "rgb(76, 175, 80)",
+        "text": "Buy",
+        "textcolor": "rgb(255, 255, 255)",
+        "size": "tiny"
+      },
+      {
+        "id": "shape1",
+        "kind": "shape",
+        "title": "Sell",
+        "style": "labeldown",
+        "location": "abovebar",
+        "color": "rgb(242, 54, 69)",
+        "text": "Sell",
+        "textcolor": "rgb(255, 255, 255)",
+        "size": "tiny"
+      }
+    ],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "ewo-rsi": {
+    "family": "script",
+    "name": "EWO,RSI advanced Signals Strategy - Exhaustion Filter",
+    "author": "Pridarasx",
+    "title": "EWO,RSI advanced Signals Strategy - Exhaustion Filter[Pridarasx]",
+    "shortTitle": "EWO,RSI advanced Signals Strategy - Exhaustion Filter[Pridarasx]",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "ewo_fast",
+        "type": "int",
+        "defval": 5,
+        "title": "EWO Fast"
+      },
+      {
+        "id": "ewo_slow",
+        "type": "int",
+        "defval": 34,
+        "title": "EWO Slow"
+      },
+      {
+        "id": "rsi_length",
+        "type": "int",
+        "defval": 14,
+        "title": "RSI Length"
+      },
+      {
+        "id": "mfi_length",
+        "type": "int",
+        "defval": 14,
+        "title": "MFI Length"
+      },
+      {
+        "id": "volume_ma_length",
+        "type": "int",
+        "defval": 20,
+        "title": "Volume MA Length"
+      },
+      {
+        "id": "breakout_lookback_bars",
+        "type": "int",
+        "defval": 10,
+        "title": "Breakout Lookback Bars",
+        "tooltip": "Requires price to break the highest high of this many bars before buying to avoid falling knives."
+      },
+      {
+        "id": "exhaustion_rsi_level",
+        "type": "int",
+        "defval": 30,
+        "title": "Exhaustion RSI Level",
+        "tooltip": "The deep oversold level that triggers a potential trend reset zone."
+      },
+      {
+        "id": "alert_pre_buy_signal",
+        "type": "bool",
+        "defval": true,
+        "title": "Alert: Pre-Buy Signal",
+        "group": "Alert Settings"
+      },
+      {
+        "id": "alert_buy_now_signal",
+        "type": "bool",
+        "defval": true,
+        "title": "Alert: BUY NOW Signal",
+        "group": "Alert Settings"
+      },
+      {
+        "id": "alert_pre_sell_signal",
+        "type": "bool",
+        "defval": true,
+        "title": "Alert: Pre-Sell Signal",
+        "group": "Alert Settings"
+      },
+      {
+        "id": "alert_sell_now_signal",
+        "type": "bool",
+        "defval": true,
+        "title": "Alert: SELL NOW Signal",
+        "group": "Alert Settings"
+      },
+      {
+        "id": "alert_strategy_entry",
+        "type": "bool",
+        "defval": true,
+        "title": "Alert: Strategy Entry",
+        "group": "Alert Settings"
+      },
+      {
+        "id": "alert_strategy_exit",
+        "type": "bool",
+        "defval": true,
+        "title": "Alert: Strategy Exit",
+        "group": "Alert Settings"
+      }
+    ],
+    "defaultInputs": {
+      "ewo_fast": 5,
+      "ewo_slow": 34,
+      "rsi_length": 14,
+      "mfi_length": 14,
+      "volume_ma_length": 20,
+      "breakout_lookback_bars": 10,
+      "exhaustion_rsi_level": 30,
+      "alert_pre_buy_signal": true,
+      "alert_buy_now_signal": true,
+      "alert_pre_sell_signal": true,
+      "alert_sell_now_signal": true,
+      "alert_strategy_entry": true,
+      "alert_strategy_exit": true
+    },
+    "properties": {
+      "initialCapital": 10000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "Breakout Barrier",
+        "color": "#9C27B0",
+        "style": "linebr"
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [
+      {
+        "id": "shape0",
+        "kind": "shape",
+        "title": "Pre-Buy",
+        "style": "triangleup",
+        "location": "belowbar",
+        "color": "#2962FF",
+        "text": "Pre-Buy",
+        "size": "small"
+      },
+      {
+        "id": "shape1",
+        "kind": "shape",
+        "title": "BUY NOW",
+        "style": "labelup",
+        "location": "belowbar",
+        "color": "#4CAF50",
+        "text": "BUY",
+        "textcolor": "#FFFFFF",
+        "size": "normal"
+      },
+      {
+        "id": "shape2",
+        "kind": "shape",
+        "title": "Pre-Sell",
+        "style": "triangledown",
+        "location": "abovebar",
+        "color": "#FF9800",
+        "text": "Pre-Sell",
+        "size": "small"
+      },
+      {
+        "id": "shape3",
+        "kind": "shape",
+        "title": "SELL NOW",
+        "style": "labeldown",
+        "location": "abovebar",
+        "color": "#F23645",
+        "text": "SELL",
+        "textcolor": "#FFFFFF",
+        "size": "normal"
+      }
+    ],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "triple-ema-trend": {
+    "family": "script",
+    "name": "Turtle Strategy - Triple EMA Trend with ADX and ATR",
+    "author": "cyatophilum",
+    "title": "Triple EMA Trend",
+    "shortTitle": "Triple EMA Trend",
+    "overlay": false,
+    "inputConfig": [
+      {
+        "id": "adx_length",
+        "type": "int",
+        "defval": 14,
+        "title": "ADX Length",
+        "group": "Trend Conditions"
+      },
+      {
+        "id": "adx_threshold",
+        "type": "float",
+        "defval": 43,
+        "title": "ADX Threshold",
+        "group": "Trend Conditions"
+      },
+      {
+        "id": "ema_fast_length",
+        "type": "int",
+        "defval": 30,
+        "title": "EMA Fast Length",
+        "group": "EMA Conditions"
+      },
+      {
+        "id": "ema_mid_length",
+        "type": "int",
+        "defval": 46,
+        "title": "EMA Mid Length",
+        "group": "EMA Conditions"
+      },
+      {
+        "id": "ema_slow_length",
+        "type": "int",
+        "defval": 80,
+        "title": "EMA Slow Length",
+        "group": "EMA Conditions"
+      },
+      {
+        "id": "atr_length",
+        "type": "int",
+        "defval": 14,
+        "title": "ATR Length",
+        "group": "Risk Management"
+      },
+      {
+        "id": "stop_loss_atr_multiplier",
+        "type": "float",
+        "defval": 1.8,
+        "title": "Stop Loss ATR Multiplier",
+        "group": "Risk Management"
+      },
+      {
+        "id": "take_profit_atr_multiplier",
+        "type": "float",
+        "defval": 3.3,
+        "title": "Take Profit ATR Multiplier",
+        "group": "Risk Management"
+      },
+      {
+        "id": "start_date",
+        "type": "time",
+        "defval": 1609448400000,
+        "title": "Start Date",
+        "group": "Backtesting"
+      },
+      {
+        "id": "end_date",
+        "type": "time",
+        "defval": 1910725200000,
+        "title": "End Date",
+        "group": "Backtesting"
+      },
+      {
+        "id": "go_long",
+        "type": "bool",
+        "defval": true,
+        "title": "Go Long",
+        "group": "Backtesting"
+      },
+      {
+        "id": "go_short",
+        "type": "bool",
+        "defval": false,
+        "title": "Go Short",
+        "group": "Backtesting"
+      }
+    ],
+    "defaultInputs": {
+      "adx_length": 14,
+      "adx_threshold": 43,
+      "ema_fast_length": 30,
+      "ema_mid_length": 46,
+      "ema_slow_length": 80,
+      "atr_length": 14,
+      "stop_loss_atr_multiplier": 1.8,
+      "take_profit_atr_multiplier": 3.3,
+      "start_date": 1609448400000,
+      "end_date": 1910725200000,
+      "go_long": true,
+      "go_short": false
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 5,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0.075,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": true
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "ADX",
+        "color": "#F23645"
+      },
+      {
+        "id": "plot1",
+        "title": "EMA Fast",
+        "color": "#2962FF"
+      },
+      {
+        "id": "plot2",
+        "title": "EMA Mid",
+        "color": "#FFFFFF",
+        "lineWidth": 2
+      },
+      {
+        "id": "plot3",
+        "title": "EMA Slow",
+        "color": "#FDD835",
+        "lineWidth": 3
+      },
+      {
+        "id": "plot4",
+        "title": "TP Price",
+        "color": "#00E676",
+        "lineWidth": 1,
+        "style": "linebr"
+      },
+      {
+        "id": "plot5",
+        "title": "SL Price",
+        "color": "#F23645",
+        "lineWidth": 1,
+        "style": "linebr"
+      }
+    ],
+    "hlineConfig": [
+      {
+        "id": "hline0",
+        "price": 43,
+        "title": "ADX Threshold",
+        "color": "#FFFFFF",
+        "linestyle": "dashed"
+      }
+    ],
+    "fillConfig": [],
+    "shapeConfig": [
+      {
+        "id": "shape0",
+        "kind": "shape",
+        "title": "Long Entry",
+        "style": "labelup",
+        "location": "belowbar",
+        "color": "#00E676",
+        "text": "Long",
+        "textcolor": "#363A45"
+      },
+      {
+        "id": "shape1",
+        "kind": "shape",
+        "title": "Short Entry",
+        "style": "labeldown",
+        "location": "abovebar",
+        "color": "#F23645",
+        "text": "Short",
+        "textcolor": "#FFFFFF"
+      }
+    ],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "trend-state": {
+    "family": "script",
+    "name": "Trend State Strategy",
+    "author": "Zomzi",
+    "title": "Trend State Strategy",
+    "shortTitle": "TSS_Strat",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "source_type",
+        "type": "string",
+        "defval": "Custom",
+        "title": "Source Type",
+        "options": [
+          "Close",
+          "HL2",
+          "HLC3",
+          "OHLC4",
+          "OCC3",
+          "HLCC4",
+          "Custom"
+        ],
+        "group": "Calculation"
+      },
+      {
+        "id": "sensitivity_length",
+        "type": "int",
+        "defval": 5,
+        "title": "Sensitivity Length",
+        "min": 1,
+        "group": "Calculation"
+      },
+      {
+        "id": "range_multiplier",
+        "type": "float",
+        "defval": 2,
+        "title": "Range Multiplier",
+        "min": 0.1,
+        "step": 0.025,
+        "group": "Calculation"
+      },
+      {
+        "id": "offset",
+        "type": "float",
+        "defval": 0.5,
+        "title": "Offset",
+        "min": 0.5,
+        "step": 0.025,
+        "group": "Calculation"
+      },
+      {
+        "id": "sigma",
+        "type": "float",
+        "defval": 1,
+        "title": "Sigma",
+        "min": 1,
+        "step": 0.025,
+        "group": "Calculation"
+      },
+      {
+        "id": "confirm_signals_on_bar_close",
+        "type": "bool",
+        "defval": true,
+        "title": "Confirm Signals On Bar Close",
+        "group": "Calculation"
+      },
+      {
+        "id": "bullish_color",
+        "type": "color",
+        "defval": "#00FFAA",
+        "title": "Bullish Color",
+        "group": "Visuals"
+      },
+      {
+        "id": "bearish_color",
+        "type": "color",
+        "defval": "#FF0000",
+        "title": "Bearish Color",
+        "group": "Visuals"
+      },
+      {
+        "id": "show_line_glow",
+        "type": "bool",
+        "defval": true,
+        "title": "Show Line Glow",
+        "group": "Visuals"
+      },
+      {
+        "id": "show_gradient_ribbon",
+        "type": "bool",
+        "defval": true,
+        "title": "Show Gradient Ribbon",
+        "group": "Visuals"
+      },
+      {
+        "id": "show_bullish_bearish_labels",
+        "type": "bool",
+        "defval": true,
+        "title": "Show Bullish/Bearish Labels",
+        "group": "Visuals"
+      },
+      {
+        "id": "label_vertical_distance",
+        "type": "float",
+        "defval": 1,
+        "title": "Label Vertical Distance",
+        "min": 0,
+        "max": 5,
+        "step": 0.1,
+        "group": "Visuals"
+      },
+      {
+        "id": "color_candles",
+        "type": "bool",
+        "defval": true,
+        "title": "Color Candles",
+        "group": "Visuals"
+      }
+    ],
+    "defaultInputs": {
+      "source_type": "Custom",
+      "sensitivity_length": 5,
+      "range_multiplier": 2,
+      "offset": 0.5,
+      "sigma": 1,
+      "confirm_signals_on_bar_close": true,
+      "bullish_color": "#00FFAA",
+      "bearish_color": "#FF0000",
+      "show_line_glow": true,
+      "show_gradient_ribbon": true,
+      "show_bullish_bearish_labels": true,
+      "label_vertical_distance": 1,
+      "color_candles": true
+    },
+    "properties": {
+      "initialCapital": 1000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "Trend Line Glow",
+        "color": "#2962FF",
+        "lineWidth": 7
+      },
+      {
+        "id": "plot1",
+        "title": "Trend State Line",
+        "color": "#2962FF",
+        "lineWidth": 3
+      },
+      {
+        "id": "plot2",
+        "title": "Price Midpoint",
+        "color": "#2962FF",
+        "display": "none"
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [
+      {
+        "id": "fill0",
+        "plot1": "plot1",
+        "plot2": "plot2",
+        "title": "Trend State Ribbon"
+      }
+    ],
+    "shapeConfig": [
+      {
+        "id": "shape0",
+        "kind": "shape",
+        "title": "Bullish Signal",
+        "style": "labelup",
+        "location": "absolute",
+        "color": "#00FFAA",
+        "text": "BUY",
+        "textcolor": "#FFFFFF",
+        "size": "tiny",
+        "offset": -1
+      },
+      {
+        "id": "shape1",
+        "kind": "shape",
+        "title": "Bearish Signal",
+        "style": "labeldown",
+        "location": "absolute",
+        "color": "#FF0000",
+        "text": "SELL",
+        "textcolor": "#FFFFFF",
+        "size": "tiny",
+        "offset": -1
+      }
+    ],
+    "barColorConfig": [
+      {
+        "id": "barcolor0",
+        "kind": "barcolor",
+        "title": "Trend Candles",
+        "outputIndex": 5
+      }
+    ],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "bullish-engulfing": {
+    "family": "script",
+    "name": "Buy&Sell Bullish Engulfing - The Quant Science",
+    "author": "thequantscience",
+    "title": "Buy&Sell Bullish Engulfing Strategy [The Quant Science]",
+    "shortTitle": "Buy&Sell Bullish Engulfing Strategy [The Quant Science]",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "target_profit",
+        "type": "float",
+        "defval": 2,
+        "title": "Target profit [%]",
+        "min": 0,
+        "step": 0.1,
+        "group": "Settings"
+      },
+      {
+        "id": "stop_loss",
+        "type": "float",
+        "defval": 2,
+        "title": "Stop Loss [%]",
+        "min": 0,
+        "step": 0.1,
+        "group": "Settings"
+      },
+      {
+        "id": "position_order_size",
+        "type": "float",
+        "defval": 30,
+        "title": "Position Order Size [%]",
+        "min": 0.1,
+        "max": 100,
+        "step": 0.1,
+        "group": "Settings",
+        "tooltip": "Percentage size of each order calculated based on starting initial capital."
+      },
+      {
+        "id": "highlight_pattern_background",
+        "type": "bool",
+        "defval": true,
+        "title": "Highlight Pattern Background",
+        "group": "Design Settings"
+      },
+      {
+        "id": "color_bullish_signal",
+        "type": "color",
+        "defval": "rgb(59, 255, 69)",
+        "title": "Color: Bullish Signal",
+        "group": "Design Settings"
+      },
+      {
+        "id": "background_color_pattern",
+        "type": "color",
+        "defval": "rgba(59, 255, 69, 0.15000000000000002)",
+        "title": "Background Color Pattern",
+        "group": "Design Settings"
+      },
+      {
+        "id": "detect_trends_based_on",
+        "type": "string",
+        "defval": "SMA50",
+        "title": "Detect Trends Based On",
+        "options": [
+          "SMA50",
+          "SMA50, SMA200",
+          "No detection"
+        ],
+        "group": "Design Settings"
+      }
+    ],
+    "defaultInputs": {
+      "target_profit": 2,
+      "stop_loss": 2,
+      "position_order_size": 30,
+      "highlight_pattern_background": true,
+      "color_bullish_signal": "rgb(59, 255, 69)",
+      "background_color_pattern": "rgba(59, 255, 69, 0.15000000000000002)",
+      "detect_trends_based_on": "SMA50"
+    },
+    "properties": {
+      "initialCapital": 10000,
+      "currency": "USDT",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 1,
+      "commissionType": "percent",
+      "commissionValue": 0.07,
+      "slippage": 0,
+      "processOrdersOnClose": true,
+      "closeEntriesRule": "ANY",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [
+      {
+        "id": "shape0",
+        "kind": "shape",
+        "title": "Bullish Engulfing Detection",
+        "style": "triangledown",
+        "location": "abovebar",
+        "color": "rgb(59, 255, 69)",
+        "text": "BULLISH ENGULFING",
+        "textcolor": "rgb(59, 255, 69)",
+        "size": "tiny"
+      }
+    ],
+    "barColorConfig": [
+      {
+        "id": "bgcolor0",
+        "kind": "bgcolor",
+        "title": "Background Color",
+        "palette": [
+          "rgba(59, 255, 69, 0.15000000000000002)"
+        ],
+        "outputIndex": 1
+      }
+    ],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "t-ras-pro": {
+    "family": "script",
+    "name": "Trend Reversal Alerts Strategy [4H/3M]",
+    "author": "sequentialvision",
+    "title": "Trend Reversal Alerts Strategy PRO by @nocachy",
+    "shortTitle": "T-RAS-PRO",
+    "overlay": false,
+    "inputConfig": [
+      {
+        "id": "delta",
+        "type": "float",
+        "defval": 1,
+        "title": "Delta",
+        "min": 0.01,
+        "max": 1,
+        "step": 0.01
+      },
+      {
+        "id": "buy_resistance",
+        "type": "float",
+        "defval": 0,
+        "title": "Buy Resistance",
+        "min": 0,
+        "max": 10,
+        "step": 0.01
+      },
+      {
+        "id": "sell_resistance",
+        "type": "float",
+        "defval": 0,
+        "title": "Sell Resistance",
+        "min": -10,
+        "max": 10,
+        "step": 0.01
+      }
+    ],
+    "defaultInputs": {
+      "delta": 1,
+      "buy_resistance": 0,
+      "sell_resistance": 0
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "Plot",
+        "color": "#2962FF"
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "ema-cross-rsi-adx": {
+    "family": "script",
+    "name": "EMA Cross + RSI + ADX - Autotrade Strategy V2",
+    "author": "varuns_back",
+    "title": "EMA Cross + RSI + ADX - Strategy V2",
+    "shortTitle": "EMA Cross + RSI + ADX - Strategy V2",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "fast_ema",
+        "type": "int",
+        "defval": 9,
+        "title": "Fast EMA",
+        "min": 1
+      },
+      {
+        "id": "slow_ema",
+        "type": "int",
+        "defval": 21,
+        "title": "Slow EMA",
+        "min": 1
+      },
+      {
+        "id": "rsi_length",
+        "type": "int",
+        "defval": 14,
+        "title": "RSI Length",
+        "min": 1
+      },
+      {
+        "id": "rsi_long_threshold",
+        "type": "int",
+        "defval": 55,
+        "title": "RSI Long Threshold",
+        "min": 1,
+        "max": 100
+      },
+      {
+        "id": "rsi_short_threshold",
+        "type": "int",
+        "defval": 40,
+        "title": "RSI Short Threshold",
+        "min": 1,
+        "max": 100
+      },
+      {
+        "id": "stop_loss",
+        "type": "float",
+        "defval": 2,
+        "title": "Stop Loss %",
+        "min": 0.1,
+        "max": 10
+      },
+      {
+        "id": "use_adx_filter",
+        "type": "bool",
+        "defval": true,
+        "title": "Use ADX Filter"
+      },
+      {
+        "id": "adx_length",
+        "type": "int",
+        "defval": 14,
+        "title": "ADX Length",
+        "min": 1
+      },
+      {
+        "id": "adx_threshold",
+        "type": "float",
+        "defval": 0,
+        "title": "ADX Threshold",
+        "min": 0,
+        "max": 100
+      }
+    ],
+    "defaultInputs": {
+      "fast_ema": 9,
+      "slow_ema": 21,
+      "rsi_length": 14,
+      "rsi_long_threshold": 55,
+      "rsi_short_threshold": 40,
+      "stop_loss": 2,
+      "use_adx_filter": true,
+      "adx_length": 14,
+      "adx_threshold": 0
+    },
+    "properties": {
+      "initialCapital": 1000,
+      "currency": "USD",
+      "defaultQtyType": "fixed",
+      "defaultQtyValue": 10,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0.075,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "EMA 9",
+        "color": "#2962FF",
+        "lineWidth": 2
+      },
+      {
+        "id": "plot1",
+        "title": "EMA 21",
+        "color": "#F23645",
+        "lineWidth": 2
+      },
+      {
+        "id": "plot2",
+        "title": "Long SL",
+        "color": "#FF9800",
+        "lineWidth": 2,
+        "style": "linebr"
+      },
+      {
+        "id": "plot3",
+        "title": "Short SL",
+        "color": "#FF9800",
+        "lineWidth": 2,
+        "style": "linebr"
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [
+      {
+        "id": "shape0",
+        "kind": "shape",
+        "title": "Long Entry",
+        "style": "triangleup",
+        "location": "belowbar",
+        "color": "rgb(76, 175, 80)",
+        "size": "large"
+      },
+      {
+        "id": "shape1",
+        "kind": "shape",
+        "title": "Short Entry",
+        "style": "triangledown",
+        "location": "abovebar",
+        "color": "rgb(242, 54, 69)",
+        "size": "large"
+      },
+      {
+        "id": "shape2",
+        "kind": "shape",
+        "title": "Long SL Hit",
+        "style": "xcross",
+        "location": "belowbar",
+        "color": "rgb(255, 152, 0)",
+        "size": "normal"
+      },
+      {
+        "id": "shape3",
+        "kind": "shape",
+        "title": "Short SL Hit",
+        "style": "xcross",
+        "location": "abovebar",
+        "color": "rgb(255, 152, 0)",
+        "size": "normal"
+      }
+    ],
+    "barColorConfig": [],
+    "arrowConfig": [
+      {
+        "id": "arrow0",
+        "title": "Close Long",
+        "colorup": "#F23645",
+        "colordown": "#FF0000",
+        "minheight": 15,
+        "maxheight": 15
+      },
+      {
+        "id": "arrow1",
+        "title": "Close Short",
+        "colorup": "#4CAF50",
+        "colordown": "#FF0000",
+        "minheight": 15,
+        "maxheight": 15
+      }
+    ],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "supertrend-strategy": {
+    "family": "script",
+    "name": "SuperTrend STRATEGY",
+    "author": "holdon_to_profits",
+    "title": "SuperTrend STRATEGY",
+    "shortTitle": "SuperTrend STRATEGY",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "atr_period",
+        "type": "int",
+        "defval": 10,
+        "title": "ATR Period"
+      },
+      {
+        "id": "source",
+        "type": "source",
+        "defval": "hl2",
+        "title": "Source"
+      },
+      {
+        "id": "atr_multiplier",
+        "type": "float",
+        "defval": 8.5,
+        "title": "ATR Multiplier",
+        "step": 0.1
+      },
+      {
+        "id": "from_month",
+        "type": "int",
+        "defval": 1,
+        "title": "From Month",
+        "min": 1,
+        "max": 12
+      },
+      {
+        "id": "from_day",
+        "type": "int",
+        "defval": 1,
+        "title": "From Day",
+        "min": 1,
+        "max": 31
+      },
+      {
+        "id": "from_year",
+        "type": "int",
+        "defval": 2020,
+        "title": "From Year",
+        "min": 999
+      },
+      {
+        "id": "to_month",
+        "type": "int",
+        "defval": 1,
+        "title": "To Month",
+        "min": 1,
+        "max": 12
+      },
+      {
+        "id": "to_day",
+        "type": "int",
+        "defval": 1,
+        "title": "To Day",
+        "min": 1,
+        "max": 31
+      },
+      {
+        "id": "to_year",
+        "type": "int",
+        "defval": 9999,
+        "title": "To Year",
+        "min": 999
+      }
+    ],
+    "defaultInputs": {
+      "atr_period": 10,
+      "source": "hl2",
+      "atr_multiplier": 8.5,
+      "from_month": 1,
+      "from_day": 1,
+      "from_year": 2020,
+      "to_month": 1,
+      "to_day": 1,
+      "to_year": 9999
+    },
+    "properties": {
+      "initialCapital": 10000000,
+      "currency": "NONE",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0.015,
+      "slippage": 0,
+      "processOrdersOnClose": true,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "Up Trend",
+        "color": "#4CAF50",
+        "lineWidth": 2,
+        "style": "linebr"
+      },
+      {
+        "id": "plot1",
+        "title": "Down Trend",
+        "color": "#F23645",
+        "lineWidth": 2,
+        "style": "linebr"
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [
+      {
+        "id": "shape0",
+        "kind": "shape",
+        "title": "Buy",
+        "style": "labelup",
+        "location": "absolute",
+        "color": "#4CAF50",
+        "text": "Buy",
+        "textcolor": "#FFFFFF",
+        "size": "tiny"
+      },
+      {
+        "id": "shape1",
+        "kind": "shape",
+        "title": "Close",
+        "style": "labeldown",
+        "location": "absolute",
+        "color": "#363A45",
+        "text": "Close",
+        "textcolor": "#FFFFFF",
+        "size": "tiny"
+      }
+    ],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "gaussian-channel": {
+    "family": "script",
+    "name": "Gaussian Channel Strategy",
+    "author": "RezzoRedPriest",
+    "title": "Gaussian Channel Strategy",
+    "shortTitle": "Gaussian Channel Strategy",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "start_trading_date_exchange_time",
+        "type": "time",
+        "defval": 0,
+        "title": "Start trading date (exchange time)"
+      },
+      {
+        "id": "source",
+        "type": "source",
+        "defval": "hlc3",
+        "title": "Source"
+      },
+      {
+        "id": "poles",
+        "type": "int",
+        "defval": 4,
+        "title": "Poles",
+        "min": 1,
+        "max": 9
+      },
+      {
+        "id": "sampling_period",
+        "type": "int",
+        "defval": 144,
+        "title": "Sampling Period",
+        "min": 2
+      },
+      {
+        "id": "filtered_true_range_multiplier",
+        "type": "float",
+        "defval": 1.414,
+        "title": "Filtered True Range Multiplier",
+        "min": 0
+      },
+      {
+        "id": "reduced_lag_mode",
+        "type": "bool",
+        "defval": false,
+        "title": "Reduced Lag Mode"
+      },
+      {
+        "id": "fast_response_mode",
+        "type": "bool",
+        "defval": false,
+        "title": "Fast Response Mode"
+      },
+      {
+        "id": "long_signal_line",
+        "type": "string",
+        "defval": "Filter (middle)",
+        "title": "Long → signal line",
+        "options": [
+          "Filter (middle)",
+          "Upper band",
+          "Lower band"
+        ]
+      },
+      {
+        "id": "short_signal_line",
+        "type": "string",
+        "defval": "Filter (middle)",
+        "title": "Short → signal line",
+        "options": [
+          "Filter (middle)",
+          "Upper band",
+          "Lower band"
+        ]
+      },
+      {
+        "id": "long_when_price",
+        "type": "string",
+        "defval": "Cross Up",
+        "title": "Long when price",
+        "options": [
+          "Cross Up",
+          "Cross Down"
+        ]
+      },
+      {
+        "id": "short_when_price",
+        "type": "string",
+        "defval": "Cross Down",
+        "title": "Short when price",
+        "options": [
+          "Cross Up",
+          "Cross Down"
+        ]
+      },
+      {
+        "id": "enable_long_side_trades",
+        "type": "bool",
+        "defval": true,
+        "title": "Enable LONG-side trades"
+      },
+      {
+        "id": "enable_short_side_trades",
+        "type": "bool",
+        "defval": true,
+        "title": "Enable SHORT-side trades"
+      },
+      {
+        "id": "on_opposite_signal_reverse_else_just_exit",
+        "type": "bool",
+        "defval": true,
+        "title": "On opposite signal: reverse (else just exit)"
+      },
+      {
+        "id": "lookback_bars_for_late_entry",
+        "type": "int",
+        "defval": 3,
+        "title": "Lookback bars for late entry",
+        "min": 0
+      }
+    ],
+    "defaultInputs": {
+      "start_trading_date_exchange_time": 0,
+      "source": "hlc3",
+      "poles": 4,
+      "sampling_period": 144,
+      "filtered_true_range_multiplier": 1.414,
+      "reduced_lag_mode": false,
+      "fast_response_mode": false,
+      "long_signal_line": "Filter (middle)",
+      "short_signal_line": "Filter (middle)",
+      "long_when_price": "Cross Up",
+      "short_when_price": "Cross Down",
+      "enable_long_side_trades": true,
+      "enable_short_side_trades": true,
+      "on_opposite_signal_reverse_else_just_exit": true,
+      "lookback_bars_for_late_entry": 3
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "Filter",
+        "color": "#2962FF",
+        "lineWidth": 3
+      },
+      {
+        "id": "plot1",
+        "title": "Filtered TR High",
+        "color": "#2962FF"
+      },
+      {
+        "id": "plot2",
+        "title": "Filtered TR Low",
+        "color": "#2962FF"
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [
+      {
+        "id": "fill0",
+        "plot1": "plot1",
+        "plot2": "plot2",
+        "title": "Plots Background"
+      }
+    ],
+    "shapeConfig": [],
+    "barColorConfig": [
+      {
+        "id": "barcolor0",
+        "kind": "barcolor",
+        "title": "Bar Color",
+        "outputIndex": 3
+      }
+    ],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "bitcoin-superflip": {
+    "family": "script",
+    "name": "Bitcoin SuperFlip | Supertrend EMA Trend-Following Strategy",
+    "author": "blitz_locked",
+    "title": "BTCUSD Supertrend + EMA Trend Filter (1H)",
+    "shortTitle": "BTCUSD Supertrend + EMA Trend Filter (1H)",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "supertrend_atr_length",
+        "type": "int",
+        "defval": 10,
+        "title": "Supertrend ATR Length",
+        "group": "════════ Strategy Settings ════════"
+      },
+      {
+        "id": "supertrend_factor",
+        "type": "float",
+        "defval": 1.8,
+        "title": "Supertrend Factor",
+        "step": 0.1,
+        "group": "════════ Strategy Settings ════════"
+      },
+      {
+        "id": "ema_trend_filter_length",
+        "type": "int",
+        "defval": 200,
+        "title": "EMA Trend Filter Length",
+        "group": "════════ Strategy Settings ════════"
+      },
+      {
+        "id": "enable_stop_loss",
+        "type": "bool",
+        "defval": false,
+        "title": "Enable Stop Loss",
+        "group": "════════ Strategy Settings ════════"
+      },
+      {
+        "id": "enable_take_profit",
+        "type": "bool",
+        "defval": false,
+        "title": "Enable Take Profit",
+        "group": "════════ Strategy Settings ════════"
+      },
+      {
+        "id": "stop_loss",
+        "type": "float",
+        "defval": 4,
+        "title": "Stop Loss %",
+        "step": 0.1,
+        "group": "════════ Strategy Settings ════════"
+      },
+      {
+        "id": "take_profit",
+        "type": "float",
+        "defval": 8,
+        "title": "Take Profit %",
+        "step": 0.1,
+        "group": "════════ Strategy Settings ════════"
+      },
+      {
+        "id": "enable_adx_filter",
+        "type": "bool",
+        "defval": false,
+        "title": "Enable ADX Filter",
+        "group": "════════ ADX Filter ════════",
+        "tooltip": "Only take signals when ADX is above the threshold, filtering out low-conviction/choppy conditions."
+      },
+      {
+        "id": "adx_length",
+        "type": "int",
+        "defval": 14,
+        "title": "ADX Length",
+        "min": 1,
+        "group": "════════ ADX Filter ════════"
+      },
+      {
+        "id": "adx_smoothing",
+        "type": "int",
+        "defval": 14,
+        "title": "ADX Smoothing",
+        "min": 1,
+        "group": "════════ ADX Filter ════════"
+      },
+      {
+        "id": "adx_threshold",
+        "type": "float",
+        "defval": 20,
+        "title": "ADX Threshold",
+        "step": 1,
+        "group": "════════ ADX Filter ════════"
+      },
+      {
+        "id": "show_gradient_fill",
+        "type": "bool",
+        "defval": true,
+        "title": "Show Gradient Fill",
+        "group": "════════ Visual Settings ════════"
+      },
+      {
+        "id": "show_flip_markers",
+        "type": "bool",
+        "defval": true,
+        "title": "Show Flip Markers",
+        "group": "════════ Visual Settings ════════"
+      },
+      {
+        "id": "color_preset",
+        "type": "string",
+        "defval": "Custom",
+        "title": "Color Preset",
+        "options": [
+          "Classic",
+          "Aqua",
+          "Cosmic",
+          "Cyber",
+          "Neon",
+          "Custom"
+        ],
+        "group": "════════ Visual Settings ════════"
+      },
+      {
+        "id": "bullish_color",
+        "type": "color",
+        "defval": "#00ffaa",
+        "title": "Bullish Color",
+        "group": "════════ Visual Settings ════════"
+      },
+      {
+        "id": "bearish_color",
+        "type": "color",
+        "defval": "#ff0000",
+        "title": "Bearish Color",
+        "group": "════════ Visual Settings ════════"
+      },
+      {
+        "id": "enable_bar_coloring",
+        "type": "bool",
+        "defval": false,
+        "title": "Enable Bar Coloring",
+        "group": "════════ Visual Settings ════════"
+      },
+      {
+        "id": "bar_color_transparency",
+        "type": "int",
+        "defval": 0,
+        "title": "Bar Color Transparency",
+        "min": 0,
+        "max": 100,
+        "group": "════════ Visual Settings ════════"
+      },
+      {
+        "id": "enable_background_coloring",
+        "type": "bool",
+        "defval": false,
+        "title": "Enable Background Coloring",
+        "group": "════════ Visual Settings ════════"
+      },
+      {
+        "id": "background_color_transparency",
+        "type": "int",
+        "defval": 90,
+        "title": "Background Color Transparency",
+        "min": 0,
+        "max": 100,
+        "group": "════════ Visual Settings ════════"
+      }
+    ],
+    "defaultInputs": {
+      "supertrend_atr_length": 10,
+      "supertrend_factor": 1.8,
+      "ema_trend_filter_length": 200,
+      "enable_stop_loss": false,
+      "enable_take_profit": false,
+      "stop_loss": 4,
+      "take_profit": 8,
+      "enable_adx_filter": false,
+      "adx_length": 14,
+      "adx_smoothing": 14,
+      "adx_threshold": 20,
+      "show_gradient_fill": true,
+      "show_flip_markers": true,
+      "color_preset": "Custom",
+      "bullish_color": "#00ffaa",
+      "bearish_color": "#ff0000",
+      "enable_bar_coloring": false,
+      "bar_color_transparency": 0,
+      "enable_background_coloring": false,
+      "background_color_transparency": 90
+    },
+    "properties": {
+      "initialCapital": 10000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 25,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0.075,
+      "slippage": 1,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "Glow Up",
+        "color": "rgba(0, 255, 170, 0.30000000000000004)",
+        "lineWidth": 6,
+        "style": "linebr"
+      },
+      {
+        "id": "plot1",
+        "title": "Glow Down",
+        "color": "rgba(255, 0, 0, 0.30000000000000004)",
+        "lineWidth": 6,
+        "style": "linebr"
+      },
+      {
+        "id": "plot2",
+        "title": "Bullish Supertrend",
+        "color": "#00ffaa",
+        "lineWidth": 2,
+        "style": "linebr"
+      },
+      {
+        "id": "plot3",
+        "title": "Bearish Supertrend",
+        "color": "#ff0000",
+        "lineWidth": 2,
+        "style": "linebr"
+      },
+      {
+        "id": "plot4",
+        "title": "EMA Trend Filter",
+        "color": "rgba(255, 152, 0, 0.8)",
+        "lineWidth": 1
+      },
+      {
+        "id": "plot5",
+        "title": "Price Anchor",
+        "color": "#2962FF",
+        "display": "none"
+      },
+      {
+        "id": "plot6",
+        "title": "Plot",
+        "color": "#2962FF",
+        "display": "none"
+      },
+      {
+        "id": "plot7",
+        "title": "Plot",
+        "color": "#2962FF",
+        "display": "none"
+      },
+      {
+        "id": "plot8",
+        "title": "Plot",
+        "color": "#2962FF",
+        "display": "none"
+      },
+      {
+        "id": "plot9",
+        "title": "Plot",
+        "color": "#2962FF",
+        "display": "none"
+      },
+      {
+        "id": "plot10",
+        "title": "Plot",
+        "color": "#2962FF",
+        "display": "none"
+      },
+      {
+        "id": "plot11",
+        "title": "Plot",
+        "color": "#2962FF",
+        "display": "none"
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [
+      {
+        "id": "fill0",
+        "plot1": "plot2",
+        "plot2": "plot6",
+        "color": "rgba(0, 255, 170, 0.35)",
+        "title": "Up Gradient 1"
+      },
+      {
+        "id": "fill1",
+        "plot1": "plot6",
+        "plot2": "plot7",
+        "color": "rgba(0, 255, 170, 0.21999999999999997)",
+        "title": "Up Gradient 2"
+      },
+      {
+        "id": "fill2",
+        "plot1": "plot7",
+        "plot2": "plot8",
+        "color": "rgba(0, 255, 170, 0.12)",
+        "title": "Up Gradient 3"
+      },
+      {
+        "id": "fill3",
+        "plot1": "plot8",
+        "plot2": "plot5",
+        "color": "rgba(0, 255, 170, 0.050000000000000044)",
+        "title": "Up Gradient 4"
+      },
+      {
+        "id": "fill4",
+        "plot1": "plot3",
+        "plot2": "plot9",
+        "color": "rgba(255, 0, 0, 0.35)",
+        "title": "Down Gradient 1"
+      },
+      {
+        "id": "fill5",
+        "plot1": "plot9",
+        "plot2": "plot10",
+        "color": "rgba(255, 0, 0, 0.21999999999999997)",
+        "title": "Down Gradient 2"
+      },
+      {
+        "id": "fill6",
+        "plot1": "plot10",
+        "plot2": "plot11",
+        "color": "rgba(255, 0, 0, 0.12)",
+        "title": "Down Gradient 3"
+      },
+      {
+        "id": "fill7",
+        "plot1": "plot11",
+        "plot2": "plot5",
+        "color": "rgba(255, 0, 0, 0.050000000000000044)",
+        "title": "Down Gradient 4"
+      }
+    ],
+    "shapeConfig": [
+      {
+        "id": "shape0",
+        "kind": "shape",
+        "title": "Bullish Flip",
+        "style": "triangleup",
+        "location": "belowbar",
+        "color": "#00ffaa",
+        "size": "small"
+      },
+      {
+        "id": "shape1",
+        "kind": "shape",
+        "title": "Bearish Flip",
+        "style": "triangledown",
+        "location": "abovebar",
+        "color": "#ff0000",
+        "size": "small"
+      },
+      {
+        "id": "shape2",
+        "kind": "shape",
+        "title": "Long Entry",
+        "style": "circle",
+        "location": "belowbar",
+        "color": "rgb(0, 255, 170)",
+        "size": "tiny"
+      },
+      {
+        "id": "shape3",
+        "kind": "shape",
+        "title": "Short Entry",
+        "style": "circle",
+        "location": "abovebar",
+        "color": "rgb(255, 0, 0)",
+        "size": "tiny"
+      }
+    ],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "crossing-ma-adx": {
+    "family": "script",
+    "name": "Crossing Moving Averages with ADX Filter",
+    "author": "BangtheClose",
+    "title": "Crossing Moving Averages with ADX Filter)",
+    "shortTitle": "Crossing Moving Averages with ADX Filter)",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "fast_ma_length",
+        "type": "int",
+        "defval": 20,
+        "title": "Fast MA Length"
+      },
+      {
+        "id": "slow_ma_length",
+        "type": "int",
+        "defval": 120,
+        "title": "Slow MA Length"
+      },
+      {
+        "id": "moving_average_type",
+        "type": "string",
+        "defval": "SMA",
+        "title": "Moving Average Type",
+        "options": [
+          "SMA",
+          "EMA",
+          "WMA",
+          "LMA"
+        ]
+      },
+      {
+        "id": "enable_adx_filter",
+        "type": "bool",
+        "defval": true,
+        "title": "Enable ADX Filter"
+      },
+      {
+        "id": "adx_length",
+        "type": "int",
+        "defval": 14,
+        "title": "ADX Length"
+      },
+      {
+        "id": "adx_threshold",
+        "type": "float",
+        "defval": 20,
+        "title": "ADX Threshold"
+      }
+    ],
+    "defaultInputs": {
+      "fast_ma_length": 20,
+      "slow_ma_length": 120,
+      "moving_average_type": "SMA",
+      "enable_adx_filter": true,
+      "adx_length": 14,
+      "adx_threshold": 20
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "Fast MA",
+        "color": "#2962FF",
+        "lineWidth": 1
+      },
+      {
+        "id": "plot1",
+        "title": "Slow MA",
+        "color": "#FF9800",
+        "lineWidth": 3
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "bb-mean-reversion": {
+    "family": "script",
+    "name": "Bollinger Bands Mean Reversion using RSI [Krishna Peri]",
+    "author": "thechadyogi",
+    "title": "Peri Bollinger Mean Reversion V2",
+    "shortTitle": "Peri Bollinger Mean Reversion V2",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "source",
+        "type": "source",
+        "defval": "close",
+        "title": "Source"
+      },
+      {
+        "id": "bb_length",
+        "type": "int",
+        "defval": 20,
+        "title": "BB Length",
+        "min": 1
+      },
+      {
+        "id": "bb_multiplier",
+        "type": "float",
+        "defval": 2,
+        "title": "BB Multiplier",
+        "min": 0.001,
+        "max": 50
+      },
+      {
+        "id": "rsi_oversold_level",
+        "type": "int",
+        "defval": 30,
+        "title": "RSI Oversold Level",
+        "min": 1,
+        "max": 50
+      },
+      {
+        "id": "rsi_overbought_level",
+        "type": "int",
+        "defval": 70,
+        "title": "RSI Overbought Level",
+        "min": 50,
+        "max": 99
+      }
+    ],
+    "defaultInputs": {
+      "source": "close",
+      "bb_length": 20,
+      "bb_multiplier": 2,
+      "rsi_oversold_level": 30,
+      "rsi_overbought_level": 70
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "Middle BB",
+        "color": "#2962FF"
+      },
+      {
+        "id": "plot1",
+        "title": "Upper BB",
+        "color": "#2962FF"
+      },
+      {
+        "id": "plot2",
+        "title": "Lower BB",
+        "color": "#2962FF"
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [
+      {
+        "id": "fill0",
+        "plot1": "plot1",
+        "plot2": "plot2",
+        "title": "Plots Background"
+      }
+    ],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "rsi-mean-reversion": {
+    "family": "script",
+    "name": "RSI Mean Reversion",
+    "author": "kparicharak92615",
+    "title": "RSI Mean Reversion",
+    "shortTitle": "RSI MR",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "rsi_period",
+        "type": "int",
+        "defval": 3,
+        "title": "RSI Period",
+        "min": 1,
+        "max": 50,
+        "group": "RSI Settings"
+      },
+      {
+        "id": "oversold_level",
+        "type": "int",
+        "defval": 40,
+        "title": "Oversold Level",
+        "min": 5,
+        "max": 49,
+        "group": "RSI Settings"
+      },
+      {
+        "id": "overbought_level",
+        "type": "int",
+        "defval": 70,
+        "title": "Overbought Level",
+        "min": 51,
+        "max": 95,
+        "group": "RSI Settings"
+      },
+      {
+        "id": "trade_direction",
+        "type": "string",
+        "defval": "Both",
+        "title": "Trade Direction",
+        "options": [
+          "Long Only",
+          "Short Only",
+          "Both"
+        ],
+        "group": "Strategy"
+      },
+      {
+        "id": "await_bar_confirmation",
+        "type": "bool",
+        "defval": true,
+        "title": "Await Bar Confirmation",
+        "group": "Strategy"
+      },
+      {
+        "id": "show_buy_sell_labels",
+        "type": "bool",
+        "defval": true,
+        "title": "Show Buy/Sell Labels",
+        "group": "Visuals"
+      },
+      {
+        "id": "show_rsi_background_shading",
+        "type": "bool",
+        "defval": true,
+        "title": "Show RSI Background Shading",
+        "group": "Visuals"
+      }
+    ],
+    "defaultInputs": {
+      "rsi_period": 3,
+      "oversold_level": 40,
+      "overbought_level": 70,
+      "trade_direction": "Both",
+      "await_bar_confirmation": true,
+      "show_buy_sell_labels": true,
+      "show_rsi_background_shading": true
+    },
+    "properties": {
+      "initialCapital": 200000,
+      "currency": "USD",
+      "defaultQtyType": "fixed",
+      "defaultQtyValue": 2,
+      "pyramiding": 0,
+      "commissionType": "cash_per_order",
+      "commissionValue": 40,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [
+      {
+        "id": "shape0",
+        "kind": "shape",
+        "title": "Buy Signal",
+        "style": "labelup",
+        "location": "belowbar",
+        "color": "#4CAF50",
+        "text": "Buy",
+        "textcolor": "#FFFFFF",
+        "size": "small"
+      },
+      {
+        "id": "shape1",
+        "kind": "shape",
+        "title": "Sell Signal",
+        "style": "labeldown",
+        "location": "abovebar",
+        "color": "#F23645",
+        "text": "Sell",
+        "textcolor": "#FFFFFF",
+        "size": "small"
+      }
+    ],
+    "barColorConfig": [
+      {
+        "id": "bgcolor0",
+        "kind": "bgcolor",
+        "title": "Oversold Zone",
+        "outputIndex": 0
+      },
+      {
+        "id": "bgcolor1",
+        "kind": "bgcolor",
+        "title": "Overbought Zone",
+        "outputIndex": 0
+      }
+    ],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "rsi-volume-macd-ema": {
+    "family": "script",
+    "name": "RSI, Volume, MACD, EMA Combo",
+    "author": "Ashhabx",
+    "title": "RSI, Volume, MACD, EMA Combo",
+    "shortTitle": "RSI, Volume, MACD, EMA Combo",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "ema_length",
+        "type": "int",
+        "defval": 200,
+        "title": "EMA LENGTH"
+      },
+      {
+        "id": "rsi_length",
+        "type": "int",
+        "defval": 14,
+        "title": "RSI LENGTH"
+      },
+      {
+        "id": "ob",
+        "type": "int",
+        "defval": 50,
+        "title": "OB"
+      },
+      {
+        "id": "os",
+        "type": "int",
+        "defval": 50,
+        "title": "OS"
+      },
+      {
+        "id": "rsi_length_2",
+        "type": "int",
+        "defval": 26,
+        "title": "RSI LENGTH"
+      },
+      {
+        "id": "rsi_length_3",
+        "type": "int",
+        "defval": 12,
+        "title": "RSI LENGTH"
+      },
+      {
+        "id": "rsi_length_4",
+        "type": "int",
+        "defval": 9,
+        "title": "RSI LENGTH"
+      },
+      {
+        "id": "sma_length",
+        "type": "int",
+        "defval": 20,
+        "title": "SMA LENGTH"
+      }
+    ],
+    "defaultInputs": {
+      "ema_length": 200,
+      "rsi_length": 14,
+      "ob": 50,
+      "os": 50,
+      "rsi_length_2": 26,
+      "rsi_length_3": 12,
+      "rsi_length_4": 9,
+      "sma_length": 20
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "Plot",
+        "color": "#4CAF50",
+        "lineWidth": 2
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "btc-intraday-spot": {
+    "family": "script",
+    "name": "BTC Intraday Advanced Spot PRO V6",
+    "author": "rogernina",
+    "title": "BTC Intraday Advanced Spot PRO V6",
+    "shortTitle": "BTC Intraday Advanced Spot PRO V6",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "ema_rapide",
+        "type": "int",
+        "defval": 21,
+        "title": "EMA Rapide"
+      },
+      {
+        "id": "ema_lente",
+        "type": "int",
+        "defval": 50,
+        "title": "EMA Lente"
+      },
+      {
+        "id": "rsi_length",
+        "type": "int",
+        "defval": 14,
+        "title": "RSI Length"
+      },
+      {
+        "id": "rsi_seuil_buy",
+        "type": "int",
+        "defval": 55,
+        "title": "RSI Seuil Buy"
+      },
+      {
+        "id": "rsi_seuil_sell",
+        "type": "int",
+        "defval": 45,
+        "title": "RSI Seuil Sell"
+      },
+      {
+        "id": "stop_loss",
+        "type": "float",
+        "defval": 0.5,
+        "title": "Stop Loss %"
+      },
+      {
+        "id": "take_profit_1",
+        "type": "float",
+        "defval": 0.7,
+        "title": "Take Profit 1 %"
+      },
+      {
+        "id": "take_profit_2",
+        "type": "float",
+        "defval": 1.5,
+        "title": "Take Profit 2 %"
+      },
+      {
+        "id": "activer_break_even",
+        "type": "bool",
+        "defval": true,
+        "title": "Activer Break Even"
+      }
+    ],
+    "defaultInputs": {
+      "ema_rapide": 21,
+      "ema_lente": 50,
+      "rsi_length": 14,
+      "rsi_seuil_buy": 55,
+      "rsi_seuil_sell": 45,
+      "stop_loss": 0.5,
+      "take_profit_1": 0.7,
+      "take_profit_2": 1.5,
+      "activer_break_even": true
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": true,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "EMA 21",
+        "color": "#FF9800"
+      },
+      {
+        "id": "plot1",
+        "title": "EMA 50",
+        "color": "#2962FF"
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [
+      {
+        "id": "shape0",
+        "kind": "shape",
+        "title": "Signal BUY",
+        "style": "labelup",
+        "location": "belowbar",
+        "color": "#4CAF50",
+        "text": "BUY"
+      },
+      {
+        "id": "shape1",
+        "kind": "shape",
+        "title": "Signal SELL",
+        "style": "labeldown",
+        "location": "abovebar",
+        "color": "#F23645",
+        "text": "SELL"
+      }
+    ],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "omega-pivot": {
+    "family": "script",
+    "name": "Pivot Strategy [OmegaTools]",
+    "author": "OmegaTools",
+    "title": "Pivot Strategy [OmegaTools]",
+    "shortTitle": "Pivot Strategy [OmegaTools]",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "type",
+        "type": "string",
+        "defval": "Woodie",
+        "title": "Type",
+        "options": [
+          "Traditional",
+          "Fibonacci",
+          "Woodie",
+          "Classic",
+          "Camarilla"
+        ]
+      },
+      {
+        "id": "reset",
+        "type": "timeframe",
+        "defval": "1D",
+        "title": "Reset"
+      },
+      {
+        "id": "entry",
+        "type": "string",
+        "defval": "M",
+        "title": "Entry",
+        "options": [
+          "M",
+          "SR1",
+          "SR2",
+          "SR3"
+        ],
+        "group": "Strategy",
+        "inline": "entry"
+      },
+      {
+        "id": "input_string",
+        "type": "string",
+        "defval": "TF",
+        "title": "",
+        "options": [
+          "TF",
+          "MR"
+        ],
+        "group": "Strategy",
+        "inline": "entry"
+      },
+      {
+        "id": "stop_loss",
+        "type": "string",
+        "defval": "SR1",
+        "title": "Stop Loss",
+        "options": [
+          "None",
+          "M",
+          "SR1",
+          "SR2",
+          "SR3"
+        ],
+        "group": "Strategy"
+      },
+      {
+        "id": "take_profit",
+        "type": "string",
+        "defval": "SR3",
+        "title": "Take Profit",
+        "options": [
+          "None",
+          "M",
+          "SR1",
+          "SR2",
+          "SR3"
+        ],
+        "group": "Strategy"
+      },
+      {
+        "id": "max_trades_per_day",
+        "type": "int",
+        "defval": 1,
+        "title": "Max trades per day",
+        "group": "Strategy"
+      },
+      {
+        "id": "colors",
+        "type": "color",
+        "defval": "#2962ff",
+        "title": "Colors",
+        "inline": "col"
+      },
+      {
+        "id": "input_color",
+        "type": "color",
+        "defval": "#e91e63",
+        "title": "",
+        "inline": "col"
+      }
+    ],
+    "defaultInputs": {
+      "type": "Woodie",
+      "reset": "1D",
+      "entry": "M",
+      "input_string": "TF",
+      "stop_loss": "SR1",
+      "take_profit": "SR3",
+      "max_trades_per_day": 1,
+      "colors": "#2962ff",
+      "input_color": "#e91e63"
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": true
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "Pivot M",
+        "color": "rgb(137, 64, 177)",
+        "lineWidth": 1,
+        "style": "linebr",
+        "display": "pane"
+      },
+      {
+        "id": "plot1",
+        "title": "Pivot R1",
+        "color": "#e91e63",
+        "lineWidth": 1,
+        "style": "linebr",
+        "display": "pane"
+      },
+      {
+        "id": "plot2",
+        "title": "Pivot S1",
+        "color": "#2962ff",
+        "lineWidth": 1,
+        "style": "linebr",
+        "display": "pane"
+      },
+      {
+        "id": "plot3",
+        "title": "Pivot R2",
+        "color": "#e91e63",
+        "lineWidth": 1,
+        "style": "linebr",
+        "display": "pane"
+      },
+      {
+        "id": "plot4",
+        "title": "Pivot S2",
+        "color": "#2962ff",
+        "lineWidth": 1,
+        "style": "linebr",
+        "display": "pane"
+      },
+      {
+        "id": "plot5",
+        "title": "Pivot R3",
+        "color": "#e91e63",
+        "lineWidth": 1,
+        "style": "linebr",
+        "display": "pane"
+      },
+      {
+        "id": "plot6",
+        "title": "Pivot S3",
+        "color": "#2962ff",
+        "lineWidth": 1,
+        "style": "linebr",
+        "display": "pane"
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "fibonacci-cloud": {
+    "family": "script",
+    "name": "Fibonacci Cloud | Multi-Timeframe Fibonacci Scanner",
+    "author": "blitz_locked",
+    "title": "Fib Confluence Scanner",
+    "shortTitle": "Fib Confluence Scanner",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "lookback_a_short",
+        "type": "int",
+        "defval": 20,
+        "title": "Lookback A (short)",
+        "min": 2,
+        "group": "Fibonacci Lookbacks"
+      },
+      {
+        "id": "lookback_b_medium",
+        "type": "int",
+        "defval": 50,
+        "title": "Lookback B (medium)",
+        "min": 2,
+        "group": "Fibonacci Lookbacks"
+      },
+      {
+        "id": "lookback_c_long",
+        "type": "int",
+        "defval": 100,
+        "title": "Lookback C (long)",
+        "min": 2,
+        "group": "Fibonacci Lookbacks"
+      },
+      {
+        "id": "confluence_tolerance",
+        "type": "float",
+        "defval": 0.5,
+        "title": "Confluence Tolerance (%)",
+        "min": 0.01,
+        "step": 0.01,
+        "group": "Confluence Settings"
+      },
+      {
+        "id": "minimum_confluent_levels",
+        "type": "int",
+        "defval": 1,
+        "title": "Minimum Confluent Levels",
+        "min": 1,
+        "max": 15,
+        "group": "Confluence Settings"
+      },
+      {
+        "id": "use_ema_trend_filter",
+        "type": "bool",
+        "defval": true,
+        "title": "Use EMA Trend Filter",
+        "group": "Trend Filter"
+      },
+      {
+        "id": "trend_ema_length",
+        "type": "int",
+        "defval": 50,
+        "title": "Trend EMA Length",
+        "min": 1,
+        "group": "Trend Filter"
+      },
+      {
+        "id": "use_rsi_momentum_filter",
+        "type": "bool",
+        "defval": false,
+        "title": "Use RSI Momentum Filter",
+        "group": "RSI Filter"
+      },
+      {
+        "id": "rsi_length",
+        "type": "int",
+        "defval": 14,
+        "title": "RSI Length",
+        "min": 1,
+        "group": "RSI Filter"
+      },
+      {
+        "id": "rsi_min_for_longs",
+        "type": "int",
+        "defval": 45,
+        "title": "RSI Min for Longs",
+        "min": 0,
+        "max": 100,
+        "group": "RSI Filter"
+      },
+      {
+        "id": "rsi_max_for_shorts",
+        "type": "int",
+        "defval": 55,
+        "title": "RSI Max for Shorts",
+        "min": 0,
+        "max": 100,
+        "group": "RSI Filter"
+      },
+      {
+        "id": "trade_direction",
+        "type": "string",
+        "defval": "Both",
+        "title": "Trade Direction",
+        "options": [
+          "Both",
+          "Long Only",
+          "Short Only"
+        ],
+        "group": "Trade Management"
+      },
+      {
+        "id": "stop_loss",
+        "type": "float",
+        "defval": 1.5,
+        "title": "Stop Loss (%)",
+        "min": 0.1,
+        "step": 0.1,
+        "group": "Trade Management"
+      },
+      {
+        "id": "take_profit_r_r",
+        "type": "float",
+        "defval": 2,
+        "title": "Take Profit R:R",
+        "min": 0.1,
+        "step": 0.1,
+        "group": "Trade Management"
+      },
+      {
+        "id": "only_one_position_at_a_time",
+        "type": "bool",
+        "defval": true,
+        "title": "Only One Position At A Time",
+        "group": "Trade Management"
+      },
+      {
+        "id": "confluence_background",
+        "type": "bool",
+        "defval": true,
+        "title": "Confluence background",
+        "group": "Display"
+      },
+      {
+        "id": "entry_markers",
+        "type": "bool",
+        "defval": true,
+        "title": "Entry markers",
+        "group": "Display"
+      },
+      {
+        "id": "alert_open_long",
+        "type": "string",
+        "defval": "Open Long",
+        "title": "Alert: Open Long",
+        "group": "Alerts"
+      },
+      {
+        "id": "alert_open_short",
+        "type": "string",
+        "defval": "Open Short",
+        "title": "Alert: Open Short",
+        "group": "Alerts"
+      },
+      {
+        "id": "alert_close_long",
+        "type": "string",
+        "defval": "Close Long",
+        "title": "Alert: Close Long",
+        "group": "Alerts"
+      },
+      {
+        "id": "alert_close_short",
+        "type": "string",
+        "defval": "Close Short",
+        "title": "Alert: Close Short",
+        "group": "Alerts"
+      }
+    ],
+    "defaultInputs": {
+      "lookback_a_short": 20,
+      "lookback_b_medium": 50,
+      "lookback_c_long": 100,
+      "confluence_tolerance": 0.5,
+      "minimum_confluent_levels": 1,
+      "use_ema_trend_filter": true,
+      "trend_ema_length": 50,
+      "use_rsi_momentum_filter": false,
+      "rsi_length": 14,
+      "rsi_min_for_longs": 45,
+      "rsi_max_for_shorts": 55,
+      "trade_direction": "Both",
+      "stop_loss": 1.5,
+      "take_profit_r_r": 2,
+      "only_one_position_at_a_time": true,
+      "confluence_background": true,
+      "entry_markers": true,
+      "alert_open_long": "Open Long",
+      "alert_open_short": "Open Short",
+      "alert_close_long": "Close Long",
+      "alert_close_short": "Close Short"
+    },
+    "properties": {
+      "initialCapital": 10000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0.05,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "Trend EMA",
+        "color": "rgba(120, 123, 134, 0.6)",
+        "lineWidth": 1
+      },
+      {
+        "id": "plot1",
+        "title": "Fib 0.5 (medium)",
+        "color": "#2962FF",
+        "lineWidth": 2
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [
+      {
+        "id": "fill0",
+        "plot1": "plot1",
+        "plot2": "plot0",
+        "title": "Trend fill"
+      }
+    ],
+    "shapeConfig": [
+      {
+        "id": "shape0",
+        "kind": "shape",
+        "title": "Long",
+        "style": "triangleup",
+        "location": "belowbar",
+        "color": "rgb(38, 166, 154)",
+        "size": "small"
+      },
+      {
+        "id": "shape1",
+        "kind": "shape",
+        "title": "Short",
+        "style": "triangledown",
+        "location": "abovebar",
+        "color": "rgb(239, 83, 80)",
+        "size": "small"
+      }
+    ],
+    "barColorConfig": [
+      {
+        "id": "bgcolor0",
+        "kind": "bgcolor",
+        "title": "Confluence background",
+        "outputIndex": 2
+      }
+    ],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "ema-ma-crossover": {
+    "family": "script",
+    "name": "EMA & MA Crossover Strategy",
+    "author": "HPotter",
+    "title": "EMA & MA Crossover Strategy",
+    "shortTitle": "EMA&MA",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "lengthma",
+        "type": "int",
+        "defval": 10,
+        "title": "LengthMA",
+        "min": 1
+      },
+      {
+        "id": "lengthema",
+        "type": "int",
+        "defval": 10,
+        "title": "LengthEMA",
+        "min": 1
+      }
+    ],
+    "defaultInputs": {
+      "lengthma": 10,
+      "lengthema": 10
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "MA",
+        "color": "#F23645"
+      },
+      {
+        "id": "plot1",
+        "title": "EMA",
+        "color": "#2962FF"
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [
+      {
+        "id": "barcolor0",
+        "kind": "barcolor",
+        "title": "Bar Color",
+        "outputIndex": 0
+      }
+    ],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "pivot-points": {
+    "family": "script",
+    "name": "Pivot Points Strategy",
+    "author": "llbot",
+    "title": "Pivot Points Strategy",
+    "shortTitle": "Pivot Points Strategy",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "type",
+        "type": "string",
+        "defval": "Traditional",
+        "title": "Type",
+        "options": [
+          "Traditional",
+          "Fibonacci",
+          "Woodie",
+          "Classic",
+          "DM",
+          "Camarilla"
+        ]
+      },
+      {
+        "id": "timeframe",
+        "type": "timeframe",
+        "defval": "W",
+        "title": "Timeframe"
+      }
+    ],
+    "defaultInputs": {
+      "type": "Traditional",
+      "timeframe": "W"
+    },
+    "properties": {
+      "initialCapital": 10000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 18,
+      "pyramiding": 5,
+      "commissionType": "percent",
+      "commissionValue": 0.1,
+      "slippage": 3,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": true
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "Average Price",
+        "color": "#787B86",
+        "lineWidth": 1,
+        "style": "circles"
+      },
+      {
+        "id": "plot1",
+        "title": "P",
+        "color": "#FFFFFF",
+        "lineWidth": 1,
+        "style": "circles"
+      },
+      {
+        "id": "plot2",
+        "title": "R1",
+        "color": "#F23645",
+        "lineWidth": 1,
+        "style": "circles"
+      },
+      {
+        "id": "plot3",
+        "title": "S1",
+        "color": "#089981",
+        "lineWidth": 1,
+        "style": "circles"
+      },
+      {
+        "id": "plot4",
+        "title": "R2",
+        "color": "#F23645",
+        "lineWidth": 1,
+        "style": "circles"
+      },
+      {
+        "id": "plot5",
+        "title": "S2",
+        "color": "#089981",
+        "lineWidth": 1,
+        "style": "circles"
+      },
+      {
+        "id": "plot6",
+        "title": "R3",
+        "color": "#F23645",
+        "lineWidth": 1,
+        "style": "circles"
+      },
+      {
+        "id": "plot7",
+        "title": "S3",
+        "color": "#089981",
+        "lineWidth": 1,
+        "style": "circles"
+      },
+      {
+        "id": "plot8",
+        "title": "R4",
+        "color": "#F23645",
+        "lineWidth": 1,
+        "style": "circles"
+      },
+      {
+        "id": "plot9",
+        "title": "S4",
+        "color": "#089981",
+        "lineWidth": 1,
+        "style": "circles"
+      },
+      {
+        "id": "plot10",
+        "title": "R5",
+        "color": "#F23645",
+        "lineWidth": 1,
+        "style": "circles"
+      },
+      {
+        "id": "plot11",
+        "title": "S5",
+        "color": "#089981",
+        "lineWidth": 1,
+        "style": "circles"
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "four-wma-tp-sl": {
+    "family": "script",
+    "name": "Four WMA Strategy with TP and SL",
+    "author": "rosedenvy",
+    "title": "Four MA Strategy with TP and SL",
+    "shortTitle": "4MA TP/SL",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "long_ma1",
+        "type": "int",
+        "defval": 10,
+        "title": "Long MA1"
+      },
+      {
+        "id": "long_ma2",
+        "type": "int",
+        "defval": 20,
+        "title": "Long MA2"
+      },
+      {
+        "id": "short_ma1",
+        "type": "int",
+        "defval": 30,
+        "title": "Short MA1"
+      },
+      {
+        "id": "short_ma2",
+        "type": "int",
+        "defval": 40,
+        "title": "Short MA2"
+      },
+      {
+        "id": "moving_average_type",
+        "type": "string",
+        "defval": "WMA",
+        "title": "Moving Average Type",
+        "options": [
+          "SMA",
+          "EMA",
+          "WMA",
+          "VWMA",
+          "RMA"
+        ]
+      },
+      {
+        "id": "enable_tp_and_sl",
+        "type": "bool",
+        "defval": true,
+        "title": "Enable TP and SL"
+      },
+      {
+        "id": "take_profit",
+        "type": "float",
+        "defval": 1,
+        "title": "Take Profit %"
+      },
+      {
+        "id": "stop_loss",
+        "type": "float",
+        "defval": 1,
+        "title": "Stop Loss %"
+      },
+      {
+        "id": "trade_direction",
+        "type": "string",
+        "defval": "Both",
+        "title": "Trade Direction",
+        "options": [
+          "Long Only",
+          "Short Only",
+          "Both"
+        ]
+      },
+      {
+        "id": "enable_alternate_exit_condition",
+        "type": "bool",
+        "defval": false,
+        "title": "Enable Alternate Exit Condition"
+      },
+      {
+        "id": "ma_for_alternate_exit",
+        "type": "string",
+        "defval": "Long MA1",
+        "title": "MA for Alternate Exit",
+        "options": [
+          "Long MA1",
+          "Long MA2",
+          "Short MA1",
+          "Short MA2"
+        ]
+      }
+    ],
+    "defaultInputs": {
+      "long_ma1": 10,
+      "long_ma2": 20,
+      "short_ma1": 30,
+      "short_ma2": 40,
+      "moving_average_type": "WMA",
+      "enable_tp_and_sl": true,
+      "take_profit": 1,
+      "stop_loss": 1,
+      "trade_direction": "Both",
+      "enable_alternate_exit_condition": false,
+      "ma_for_alternate_exit": "Long MA1"
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "Long MA1",
+        "color": "#2962FF"
+      },
+      {
+        "id": "plot1",
+        "title": "Long MA2",
+        "color": "#FF9800"
+      },
+      {
+        "id": "plot2",
+        "title": "Short MA1",
+        "color": "#F23645"
+      },
+      {
+        "id": "plot3",
+        "title": "Short MA2",
+        "color": "#9C27B0"
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "kwan-nrp": {
+    "family": "script",
+    "name": "Kwan NRP Backtest",
+    "author": "HPotter",
+    "title": "Kwan NRP Backtest",
+    "shortTitle": "KNRP",
+    "overlay": false,
+    "inputConfig": [
+      {
+        "id": "length_momentum",
+        "type": "int",
+        "defval": 9,
+        "title": "Length_Momentum",
+        "min": 1
+      },
+      {
+        "id": "length_rsi",
+        "type": "int",
+        "defval": 9,
+        "title": "Length_RSI",
+        "min": 1
+      },
+      {
+        "id": "length_stoch",
+        "type": "int",
+        "defval": 9,
+        "title": "Length_Stoch",
+        "min": 1
+      },
+      {
+        "id": "length_nrp",
+        "type": "int",
+        "defval": 21,
+        "title": "Length_NRP",
+        "min": 1
+      },
+      {
+        "id": "trade_reverse",
+        "type": "bool",
+        "defval": false,
+        "title": "Trade reverse"
+      }
+    ],
+    "defaultInputs": {
+      "length_momentum": 9,
+      "length_rsi": 9,
+      "length_stoch": 9,
+      "length_nrp": 21,
+      "trade_reverse": false
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "RMI",
+        "color": "#2962FF"
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [
+      {
+        "id": "barcolor0",
+        "kind": "barcolor",
+        "title": "Bar Color",
+        "outputIndex": 0
+      }
+    ],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "futures-hours-rsi": {
+    "family": "script",
+    "name": "Futures Trading Hours RSI Strategy",
+    "author": "TheFuturesPlaybook",
+    "title": "Futures Trading Hours RSI Strategy",
+    "shortTitle": "Futures Trading Hours RSI Strategy",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "rsi_length",
+        "type": "int",
+        "defval": 14,
+        "title": "RSI Length"
+      },
+      {
+        "id": "rsi_oversold_level",
+        "type": "int",
+        "defval": 30,
+        "title": "RSI Oversold Level"
+      },
+      {
+        "id": "rsi_overbought_level",
+        "type": "int",
+        "defval": 70,
+        "title": "RSI Overbought Level"
+      }
+    ],
+    "defaultInputs": {
+      "rsi_length": 14,
+      "rsi_oversold_level": 30,
+      "rsi_overbought_level": 70
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [
+      {
+        "id": "bgcolor0",
+        "kind": "bgcolor",
+        "title": "Long Position Shading",
+        "outputIndex": 0
+      },
+      {
+        "id": "bgcolor1",
+        "kind": "bgcolor",
+        "title": "Short Position Shading",
+        "outputIndex": 0
+      }
+    ],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "mean-reversion-vf": {
+    "family": "script",
+    "name": "Mean Reversion V-F",
+    "author": "fullmax",
+    "title": "Mean Reversion V-F",
+    "shortTitle": "Mean Reversion V-F",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "webhook_for_buy",
+        "type": "string",
+        "defval": "",
+        "title": "webhook for buy"
+      },
+      {
+        "id": "webhook_for_exit_buy",
+        "type": "string",
+        "defval": "",
+        "title": "webhook for exit buy"
+      },
+      {
+        "id": "use_for_stocks_how_many_stocks_in_units_level",
+        "type": "bool",
+        "defval": false,
+        "title": "Use for Stocks- how many Stocks in units level"
+      },
+      {
+        "id": "plot_dynamic_level",
+        "type": "bool",
+        "defval": false,
+        "title": "Plot Dynamic level"
+      },
+      {
+        "id": "deviation_increment",
+        "type": "float",
+        "defval": 1.3,
+        "title": "Deviation Increment (%)",
+        "min": 0.01,
+        "max": 100,
+        "step": 0.1
+      },
+      {
+        "id": "deviation_increment1",
+        "type": "float",
+        "defval": 7.5,
+        "title": "Deviation Increment1 (%)",
+        "min": 0.01,
+        "max": 100,
+        "step": 0.1
+      },
+      {
+        "id": "deviation_increment2",
+        "type": "float",
+        "defval": 13.3,
+        "title": "Deviation Increment2 (%)",
+        "min": 0.01,
+        "max": 100,
+        "step": 0.1
+      },
+      {
+        "id": "deviation_increment3",
+        "type": "float",
+        "defval": 21.1,
+        "title": "Deviation Increment3 (%)",
+        "min": 0.01,
+        "max": 100,
+        "step": 0.1
+      },
+      {
+        "id": "deviation_increment4",
+        "type": "float",
+        "defval": 33.7,
+        "title": "Deviation Increment4 (%)",
+        "min": 0.01,
+        "max": 100,
+        "step": 0.1
+      },
+      {
+        "id": "level_1_units_in_cash",
+        "type": "float",
+        "defval": 50,
+        "title": "Level 1 (units in cash)",
+        "max": 10000
+      },
+      {
+        "id": "level_2_units_in_cash",
+        "type": "float",
+        "defval": 100,
+        "title": "Level 2 (units in cash)",
+        "max": 10000
+      },
+      {
+        "id": "level_3_units_in_cash",
+        "type": "float",
+        "defval": 200,
+        "title": "Level 3 (units in cash)",
+        "max": 10000
+      },
+      {
+        "id": "level_4_units_in_cash",
+        "type": "float",
+        "defval": 400,
+        "title": "Level 4 (units in cash)",
+        "max": 10000
+      },
+      {
+        "id": "level_5_units_in_cash",
+        "type": "float",
+        "defval": 600,
+        "title": "Level 5 (units in cash)",
+        "max": 10000
+      },
+      {
+        "id": "ma_type",
+        "type": "string",
+        "defval": "WMA",
+        "title": "MA type",
+        "options": [
+          "WMA",
+          "SMA",
+          "RMA",
+          "EMA",
+          "HMA"
+        ]
+      },
+      {
+        "id": "ma_length",
+        "type": "int",
+        "defval": 20,
+        "title": "MA length",
+        "min": 2
+      },
+      {
+        "id": "target_take_profit",
+        "type": "float",
+        "defval": 1.67,
+        "title": "Target Take Profit (%)",
+        "min": 0,
+        "step": 0.01
+      },
+      {
+        "id": "enable_trailing",
+        "type": "bool",
+        "defval": false,
+        "title": "Enable Trailing",
+        "tooltip": "Enable or disable the trailing for take profit. WARNING! This feature will repaint. Make sure you use it with \"Bar Magnifier\" and \"Deep Backtesting\" for realistic backtest results"
+      },
+      {
+        "id": "trailing_distance",
+        "type": "float",
+        "defval": 1,
+        "title": "  Trailing Distance %",
+        "min": 0.01,
+        "max": 100,
+        "step": 0.01,
+        "tooltip": "The distance as a percentage of the take profit price to keep from the high price after the target is reached when trailing."
+      },
+      {
+        "id": "input_color",
+        "type": "color",
+        "defval": "#2962FF"
+      }
+    ],
+    "defaultInputs": {
+      "webhook_for_buy": "",
+      "webhook_for_exit_buy": "",
+      "use_for_stocks_how_many_stocks_in_units_level": false,
+      "plot_dynamic_level": false,
+      "deviation_increment": 1.3,
+      "deviation_increment1": 7.5,
+      "deviation_increment2": 13.3,
+      "deviation_increment3": 21.1,
+      "deviation_increment4": 33.7,
+      "level_1_units_in_cash": 50,
+      "level_2_units_in_cash": 100,
+      "level_3_units_in_cash": 200,
+      "level_4_units_in_cash": 400,
+      "level_5_units_in_cash": 600,
+      "ma_type": "WMA",
+      "ma_length": 20,
+      "target_take_profit": 1.67,
+      "enable_trailing": false,
+      "trailing_distance": 1,
+      "input_color": "#2962FF"
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "Plot",
+        "color": "#4CAF50",
+        "lineWidth": 2,
+        "style": "linebr"
+      },
+      {
+        "id": "plot1",
+        "title": "Plot",
+        "color": "#363A45",
+        "lineWidth": 2,
+        "style": "linebr"
+      },
+      {
+        "id": "plot2",
+        "title": "Plot",
+        "color": "rgb(242, 54, 69)",
+        "lineWidth": 3
+      },
+      {
+        "id": "plot3",
+        "title": "Plot",
+        "color": "rgb(242, 54, 69)",
+        "lineWidth": 1
+      },
+      {
+        "id": "plot4",
+        "title": "Plot",
+        "color": "rgb(54, 58, 69)",
+        "lineWidth": 1
+      },
+      {
+        "id": "plot5",
+        "title": "Plot",
+        "color": "rgb(54, 58, 69)",
+        "lineWidth": 1
+      },
+      {
+        "id": "plot6",
+        "title": "Plot",
+        "color": "rgb(54, 58, 69)",
+        "lineWidth": 1
+      },
+      {
+        "id": "plot7",
+        "title": "Plot",
+        "color": "rgb(54, 58, 69)",
+        "lineWidth": 1
+      },
+      {
+        "id": "plot8",
+        "title": "Long 2 SLayer",
+        "color": "#2962FF",
+        "style": "linebr"
+      },
+      {
+        "id": "plot9",
+        "title": "Long 3 SLayer",
+        "color": "#2962FF",
+        "style": "linebr"
+      },
+      {
+        "id": "plot10",
+        "title": "Long 4 SLayer",
+        "color": "#2962FF",
+        "style": "linebr"
+      },
+      {
+        "id": "plot11",
+        "title": "Long 5 SLayer",
+        "color": "#2962FF",
+        "style": "linebr"
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [
+      {
+        "id": "fill0",
+        "plot1": "plot2",
+        "plot2": "plot3",
+        "color": "rgba(120, 123, 134, 0.5)",
+        "title": "Plots Background"
+      },
+      {
+        "id": "fill1",
+        "plot1": "plot3",
+        "plot2": "plot4",
+        "color": "rgba(255, 152, 0, 0.09999999999999998)",
+        "title": "Plots Background"
+      },
+      {
+        "id": "fill2",
+        "plot1": "plot4",
+        "plot2": "plot5",
+        "color": "rgba(255, 152, 0, 0.30000000000000004)",
+        "title": "Plots Background"
+      },
+      {
+        "id": "fill3",
+        "plot1": "plot5",
+        "plot2": "plot6",
+        "color": "rgba(255, 152, 0, 0.5)",
+        "title": "Plots Background"
+      },
+      {
+        "id": "fill4",
+        "plot1": "plot6",
+        "plot2": "plot7",
+        "color": "rgba(255, 152, 0, 0.7)",
+        "title": "Plots Background"
+      },
+      {
+        "id": "fill5",
+        "plot1": "plot8",
+        "plot2": "plot9",
+        "color": "rgba(41, 98, 255, 0.09999999999999998)",
+        "title": "Plots Background"
+      },
+      {
+        "id": "fill6",
+        "plot1": "plot9",
+        "plot2": "plot10",
+        "color": "rgba(41, 98, 255, 0.19999999999999996)",
+        "title": "Plots Background"
+      },
+      {
+        "id": "fill7",
+        "plot1": "plot10",
+        "plot2": "plot11",
+        "color": "rgba(41, 98, 255, 0.30000000000000004)",
+        "title": "Plots Background"
+      }
+    ],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "tomukas-scale-in": {
+    "family": "script",
+    "name": "Tomukas Scale-In V2",
+    "author": "Tomukasss",
+    "title": "Tomukas Scale-In V2",
+    "shortTitle": "Tomukas Scale-In V2",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "sweep_lookback",
+        "type": "int",
+        "defval": 20,
+        "title": "Sweep Lookback"
+      },
+      {
+        "id": "entry_1",
+        "type": "float",
+        "defval": 10,
+        "title": "Entry 1"
+      },
+      {
+        "id": "entry_2",
+        "type": "float",
+        "defval": 10,
+        "title": "Entry 2"
+      },
+      {
+        "id": "entry_3",
+        "type": "float",
+        "defval": 20,
+        "title": "Entry 3"
+      },
+      {
+        "id": "entry_4",
+        "type": "float",
+        "defval": 40,
+        "title": "Entry 4"
+      },
+      {
+        "id": "entry_5",
+        "type": "float",
+        "defval": 80,
+        "title": "Entry 5"
+      },
+      {
+        "id": "atr_length",
+        "type": "int",
+        "defval": 14,
+        "title": "ATR Length"
+      },
+      {
+        "id": "tp_atr_multiplier",
+        "type": "float",
+        "defval": 1.5,
+        "title": "TP ATR Multiplier"
+      }
+    ],
+    "defaultInputs": {
+      "sweep_lookback": 20,
+      "entry_1": 10,
+      "entry_2": 10,
+      "entry_3": 20,
+      "entry_4": 40,
+      "entry_5": 80,
+      "atr_length": 14,
+      "tp_atr_multiplier": 1.5
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 5,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": true,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "EMA100",
+        "color": "#FDD835"
+      },
+      {
+        "id": "plot1",
+        "title": "EMA200",
+        "color": "#FF9800",
+        "lineWidth": 2
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [
+      {
+        "id": "shape0",
+        "kind": "shape",
+        "title": "BUY",
+        "style": "triangleup",
+        "location": "belowbar",
+        "color": "#00E676",
+        "size": "small"
+      },
+      {
+        "id": "shape1",
+        "kind": "shape",
+        "title": "SELL",
+        "style": "triangledown",
+        "location": "abovebar",
+        "color": "#F23645",
+        "size": "small"
+      }
+    ],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "aurora-kama": {
+    "family": "script",
+    "name": "Aurora KAMA | KAMA Adaptive Trend Strategy",
+    "author": "blitz_locked",
+    "title": "Aurora KAMA Trend",
+    "shortTitle": "Aurora-KAMA",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "source",
+        "type": "source",
+        "defval": "close",
+        "title": "Source",
+        "group": "KAMA Settings"
+      },
+      {
+        "id": "efficiency_ratio_length",
+        "type": "int",
+        "defval": 10,
+        "title": "Efficiency Ratio Length",
+        "min": 2,
+        "group": "KAMA Settings"
+      },
+      {
+        "id": "fast_ema_length",
+        "type": "int",
+        "defval": 2,
+        "title": "Fast EMA Length",
+        "min": 1,
+        "group": "KAMA Settings"
+      },
+      {
+        "id": "slow_ema_length",
+        "type": "int",
+        "defval": 30,
+        "title": "Slow EMA Length",
+        "min": 1,
+        "group": "KAMA Settings"
+      },
+      {
+        "id": "kama_rising_persistence_bars",
+        "type": "int",
+        "defval": 3,
+        "title": "KAMA Rising Persistence (bars)",
+        "min": 1,
+        "group": "Trend Confirmation"
+      },
+      {
+        "id": "kama_falling_persistence_bars",
+        "type": "int",
+        "defval": 3,
+        "title": "KAMA Falling Persistence (bars)",
+        "min": 1,
+        "group": "Trend Confirmation"
+      },
+      {
+        "id": "use_long_term_trend_filter",
+        "type": "bool",
+        "defval": true,
+        "title": "Use Long-Term Trend Filter",
+        "group": "Trend Confirmation"
+      },
+      {
+        "id": "trend_filter_sma_length",
+        "type": "int",
+        "defval": 200,
+        "title": "Trend Filter SMA Length",
+        "group": "Trend Confirmation"
+      },
+      {
+        "id": "trade_direction",
+        "type": "string",
+        "defval": "Long and Short",
+        "title": "Trade Direction",
+        "options": [
+          "Long",
+          "Short",
+          "Long and Short"
+        ],
+        "group": "Trade Management"
+      },
+      {
+        "id": "minimum_bars_between_entries",
+        "type": "int",
+        "defval": 5,
+        "title": "Minimum Bars Between Entries",
+        "min": 0,
+        "group": "Trade Management"
+      },
+      {
+        "id": "use_fixed_stop_loss",
+        "type": "bool",
+        "defval": true,
+        "title": "Use Fixed Stop Loss %",
+        "group": "Risk Management"
+      },
+      {
+        "id": "stop_loss",
+        "type": "float",
+        "defval": 4,
+        "title": "Stop Loss %",
+        "min": 0.1,
+        "group": "Risk Management"
+      },
+      {
+        "id": "use_delayed_trailing_stop",
+        "type": "bool",
+        "defval": true,
+        "title": "Use Delayed Trailing Stop",
+        "group": "Risk Management"
+      },
+      {
+        "id": "trailing_stop",
+        "type": "float",
+        "defval": 6,
+        "title": "Trailing Stop %",
+        "min": 0.1,
+        "group": "Risk Management"
+      },
+      {
+        "id": "delay_trailing_by_n_bars",
+        "type": "int",
+        "defval": 5,
+        "title": "Delay Trailing by N Bars",
+        "min": 0,
+        "group": "Risk Management"
+      }
+    ],
+    "defaultInputs": {
+      "source": "close",
+      "efficiency_ratio_length": 10,
+      "fast_ema_length": 2,
+      "slow_ema_length": 30,
+      "kama_rising_persistence_bars": 3,
+      "kama_falling_persistence_bars": 3,
+      "use_long_term_trend_filter": true,
+      "trend_filter_sma_length": 200,
+      "trade_direction": "Long and Short",
+      "minimum_bars_between_entries": 5,
+      "use_fixed_stop_loss": true,
+      "stop_loss": 4,
+      "use_delayed_trailing_stop": true,
+      "trailing_stop": 6,
+      "delay_trailing_by_n_bars": 5
+    },
+    "properties": {
+      "initialCapital": 10000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 25,
+      "pyramiding": 1,
+      "commissionType": "percent",
+      "commissionValue": 0.05,
+      "slippage": 1,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "KAMA",
+        "color": "#2962FF",
+        "lineWidth": 2
+      },
+      {
+        "id": "plot1",
+        "title": "Close",
+        "color": "#2962FF",
+        "display": "none"
+      },
+      {
+        "id": "plot2",
+        "title": "SMA Glow Outer",
+        "color": "#2962FF",
+        "lineWidth": 6
+      },
+      {
+        "id": "plot3",
+        "title": "SMA Glow Mid",
+        "color": "#2962FF",
+        "lineWidth": 4
+      },
+      {
+        "id": "plot4",
+        "title": "SMA Glow Inner",
+        "color": "#2962FF",
+        "lineWidth": 2
+      },
+      {
+        "id": "plot5",
+        "title": "SMA Core",
+        "color": "#2962FF",
+        "lineWidth": 1
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [
+      {
+        "id": "fill0",
+        "plot1": "plot0",
+        "plot2": "plot1",
+        "title": "Bullish Glow"
+      },
+      {
+        "id": "fill1",
+        "plot1": "plot0",
+        "plot2": "plot1",
+        "title": "Bearish Glow"
+      }
+    ],
+    "shapeConfig": [
+      {
+        "id": "shape0",
+        "kind": "shape",
+        "title": "Buy",
+        "style": "triangleup",
+        "location": "belowbar",
+        "color": "#00e676",
+        "size": "tiny"
+      },
+      {
+        "id": "shape1",
+        "kind": "shape",
+        "title": "Sell",
+        "style": "triangledown",
+        "location": "abovebar",
+        "color": "#ff5252",
+        "size": "tiny"
+      },
+      {
+        "id": "shape2",
+        "kind": "shape",
+        "title": "Exit Long",
+        "style": "xcross",
+        "location": "abovebar",
+        "color": "rgba(120, 123, 134, 0.8)",
+        "size": "tiny"
+      },
+      {
+        "id": "shape3",
+        "kind": "shape",
+        "title": "Exit Short",
+        "style": "xcross",
+        "location": "belowbar",
+        "color": "rgba(120, 123, 134, 0.8)",
+        "size": "tiny"
+      }
+    ],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "hma-crossover-atr": {
+    "family": "script",
+    "name": "HMA Crossover + ATR + Curvature (Long & Short)",
+    "author": "emilio_sforza",
+    "title": "HMA Crossover + ATR + Curvature (Long & Short)",
+    "shortTitle": "HMA Crossover + ATR + Curvature (Long & Short)",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "fast_hma_period",
+        "type": "int",
+        "defval": 15,
+        "title": "Fast HMA Period"
+      },
+      {
+        "id": "slow_hma_period",
+        "type": "int",
+        "defval": 34,
+        "title": "Slow HMA Period"
+      },
+      {
+        "id": "atr_period",
+        "type": "int",
+        "defval": 14,
+        "title": "ATR Period"
+      },
+      {
+        "id": "risk_per_trade",
+        "type": "float",
+        "defval": 1,
+        "title": "Risk per Trade (%)",
+        "min": 0.1,
+        "max": 10
+      },
+      {
+        "id": "stop_loss_atr_multiplier",
+        "type": "float",
+        "defval": 1.5,
+        "title": "Stop Loss ATR Multiplier"
+      },
+      {
+        "id": "trailing_stop_atr_multiplier",
+        "type": "float",
+        "defval": 1,
+        "title": "Trailing Stop ATR Multiplier"
+      },
+      {
+        "id": "curvature_threshold_min_acceleration",
+        "type": "float",
+        "defval": 0,
+        "title": "Curvature Threshold (Min Acceleration)",
+        "step": 0.01
+      }
+    ],
+    "defaultInputs": {
+      "fast_hma_period": 15,
+      "slow_hma_period": 34,
+      "atr_period": 14,
+      "risk_per_trade": 1,
+      "stop_loss_atr_multiplier": 1.5,
+      "trailing_stop_atr_multiplier": 1,
+      "curvature_threshold_min_acceleration": 0
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "percent_of_equity",
+      "defaultQtyValue": 100,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 100,
+      "marginShort": 100,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [
+      {
+        "id": "shape0",
+        "kind": "shape",
+        "title": "Buy",
+        "style": "labelup",
+        "location": "belowbar",
+        "color": "#4CAF50",
+        "text": "BUY"
+      },
+      {
+        "id": "shape1",
+        "kind": "shape",
+        "title": "Sell",
+        "style": "labeldown",
+        "location": "abovebar",
+        "color": "#F23645",
+        "text": "SELL"
+      }
+    ],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  },
+  "chartart-bb-rsi": {
+    "family": "script",
+    "name": "Bollinger + RSI, Double Strategy (by ChartArt) v1.1",
+    "author": "ChartArt",
+    "title": "Bollinger + RSI, Double Strategy (by ChartArt) v1.1",
+    "shortTitle": "CA_-_RSI_Bol_Strat_1.1",
+    "overlay": true,
+    "inputConfig": [
+      {
+        "id": "rsi_period_length",
+        "type": "int",
+        "defval": 6,
+        "title": "RSI Period Length"
+      },
+      {
+        "id": "bollinger_period_length",
+        "type": "int",
+        "defval": 200,
+        "title": "Bollinger Period Length",
+        "min": 1
+      }
+    ],
+    "defaultInputs": {
+      "rsi_period_length": 6,
+      "bollinger_period_length": 200
+    },
+    "properties": {
+      "initialCapital": 100000,
+      "currency": "USD",
+      "defaultQtyType": "fixed",
+      "defaultQtyValue": 1,
+      "pyramiding": 0,
+      "commissionType": "percent",
+      "commissionValue": 0,
+      "slippage": 0,
+      "processOrdersOnClose": false,
+      "closeEntriesRule": "FIFO",
+      "marginLong": 0,
+      "marginShort": 0,
+      "fillLimitsTicks": 0,
+      "barMagnifier": false,
+      "calcOnOrderFills": false,
+      "calcOnEveryTick": false,
+      "calcOnEveryHistoryTick": false,
+      "fillOrdersOnStandardOhlc": false
+    },
+    "plotConfig": [
+      {
+        "id": "plot0",
+        "title": "Basis",
+        "color": "#2962FF"
+      },
+      {
+        "id": "plot1",
+        "title": "Upper",
+        "color": "#2962FF"
+      },
+      {
+        "id": "plot2",
+        "title": "Lower",
+        "color": "#2962FF"
+      }
+    ],
+    "hlineConfig": [],
+    "fillConfig": [],
+    "shapeConfig": [],
+    "barColorConfig": [],
+    "arrowConfig": [],
+    "candleConfig": [],
+    "drawingKinds": []
+  }
+}
