@@ -1,17 +1,17 @@
 # Getting a legacy script out
 
-OakScript JavaScript is no longer the runtime. Before the old engine is removed, export anything you
+OakScript JavaScript is no longer the runtime. The old editor worker and engine are removed. Export anything you
 want to keep. The app does not convert these scripts to Pine automatically.
 
 ## Stored legacy scripts
 
-1. Open the OakScript editor and open the script (Script menu > Open script…, or the study's
-   "Source code" action).
-2. Use Script menu > **Export** to save the source as a `.js` file, or select the whole source in the
-   editor and copy it to a file of your own.
+1. Open the Pine editor and open the script (Script menu > Open script…, or the study's "Source code" action).
+   A legacy script shows a read-only migration banner.
+2. Use the banner's **Export script…** link, or Script menu > **Export script…**, to save the source as a `.js`
+   file. You can also select the whole source in the editor and copy it to a file of your own.
 
-Stored scripts are kept in the app's local key-value store. Deleting a script, or removing the old
-engine, can leave no copy behind, so export before that happens.
+Stored scripts are kept in the app's local key-value store. Deleting a script, or removing the old engine, can
+leave no copy behind, so export before that happens.
 
 ## Built-in studies with a source
 

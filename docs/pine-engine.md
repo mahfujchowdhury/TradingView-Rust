@@ -152,13 +152,16 @@ and memory budgets and applies no web quotas.
 ## Legacy policy
 
 Legacy OakScript JavaScript is archived read-only: it can be shown and exported, but it is not the language of new
-or edited scripts and is never converted to Pine silently. The editor still needs its legacy paths while the
-migration finishes, but new work belongs in the Pine host.
+or edited scripts and is never converted to Pine silently. The OakScript worker, editor engine, profiler, transforms
+and strategy request plumbing are removed. A legacy script opens in the editor read-only with a migration banner
+that exports it; no app path executes it. The archived JavaScript strategy bodies remain only in the Vitest golden
+tests as the numeric oracle, and are not part of the app bundle.
 
 `oakscriptjs` remains in the dependency tree only because `lightweight-charts-indicators` imports it; the built-in
-indicator library is JavaScript and keeps its study worker. Plugin scripts declare their language (`lang`, Plugin
-API 13 in `plugins/PROTOCOL.md`): `"pine"` runs on this engine, and `"javascript"` is the legacy path. No new plugin
-or user-script surface should be added on the JavaScript engine.
+indicator library is JavaScript and keeps its study worker. `npm run check:oakscript` runs in CI and fails if
+`oakscriptjs` is removed while the library still needs it. Plugin scripts declare their language (`lang`, Plugin
+API 13 in `plugins/PROTOCOL.md`): `"pine"` runs on this engine, and `"javascript"` is the legacy read-only path. No
+new plugin or user-script surface should be added on the JavaScript engine.
 
 ## Testing
 
@@ -174,7 +177,7 @@ cd src-tauri && cargo test -p candlecraft-pine --test strategy_sources
 - `cargo test --workspace --lib` covers the crate boundary and `candlecraft_core::pine`: compile/run, diagnostics
   with positions, input overrides, JSON serialization without `bigint`, dataset caching and eviction, and a dataset
   run reusing uploaded bars.
-- `cargo test -p candlecraft-pine --test strategy_sources` embeds the same 15 `.pine` files the frontend bundles
+- `cargo test -p candlecraft-pine --test strategy_sources` embeds the same 50 `.pine` files the frontend bundles
   from `src/backtester/pine-scripts/` and asserts that each compiles, runs, and produces one finite equity sample
   per bar with a closed trade or an open position.
 - `npm test` covers the window adapters, including `src/window/pine/` mapping tests and the Strategy Tester report

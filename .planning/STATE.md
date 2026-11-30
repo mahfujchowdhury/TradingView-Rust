@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: executing
 progress:
   total_phases: 8
-  completed_phases: 4
+  completed_phases: 6
   total_plans: 29
-  completed_plans: 25
-  percent: 90
+  completed_plans: 27
+  percent: 93
 ---
 
 # Project State
@@ -17,18 +17,17 @@ See: .planning/PROJECT.md (updated 2026-11-29)
 
 **Core value:** A user can write Pine Script v6, run it as an indicator or a strategy, and get the same
 chart/report experience — while every shipped built-in indicator keeps working.
-**Current focus:** Phase 7 — remove OakScript, finish the Pine parity baseline
+**Current focus:** release — ship the Pine build and its Windows installer
 
 ## Current Position
 
-Phase: 7 — remove OakScript, archive JS
-Plan: 07-01/07-02/07-03 landed (editor engine, worker, profiler, import hints, strategy request plumbing gone;
-catalog declarations are static; UI says Pine); 07-04 and the Pine parity baseline remain
-Status: Executing with CI verification only (GitHub Actions)
-Last activity: 2026-11-30 — catalog strategies now read static declarations instead of running legacy JavaScript;
-CI run 46405483628 green (commit abdbd6a3), script-request removal pushed as eada2348
+Phase: 7 and 8 complete; the Pine numeric parity review (Phase 4-04 / 5-03) is the remaining tracked item
+Plan: legacy engine/worker/profiler/request plumbing gone, helpers isolated, static declarations, migration banner,
+dependency guard, docs/licensing, CI green
+Status: Ready to merge to main and build the Windows installer
+Last activity: 2026-11-30 — Phase 7/8 cleanup and guard pushed; CI run 46411336524 green (commit 3be0acd2)
 
-Progress: [█████████░] 90%
+Progress: [█████████░] 93%
 
 ## Performance Metrics
 
@@ -70,17 +69,16 @@ None yet.
 ### Blockers/Concerns
 
 - Builds/verification must run in GitHub Actions, not on the developer's PC (user instruction). The existing
-  `ci.yml` runs the Rust workspace, `candlecraft-pine` strategy sources, `tsc` and Vitest on `windows-latest`; push a
-  branch to trigger it.
-- Catalog strategy titles, inputs, properties and drawing configs now come from
-  `backtester/pine-scripts/declarations.json`; no app path runs the archived JavaScript bodies. The bodies remain
-  only for the Vitest golden parity tests and the one-off declaration export.
-- `backtester/oakscript.ts` is still imported for `scriptBars`/`restoreTimes`/`symbolOf`; splitting those helpers
-  is the remaining CLEAN-01 step before the engine file can be deleted.
+  `ci.yml` runs the Rust workspace, `candlecraft-pine` strategy sources, `tsc` and Vitest on `windows-latest`; the
+  `check:oakscript` guard runs after `npm ci`.
+- No app path imports the archived JavaScript strategy bodies or `backtester/oakscript.ts`: the worker runs only
+  TypeScript ports, and the helper split puts `scriptBars`/`restoreTimes`/`symbolOf` in `backtester/script-data.ts`.
+  The legacy runner and bodies remain only in Vitest as the numeric oracle.
 - The `port.*` golden snapshots and the legacy JavaScript strategy bodies are still the numeric parity oracle; the
-  Pine baseline (Phase 4-04 / 5-03) is pending.
-- `request.security` external symbols remain host-lane based; the fallback/limitation behavior is documented in
-  `docs/pine-engine.md`.
+  dataset-by-dataset Pine parity review (Phase 4-04 / 5-03) is the remaining tracked item and does not block the
+  build.
+- `request.security` external symbols remain host-lane based; cancellation is budget-based; the chart path still
+  uses JSON results. All three are documented in `docs/pine-engine.md`.
 
 ## Deferred Items
 
@@ -92,10 +90,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-30 11:10
-Stopped at: CI green (`46405483628`, commit `abdbd6a3`). The editor OakScript engine/worker/profiler, import hints,
-heavy-script warning and strategy request plumbing are gone; catalog declarations are static; the worker runs only
-the TypeScript ports; the editor/UI say Pine and dictionaries are 100% covered.
-Next: split `scriptBars`/`restoreTimes`/`symbolOf` out of `backtester/oakscript.ts`, delete the file, add the
-`oakscriptjs` dependency guard and the Pine parity baseline. No local builds; verification is GitHub Actions only.
+Last session: 2026-11-30 11:55
+Stopped at: CI green (`46411336524`, commit `3be0acd2`). Phase 7/8 are complete: no app path imports the legacy
+strategy runner or bodies, legacy scripts export from a read-only banner, `oakscriptjs` has a CI guard, and the
+editor/UI/dictionaries say Pine. The remaining tracked item is the dataset-by-dataset Pine parity review.
+Next: merge the migration branch into main (fast-forward), push, and build the Windows test installer.
 Resume file: None

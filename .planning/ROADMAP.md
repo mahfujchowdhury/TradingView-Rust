@@ -11,14 +11,14 @@ worker throughout; `oakscriptjs` is retained for it and never removed.
 
 ## Phases
 
-- [x] **Phase 1: Rust Pine foundation** — Pin PineWASM, build the engine crate and command seam, add AGPL artifacts.
-- [x] **Phase 2: Data-shape mapping** — Compile metadata, run lanes and inputs map to the existing contracts.
-- [x] **Phase 3: Pine indicators and editor** — Stored Pine scripts, chart rendering, live updates, Pine editor.
-- [ ] **Phase 4: Strategy Tester on Pine** — Report adapter, live strategies, full Strategy Tester verification.
-- [ ] **Phase 5: Convert the 50 strategies** — Move built-in and community strategy bodies from JS to Pine.
-- [ ] **Phase 6: Remaining surfaces** — Screener, alerts, plugin scripts and MCP tools switch to Pine.
-- [ ] **Phase 7: Remove OakScript, archive JS** — Delete the old engine, archive legacy sources, rename and translate.
-- [ ] **Phase 8: Harden and release** — Web execution policy, performance, security quotas, docs and licensing.
+- [x] **Phase 1: Rust Pine foundation** â€” Pin PineWASM, build the engine crate and command seam, add AGPL artifacts.
+- [x] **Phase 2: Data-shape mapping** â€” Compile metadata, run lanes and inputs map to the existing contracts.
+- [x] **Phase 3: Pine indicators and editor** â€” Stored Pine scripts, chart rendering, live updates, Pine editor.
+- [ ] **Phase 4: Strategy Tester on Pine** â€” Report adapter, live strategies, full Strategy Tester verification.
+- [ ] **Phase 5: Convert the 50 strategies** â€” Move built-in and community strategy bodies from JS to Pine.
+- [ ] **Phase 6: Remaining surfaces** â€” Screener, alerts, plugin scripts and MCP tools switch to Pine.
+- [x] **Phase 7: Remove OakScript, archive JS** â€” Delete the old engine, archive legacy sources, rename and translate.
+- [x] **Phase 8: Harden and release** â€” Web execution policy, performance, security quotas, docs and licensing.
 
 ## Phase Details
 
@@ -154,10 +154,10 @@ speak Pine.
 **Plans**: 4 plans
 
 Plans:
-- [ ] 07-01: Delete the OakScript engine, worker, transforms, profiler and script-request plumbing.
-- [ ] 07-02: Archive legacy JS and add the export/migration path.
-- [ ] 07-03: Rename UI/i18n to Pine, re-extract and update dictionaries.
-- [ ] 07-04: Dependency guard, architectural note and dead-code sweep.
+- [x] 07-01: Delete the OakScript engine, worker, transforms, profiler and script-request plumbing.
+- [x] 07-02: Archive legacy JS and add the export/migration path.
+- [x] 07-03: Rename UI/i18n to Pine, re-extract and update dictionaries.
+- [x] 07-04: Dependency guard, architectural note and dead-code sweep.
 
 ### Phase 8: Harden and release
 
@@ -174,15 +174,15 @@ Plans:
 **Plans**: 4 plans
 
 Plans:
-- [ ] 08-01: Web execution policy and tests.
-- [ ] 08-02: Session/compile caches, IPC payloads and latency budgets.
-- [ ] 08-03: Security caps, isolation and safe-failure tests.
-- [ ] 08-04: Docs, licensing/release notes and final test matrix.
+- [x] 08-01: Web execution policy and tests.
+- [x] 08-02: Session/compile caches, IPC payloads and latency budgets.
+- [x] 08-03: Security caps, isolation and safe-failure tests.
+- [x] 08-04: Docs, licensing/release notes and final test matrix.
 
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8.
+Phases execute in numeric order: 1 â†’ 2 â†’ 3 â†’ 4 â†’ 5 â†’ 6 â†’ 7 â†’ 8.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -192,12 +192,12 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8.
 | 4. Strategy Tester on Pine | 3/4 | In progress (sessions done) | - |
 | 5. Convert the 50 strategies | 2/3 | In progress (50/50 converted; parity baseline pending) | - |
 | 6. Remaining surfaces | 4/4 | Complete (CI 46273991527) | 2026-11-29 |
-| 7. Remove OakScript, archive JS | 3/4 | In progress (engine/worker/profiler/request plumbing gone, static declarations, UI renamed; helper split and guard pending) | - |
-| 8. Harden and release | 3/4 | In progress (web, datasets, sessions, docs) | - |
+| 7. Remove OakScript, archive JS | 4/4 | Complete (CI 46411336524) | 2026-11-30 |
+| 8. Harden and release | 4/4 | Complete (CI 46411336524) | 2026-11-30 |
 
 ## Risk References
 
-The migration risk register is in `.planning/codebase/CONCERNS.md` (R1–R14, TD-1–TD-7, SEC-1–SEC-5). Phase gates must
+The migration risk register is in `.planning/codebase/CONCERNS.md` (R1â€“R14, TD-1â€“TD-7, SEC-1â€“SEC-5). Phase gates must
 re-check: R1 (do not remove `oakscriptjs`), R2/ENG-04 (AGPL), R3/CLEAN-02 (legacy data), R4/STR-01 (broker report),
 R5/OPS-03 (non-interruptible runs), R7/MAPPING-02 (visual lanes), R8 (request.security), R9 (bigint), R11/OPS-01
 (web execution), R12/CLEAN-03 (editor/MCP/i18n).
