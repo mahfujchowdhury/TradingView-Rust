@@ -100,6 +100,16 @@ function textOnColor(color: string): string {
   return 0.199 * r + 0.687 * g + 0.114 * b < 150 ? "#ffffff" : "#000000";
 }
 
+/** True for a colour with no visible fill (`transparent`, `rgba(…, 0)`, `#rrggbb00`). */
+function isTransparent(color: string | null | undefined): boolean {
+  if (!color) return true;
+  const c = color.trim().toLowerCase();
+  if (c === "transparent" || c === "none") return true;
+  const rgb = /^rgba?\([^)]*,\s*[^,)]*\s*,\s*[^,)]*\s*,\s*([\d.]+)\s*\)$/.exec(c);
+  if (rgb) return Number(rgb[1]) === 0;
+  const hex = /^#[0-9a-f]{8}$/i.exec(c);
+  return !!hex && hex[0].slice(7, 9) === "00";
+}
 
 /** Options every custom series view starts from. */
 export const customSeriesDefaultOptions = { priceLineVisible: false, lastValueVisible: false } as const;
@@ -448,6 +458,8 @@ class ChartHost {
   /** FerroChart's own canvas, which the adapter narrows to leave a price gutter. */
   private readonly chartCanvas: HTMLCanvasElement | null;
   private gutter = 0;
+  /** Width the chart canvas was last resized to, CSS px (null: the element's). */
+  private cssWidth: number | null = null;
   /** One overlay layer per FerroChart pane (pane id â†’ layer id). */
   private readonly layers = new Map<number, number>();
   /** Pane id â†’ index, read outside a frame (the build callback may not ask FerroChart). */
@@ -476,6 +488,8 @@ class ChartHost {
   private readonly samples = new Map<number, PriceSample[]>();
   /** The last known price-scale options of each pane (read inside a build). */
   private readonly scaleOptions = new Map<number, Record<string, any>>();
+  /** The first opaque background behind the chart (the transparent chart's page). */
+  private backgroundCache: { at: number; color: string | null } | null = null;
 
   /** The visible bars' times (logical index `axisTimes.from` first), for the tick labels. */
   private axisTimes: { from: number; times: number[] } = { from: 0, times: [] };
@@ -585,8 +599,22 @@ class ChartHost {
    */
   setGutter(px: number): void {
     this.gutter = px;
-    if (this.chartCanvas) this.chartCanvas.style.width = px ? `calc(100% - ${px}px)` : "100%";
+    this.applyGutter();
     this.invalidate();
+  }
+
+  /** The chart canvas was resized; keep the gutter the app's labels need. */
+  setCanvasWidth(width: number): void {
+    if (!Number.isFinite(width) || width <= 0) return;
+    this.cssWidth = width;
+    this.applyGutter();
+  }
+
+  /** Narrows FerroChart's canvas by the gutter (its own width is kept otherwise). */
+  private applyGutter(): void {
+    if (!this.chartCanvas || !this.gutter) return;
+    const width = Math.max(0, (this.cssWidth ?? this.el.clientWidth) - this.gutter);
+    this.chartCanvas.style.width = `${width}px`;
   }
 
   /** Width of the price scale: the app's gutter, or FerroChart's axis. */
@@ -743,6 +771,22 @@ class ChartHost {
     });
   }
 
+  /** The first opaque background behind the chart (cached: the crosshair moves often). */
+  private backgroundBehind(): string | null {
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (this.backgroundCache && now - this.backgroundCache.at < 1000) return this.backgroundCache.color;
+    let color: string | null = null;
+    for (let node: Element | null = this.el; node; node = node.parentElement) {
+      const c = getComputedStyle(node).backgroundColor;
+      if (!isTransparent(c)) {
+        color = c;
+        break;
+      }
+    }
+    this.backgroundCache = { at: now, color };
+    return color;
+  }
+
   /**
    * The app's own time axis: FerroChart has no formatter hook, so its labels
    * are covered and the app's `tickMarkFormatter` (zone, language, format)
@@ -759,9 +803,11 @@ class ChartHost {
       return;
     }
     const background = options.layout?.background ?? {};
-    const base = background.type === "gradient" ? background.topColor : background.color;
-    if (!base || base === "transparent" || /^rgba\([^)]*,\s*0(?:\.0+)?\s*\)$/i.test(base)) {
-      // No opaque background to cover FerroChart's labels: leave them.
+    const raw = background.type === "gradient" ? background.topColor : background.color;
+    // A transparent chart background (the report charts) sits on the page:
+    // cover FerroChart's labels with the page colour behind the chart instead.
+    const base = isTransparent(raw) ? this.backgroundBehind() : raw;
+    if (!base) {
       this.axisCanvas.style.display = "none";
       return;
     }
@@ -1436,6 +1482,8 @@ function extendSeries<T extends base.SeriesType>(
   host: ChartHost,
   pane: number,
   hidden = false,
+  autoscaleChanged: () => void = () => {},
+  allSeries: () => ISeriesApi[] = () => [],
 ): ISeriesApi<T> {
   const internals = series as unknown as {
     setData: (data: unknown) => void;
@@ -1454,6 +1502,8 @@ function extendSeries<T extends base.SeriesType>(
   let preserve = false;
   /** A hidden overlay scale (Volume): margins, or null on the pane's own scale. */
   let ownScale: { top: number; bottom: number } | null = null;
+  /** The app's autoscale override (`autoscaleInfoProvider`), applied to the pane. */
+  let autoscaleProvider: ((base: () => AutoscaleInfo | null) => AutoscaleInfo | null) | null = null;
   const histogram: ISeriesPrimitive<any> = {
     paneViews: () => [{
       zOrder: () => "top" as const,
@@ -1547,6 +1597,7 @@ function extendSeries<T extends base.SeriesType>(
     if (Array.isArray(bars)) data.push(...bars);
     send();
     for (const l of listeners) l();
+    if (autoscaleProvider) autoscaleChanged();
     host.invalidate();
   };
   internals.update = (bar: unknown) => {
@@ -1575,6 +1626,7 @@ function extendSeries<T extends base.SeriesType>(
     // series in place instead of sending its whole history again.
     update(hidden || ownScale ? gap(bar) : bar);
     for (const l of listeners) l();
+    if (autoscaleProvider) autoscaleChanged();
     host.invalidate();
   };
   const baseApplyOptions = (internals as unknown as { applyOptions: (o: unknown) => void }).applyOptions.bind(series);
@@ -1595,9 +1647,18 @@ function extendSeries<T extends base.SeriesType>(
       host.remove(primitive);
     },
     applyOptions(options: SeriesOptions) {
-      if (options.visible !== undefined) {
+      let hiddenChanged = false;
+      if (options.visible !== undefined && (!options.visible) !== hidden) {
         hidden = !options.visible;
         send();
+        hiddenChanged = true;
+      }
+      const provider = (options as { autoscaleInfoProvider?: typeof autoscaleProvider }).autoscaleInfoProvider;
+      if (provider !== undefined) {
+        autoscaleProvider = provider ?? null;
+        autoscaleChanged();
+      } else if (hiddenChanged) {
+        autoscaleChanged();
       }
       baseApplyOptions(withPricePrecision(options) ?? options);
       host.invalidate();
@@ -1605,6 +1666,9 @@ function extendSeries<T extends base.SeriesType>(
     getPane() {
       return {
         paneIndex,
+        getSeries: () => allSeries().filter((s) => {
+          try { return s.getPane().paneIndex() === paneIndex(); } catch { return false; }
+        }),
         getHeight: () => Math.max(1, host.paneRect(paneIndex())?.height ?? 1),
         getHTMLElement: () => host.paneElement(paneIndex()),
         getStretchFactor: () => {
@@ -1621,8 +1685,11 @@ function extendSeries<T extends base.SeriesType>(
           const fc = chart.ferrochart;
           const id = (fc?.panes() ?? [])[paneIndex()];
           if (!fc || id === undefined) return;
-          const count = Math.max(1, fc.panes().length);
-          const unit = Math.max(1, host.plotHeight() / count) || 1;
+          // The pane's own stretch, not the average: restoring a pane whose
+          // share differed must give back its height.
+          const h = host.paneRect(paneIndex())?.height ?? 0;
+          const stretch = fc.paneStretch(id) ?? 1;
+          const unit = h > 0 ? h / stretch : Math.max(1, host.plotHeight() / Math.max(1, fc.panes().length));
           fc.setPaneStretch(id, Math.max(0.02, px / unit));
         },
         preserveEmptyPane: () => preserve,
@@ -1729,6 +1796,9 @@ function extendSeries<T extends base.SeriesType>(
   });
   // `removeSeries` detaches what is still attached to this series.
   (api as any).__primitives = primitives;
+  (api as any).__autoProvider = () => autoscaleProvider ?? undefined;
+  (api as any).__hidden = () => hidden;
+  (api as any).__ownScale = () => ownScale !== null;
   return api;
 }
 
@@ -1815,6 +1885,120 @@ export function createChart(container: HTMLElement | string, options?: base.Char
   const paneOf = (s: ISeriesApi) => {
     try { return s.getPane().paneIndex(); } catch { return seriesPane.get(s) ?? 0; }
   };
+  /**
+   * `autoscaleInfoProvider` has no FerroChart equivalent: the providers of a
+   * pane are called after a data change and their ranges set on its scale
+   * (the report charts' round levels, the equity chart's zero padding).
+   */
+  let autoScheduled = false;
+  const appliedAutoPanes = new Set<number>();
+  const visibleTimeRange = (): { lo: number; hi: number } | null => {
+    const fc = chart.ferrochart;
+    if (!fc || host.isBuilding()) return null;
+    try {
+      const range = fc.dataRange();
+      if (!range) return null;
+      const view = fc.visibleLogicalRange();
+      const lo = Math.max(range.from, Math.floor(view.from) - 1);
+      const hi = Math.min(range.to, Math.ceil(view.to) + 1);
+      const a = fc.timeAtIndex(lo);
+      const b = fc.timeAtIndex(hi);
+      return a !== null && b !== null ? { lo: a / 1000, hi: b / 1000 } : null;
+    } catch {
+      return null;
+    }
+  };
+  const seriesBaseRange = (s: ISeriesApi, window: { lo: number; hi: number } | null) => (): AutoscaleInfo | null => {
+    const rows = ((s as unknown as { data?: () => unknown[] }).data?.() ?? []) as Record<string, unknown>[];
+    let min = Infinity;
+    let max = -Infinity;
+    for (const row of rows) {
+      // The library autoscales the visible bars, not the whole history.
+      const t = row?.time;
+      if (window && typeof t === "number" && (t < window.lo || t > window.hi)) continue;
+      for (const key of ["value", "close", "open", "high", "low"]) {
+        const v = row?.[key];
+        if (typeof v === "number" && Number.isFinite(v)) {
+          min = Math.min(min, v);
+          max = Math.max(max, v);
+        }
+      }
+    }
+    return Number.isFinite(min) && Number.isFinite(max) ? { priceRange: { minValue: min, maxValue: max } } : null;
+  };
+  const refreshAutoscale = () => {
+    const fc = chart.ferrochart;
+    if (!fc || host.isBuilding()) return;
+    const providerOf = (s: ISeriesApi) =>
+      (s as unknown as { __autoProvider?: () => ((base: () => AutoscaleInfo | null) => AutoscaleInfo | null) | undefined }).__autoProvider?.();
+    const hiddenOf = (s: ISeriesApi) =>
+      !!(s as unknown as { __hidden?: () => boolean }).__hidden?.() ||
+      !!(s as unknown as { __ownScale?: () => boolean }).__ownScale?.();
+    // Only the panes with a provider are taken over; a plain chart keeps the
+    // chart's own auto-scale.
+    const providerPanes = new Set<number>();
+    for (const s of series) {
+      if (providerOf(s) === undefined || hiddenOf(s)) continue;
+      providerPanes.add(paneOf(s));
+    }
+    for (const pane of appliedAutoPanes) {
+      if (providerPanes.has(pane)) continue;
+      const id = fc.panes()[pane];
+      appliedAutoPanes.delete(pane);
+      if (id === undefined) continue;
+      try { fc.applyPriceScaleOptions({ autoScale: true }, id); } catch { /* gone */ }
+    }
+    const ranges = new Map<number, { low: number; high: number }>();
+    const window = visibleTimeRange();
+    const add = (pane: number, minValue: number, maxValue: number) => {
+      const cur = ranges.get(pane);
+      ranges.set(pane, cur
+        ? { low: Math.min(cur.low, minValue), high: Math.max(cur.high, maxValue) }
+        : { low: minValue, high: maxValue });
+    };
+    for (const s of series) {
+      const pane = paneOf(s);
+      if (!providerPanes.has(pane) || hiddenOf(s)) continue;
+      const provider = providerOf(s);
+      let info: AutoscaleInfo | null = null;
+      try {
+        info = provider ? provider(seriesBaseRange(s, window)) : seriesBaseRange(s, window)();
+      } catch {
+        info = null;
+      }
+      const r = info?.priceRange;
+      if (r && Number.isFinite(r.minValue) && Number.isFinite(r.maxValue)) add(pane, r.minValue, r.maxValue);
+    }
+    for (const [pane, range] of ranges) {
+      const id = fc.panes()[pane];
+      if (id === undefined) continue;
+      // A flat series still needs a span the scale can hold.
+      const high = range.high > range.low ? range.high : range.low + Math.max(1e-9, Math.abs(range.low) * 0.01);
+      try {
+        fc.applyPriceScaleOptions({ range: { low: range.low, high }, autoScale: false }, id);
+        appliedAutoPanes.add(pane);
+      } catch {
+        // The pane is gone.
+      }
+    }
+  };
+  const scheduleAutoscale = () => {
+    if (autoScheduled) return;
+    autoScheduled = true;
+    if (typeof requestAnimationFrame === "undefined") {
+      autoScheduled = false;
+      refreshAutoscale();
+      return;
+    }
+    requestAnimationFrame(() => {
+      autoScheduled = false;
+      refreshAutoscale();
+    });
+  };
+  // A provider autoscales the visible bars: follow pan / zoom too.
+  void chart.whenReady().then(() => {
+    try { chart.ferrochart?.on("visibleRangeChanged", scheduleAutoscale); } catch { /* no events */ }
+  });
   /** The study/series plot nearest the pointer in a pane (the library's hoveredSeries). */
   const seriesAt = (pane: number, logical: number | undefined, y: number): ISeriesApi | undefined => {
     if (logical === undefined) return undefined;
@@ -1864,6 +2048,9 @@ export function createChart(container: HTMLElement | string, options?: base.Char
 
   const crosshairHandlers = new Set<(param: MouseEventParams<base.Time>) => void>();
   (chart as unknown as { subscribeCrosshairMove(h: (p: MouseEventParams<base.Time>) => void): void }).subscribeCrosshairMove((param) => {
+    // A real pointer crosshair takes over from a pinned one (a synced chart,
+    // a parked one after a live paint): the pinned lines must not stay.
+    host.clearPinned();
     // The time-axis label follows the pointer (the axis strip redraws alone).
     host.setCrosshair(typeof param.time === "number" ? param.time : null, param.point?.x ?? null);
     enrich(param);
@@ -1898,6 +2085,52 @@ export function createChart(container: HTMLElement | string, options?: base.Char
   const basePriceScale = chart.priceScale.bind(chart);
   const baseOptions = chart.options.bind(chart);
   const baseApplyOptions = chart.applyOptions.bind(chart);
+  const baseResize = chart.resize.bind(chart);
+  /** The app's crosshair colours go on FerroChart's theme: it draws its own
+   *  crosshair lines and labels, whose colours the compat layer drops. */
+  const applyLookColors = (o: Record<string, any> | undefined) => {
+    const v = o?.crosshair?.vertLine;
+    const h = o?.crosshair?.horzLine;
+    const color = v?.color ?? h?.color;
+    const bg = v?.labelBackgroundColor ?? h?.labelBackgroundColor;
+    const axisLine = o?.rightPriceScale?.borderColor ?? o?.leftPriceScale?.borderColor ?? o?.timeScale?.borderColor;
+    if (color === undefined && bg === undefined && axisLine === undefined) return;
+    void chart.whenReady().then(() => {
+      const fc = chart.ferrochart;
+      if (!fc) return;
+      try {
+        const theme = { ...(fc.options().theme as Record<string, any>) };
+        delete theme.base;
+        if (typeof color === "string") theme.crosshair = color;
+        if (typeof bg === "string") {
+          theme.crosshairLabelBg = bg;
+          theme.crosshairLabelText = textOnColor(bg);
+        }
+        if (typeof axisLine === "string") theme.axisLine = axisLine;
+        fc.applyOptions({ theme });
+      } catch {
+        // The chart is gone.
+      }
+    });
+  };
+  /** The app's price-scale margins, which the compat layer drops from the
+   *  chart options: applied to the main pane's scale. */
+  const applyScaleMargins = (o: Record<string, any> | undefined) => {
+    const m = o?.rightPriceScale?.scaleMargins ?? o?.leftPriceScale?.scaleMargins;
+    if (!m || !Number.isFinite(m.top) || !Number.isFinite(m.bottom)) return;
+    void chart.whenReady().then(() => {
+      const fc = chart.ferrochart;
+      const id = fc?.panes()[0];
+      if (!fc || id === undefined) return;
+      try {
+        fc.applyPriceScaleOptions({ margins: { top: m.top, bottom: m.bottom } }, id);
+      } catch {
+        // The chart is gone.
+      }
+    });
+  };
+  applyLookColors(options as Record<string, any> | undefined);
+  applyScaleMargins(options as Record<string, any> | undefined);
   let optionsCache: Record<string, any> | null = null;
   const readOptions = () => {
     if (host.isBuilding() && optionsCache) return optionsCache;
@@ -2008,7 +2241,12 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       setHeight: (px: number) => {
         const fc = chart.ferrochart;
         if (!fc) return;
-        const unit = Math.max(1, host.plotHeight() / Math.max(1, paneIds().length));
+        const i = index();
+        const id = paneIds()[i];
+        if (id === undefined) return;
+        const h = host.paneRect(i)?.height ?? 0;
+        const stretch = fc.paneStretch(id) ?? 1;
+        const unit = h > 0 ? h / stretch : Math.max(1, host.plotHeight() / Math.max(1, paneIds().length));
         fc.setPaneStretch(id, Math.max(0.02, px / unit));
       },
       preserveEmptyPane: () => false,
@@ -2073,6 +2311,12 @@ export function createChart(container: HTMLElement | string, options?: base.Char
 
   return Object.assign(chart, {
     chartElement: () => el,
+    // The pager narrows the canvas for its arrows; re-apply the price gutter
+    // the app's own labels need after every resize.
+    resize: (width: number, height: number, force?: boolean) => {
+      baseResize(width, height, force);
+      host.setCanvasWidth(width);
+    },
     applyOptions: (o: base.ChartOptions) => {
       const rv = (o as { rightPriceScale?: { visible?: boolean } }).rightPriceScale?.visible;
       const lv = (o as { leftPriceScale?: { visible?: boolean } }).leftPriceScale?.visible;
@@ -2088,6 +2332,8 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       } else {
         baseApplyOptions(o);
       }
+      applyLookColors(o as Record<string, any>);
+      applyScaleMargins(o as Record<string, any>);
       optionsCache = null;
       readOptions();
       host.axisChanged();
@@ -2143,7 +2389,10 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       const withFormat = withPricePrecision(create as SeriesOptions | undefined);
       const fc = chart.ferrochart;
       const before = fc?.panes().length ?? 0;
-      const extended = extendSeries(baseAddSeries(def, withFormat as typeof create, pane), chart, host, pane ?? 0, o?.visible === false);
+      const extended = extendSeries(baseAddSeries(def, withFormat as typeof create, pane), chart, host, pane ?? 0, o?.visible === false, scheduleAutoscale, () => series);
+      if ((o as { autoscaleInfoProvider?: unknown } | undefined)?.autoscaleInfoProvider !== undefined) {
+        extended.applyOptions({ autoscaleInfoProvider: (o as { autoscaleInfoProvider?: unknown }).autoscaleInfoProvider } as SeriesOptions);
+      }
       if (o?.priceScaleId !== undefined && o.priceScaleId !== "right") extended.applyOptions({ priceScaleId: o.priceScaleId });
       if (pane !== undefined && pane > 0) {
         if (!fc) {
@@ -2245,6 +2494,11 @@ export function createChart(container: HTMLElement | string, options?: base.Char
         for (const l of listeners) l();
         host.invalidate();
       };
+      let autoscaleProvider: ((base: () => AutoscaleInfo | null) => AutoscaleInfo | null) | null = null;
+      {
+        const initial = (o as { autoscaleInfoProvider?: typeof autoscaleProvider }).autoscaleInfoProvider;
+        if (initial !== undefined) autoscaleProvider = initial ?? null;
+      }
 
       const api = {
         seriesType: () => "Custom",
@@ -2252,6 +2506,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
           entry.rows = rows.map((row) => ({ time: toSeconds(row.time), data: row }));
           scale();
           changed();
+          if (autoscaleProvider) scheduleAutoscale();
         },
         update(row: { time: base.Time }) {
           const time = toSeconds(row.time);
@@ -2268,9 +2523,15 @@ export function createChart(container: HTMLElement | string, options?: base.Char
           }
           scale();
           changed();
+          if (autoscaleProvider) scheduleAutoscale();
         },
         applyOptions(next: CustomSeriesOptions) {
           entry.options = { ...entry.options, ...next };
+          const provider = (next as { autoscaleInfoProvider?: typeof autoscaleProvider }).autoscaleInfoProvider;
+          if (provider !== undefined) {
+            autoscaleProvider = provider ?? null;
+            scheduleAutoscale();
+          }
           host.invalidate();
         },
         options: () => ({ priceFormat: { type: "price" }, ...entry.options }),
@@ -2308,11 +2569,28 @@ export function createChart(container: HTMLElement | string, options?: base.Char
           const precision = typeof pf?.precision === "number" ? pf.precision : 2;
           return new PriceFormatter(formatter ?? ((price: number) => price.toFixed(precision)));
         },
-        priceScale: () => extendPriceScale(basePriceScale("right", paneNow()), chart, host, paneNow()),
+        priceScale: () => {
+          const scale = extendPriceScale(basePriceScale("right", paneNow()), chart, host, paneNow());
+          const apply = scale.applyOptions.bind(scale);
+          return Object.assign(scale, {
+            // The same price gutter as a regular series' scale: the pretty
+            // labels are drawn by the app, FerroChart's axis goes.
+            applyOptions(options: Record<string, any>) {
+              if (options.textColor === "transparent" || options.ticksVisible === false) {
+                void chart.whenReady().then(() => chart.ferrochart?.applyOptions({ priceAxis: false }));
+                host.setGutter(PRICE_GUTTER);
+              }
+              apply(options);
+            },
+          });
+        },
         priceToCoordinate: (price: number) => host.priceToPaneY(price, paneNow()),
         coordinateToPrice: (y: number) => host.paneYToPrice(y, paneNow()),
         getPane: () => ({
           paneIndex: paneNow,
+          getSeries: () => series.filter((s) => {
+            try { return s.getPane().paneIndex() === paneNow(); } catch { return false; }
+          }),
           getHeight: () => Math.max(1, host.paneRect(paneNow())?.height ?? 1),
           getHTMLElement: () => host.paneElement(paneNow()),
           preserveEmptyPane: () => false,
@@ -2367,6 +2645,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       host.addCustom(entry);
       // `removeSeries` finds the view and its price columns here.
       (api as any).__custom = { entry, columns, primitives, dispose: () => markerApi?.detach?.() };
+      (api as any).__autoProvider = () => autoscaleProvider ?? undefined;
       return api as unknown as ISeriesApi<"Custom">;
     },
     priceScale: (id?: string, pane?: number) => extendPriceScale(basePriceScale(id, pane), chart, host, pane ?? 0, id),
@@ -2392,6 +2671,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
         const i = series.indexOf(s);
         if (i >= 0) series.splice(i, 1);
         seriesPane.delete(s);
+        scheduleAutoscale();
         return;
       }
       // A removed series takes its primitives with it (they are re-attached to
@@ -2408,6 +2688,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       const i = series.indexOf(s);
       if (i >= 0) series.splice(i, 1);
       seriesPane.delete(s);
+      scheduleAutoscale();
     },
     remove: () => {
       clicks.clear();
@@ -2453,7 +2734,91 @@ export function createChartEx(container: HTMLElement | string, behavior: unknown
   return createChart(container, options, behavior);
 }
 
-/** A watermark over a pane: kept as a no-op until the overlay draws it. */
-export function createTextWatermark(_pane: PaneHandle, _options: unknown): ITextWatermarkPluginApi {
-  return { applyOptions() {}, detach() {} };
+/** A line of the symbol watermark (`createTextWatermark`). */
+type WatermarkLine = {
+  text: string;
+  color?: string;
+  fontSize?: number;
+  fontFamily?: string;
+  fontStyle?: string;
+  fontWeight?: string;
+};
+
+/** The symbol watermark (the chart's own text, centred in a pane), drawn on
+ *  the overlay: FerroChart has no watermark plugin. */
+class TextWatermarkPrimitive implements ISeriesPrimitive<any> {
+  private lines: WatermarkLine[] = [];
+  private visible = true;
+  private fontFamily = "sans-serif";
+  private requestUpdate: (() => void) | null = null;
+  private readonly view: IPrimitivePaneView = {
+    zOrder: () => "bottom" as const,
+    renderer: () => ({ draw: (target: unknown) => this.draw(target as DrawTarget) }),
+  };
+
+  attached(param: { chart?: { options(): Record<string, any> }; requestUpdate?: () => void }): void {
+    this.requestUpdate = param.requestUpdate ?? null;
+    const family = param.chart?.options?.().layout?.fontFamily;
+    if (typeof family === "string" && family) this.fontFamily = family;
+  }
+
+  detached(): void {
+    this.requestUpdate = null;
+  }
+
+  paneViews(): readonly IPrimitivePaneView[] {
+    return this.visible ? [this.view] : [];
+  }
+
+  setLines(lines: readonly unknown[]): void {
+    this.lines = (lines ?? [])
+      .filter((l): l is WatermarkLine => !!l && typeof (l as WatermarkLine).text === "string")
+      .map((l) => ({ ...l }));
+    this.requestUpdate?.();
+  }
+
+  setVisible(on: boolean): void {
+    this.visible = on;
+    this.requestUpdate?.();
+  }
+
+  private draw(target: DrawTarget): void {
+    if (!this.lines.length) return;
+    target.useMediaCoordinateSpace(({ context: ctx, mediaSize: { width, height } }) => {
+      const gap = 4;
+      const sizes = this.lines.map((l) => (typeof l.fontSize === "number" && l.fontSize > 0 ? l.fontSize : 48));
+      const total = sizes.reduce((a, s) => a + s, 0) + gap * Math.max(0, sizes.length - 1);
+      let y = Math.max(0, (height - total) / 2);
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      this.lines.forEach((line, i) => {
+        const size = sizes[i];
+        const style = line.fontStyle ? `${line.fontStyle} ` : "";
+        const weight = line.fontWeight ? `${line.fontWeight} ` : "";
+        ctx.font = `${style}${weight}${size}px ${line.fontFamily ?? this.fontFamily}`;
+        ctx.fillStyle = line.color ?? "#363a45";
+        ctx.fillText(line.text, width / 2, y);
+        y += size + gap;
+      });
+      ctx.restore();
+    });
+  }
+}
+
+/** A watermark over a pane: the app's symbol lines, centred in it. */
+export function createTextWatermark(pane: PaneHandle, options?: { lines?: readonly unknown[]; visible?: boolean }): ITextWatermarkPluginApi {
+  const primitive = new TextWatermarkPrimitive();
+  primitive.setLines(options?.lines ?? []);
+  if (options?.visible === false) primitive.setVisible(false);
+  pane.attachPrimitive(primitive);
+  return {
+    applyOptions(next: { lines?: readonly unknown[]; visible?: boolean }): void {
+      if (next && Array.isArray(next.lines)) primitive.setLines(next.lines);
+      if (typeof next?.visible === "boolean") primitive.setVisible(next.visible);
+    },
+    detach(): void {
+      pane.detachPrimitive(primitive);
+    },
+  };
 }

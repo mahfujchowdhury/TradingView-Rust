@@ -27,7 +27,7 @@ import {
   createChart,
   type IChartApi,
   type UTCTimestamp,
-} from "@ferrochart/core/lightweight-charts";
+} from "../../chart-engine/ferro/lightweight-charts";
 import { Icon } from "../../components/Icon";
 import { CheckMarkBox } from "../../components/form";
 import { LoadingWheel } from "../../components/LoadingWheel";
@@ -192,7 +192,7 @@ function MiniChart(props: { ticker: string; name: string | null; flag: FlagColor
       if (!p.point || p.logical === undefined) return setTip(null);
       hover(Math.round(p.logical), p.point.x, p.point.y);
     });
-    axis = createAxisLabels(host, c, {
+    axis = createAxisLabels(host, c as unknown as Parameters<typeof createAxisLabels>[1], {
       times: () => shownTimes,
       localMs: (sec) => (sec + zoneOffsetFinder(chartZone())(sec)) * 1000,
       label: (sec, unit) =>
@@ -224,10 +224,11 @@ function MiniChart(props: { ticker: string; name: string | null; flag: FlagColor
     const t = (b: Bar) => b.time as UTCTimestamp;
     const intraday = !["1D", "1W", "1M"].includes(resolution());
     if (st.chartIndicators.includes("volume")) {
-      // Pane 1: FerroChart has no overlay price scales, so the volume gets a pane
-      // of its own; naming the index (not a priceScaleId) reuses it on redraws.
-      const vol = c.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false }, 1);
+      // The volume in the bottom band of the price pane: FerroChart has no
+      // overlay price scales, and a pane of its own halved the mini chart.
+      const vol = c.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false });
       vol.setData(shown.map((b) => ({ time: t(b), value: b.volume, color: b.close >= b.open ? "rgba(34,171,148,0.5)" : "rgba(242,54,69,0.5)" })));
+      vol.priceScale().applyOptions({ visible: false, scaleMargins: { top: 0.75, bottom: 0 } });
       seriesList.push(vol);
     }
     const common = { priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false };
