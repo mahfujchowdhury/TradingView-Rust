@@ -1,0 +1,39 @@
+//@version=6
+// Pivot Points Strategy (llbot): limit entries at the support / resistance levels, exits at the pivot.
+strategy("Pivot Points Strategy", overlay=true, initial_capital=10000, commission_type=strategy.commission.percent, commission_value=0.1, default_qty_type=strategy.percent_of_equity, default_qty_value=18, slippage=3, pyramiding=5, fill_orders_on_standard_ohlc=true)
+
+pivotType = input.string("Traditional", "Type", options=["Traditional", "Fibonacci", "Woodie", "Classic", "DM", "Camarilla"])
+anchorTf = input.timeframe("W", "Timeframe")
+pivotAnchor = timeframe.change(anchorTf)
+
+// ta.pivot_point_levels returns [P, R1, S1, R2, S2, R3, S3, R4, S4, R5, S5] of the completed anchor period.
+levels = ta.pivot_point_levels(pivotType, pivotAnchor)
+p = array.get(levels, 0)
+r1 = array.get(levels, 1)
+s1 = array.get(levels, 2)
+r2 = array.get(levels, 3)
+s2 = array.get(levels, 4)
+r3 = array.get(levels, 5)
+s3 = array.get(levels, 6)
+
+var bool valid = true
+if not na(p)
+    if high > p and low < p
+        valid := false
+        strategy.cancel_all()
+    if p != p[1]
+        valid := true
+    if valid
+        strategy.entry("long1", strategy.long, limit=s1)
+        strategy.entry("long2", strategy.long, limit=s2)
+        strategy.entry("long3", strategy.long, limit=s3)
+        strategy.entry("short1", strategy.short, limit=r1)
+        strategy.entry("short2", strategy.short, limit=r2)
+        strategy.entry("short3", strategy.short, limit=r3)
+        strategy.exit("close long1", from_entry="long1", limit=p)
+        strategy.exit("close long2", from_entry="long2", limit=p)
+        strategy.exit("close long3", from_entry="long3", limit=p)
+        strategy.exit("close short1", from_entry="short1", limit=p)
+        strategy.exit("close short2", from_entry="short2", limit=p)
+        strategy.exit("close short3", from_entry="short3", limit=p)
+        valid := false

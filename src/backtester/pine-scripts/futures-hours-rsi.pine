@@ -1,0 +1,33 @@
+//@version=6
+// Futures Trading Hours RSI Strategy (TheFuturesPlaybook): RSI crosses inside the session window, flat at the end.
+strategy("Futures Trading Hours RSI Strategy", overlay=true)
+
+length = input.int(14, "RSI Length")
+overSold = input.int(30, "RSI Oversold Level")
+overBought = input.int(70, "RSI Overbought Level")
+
+vrsi = ta.rsi(close, length)
+
+// The source's session, in the chart's exchange time zone (offset 0).
+startHour = 8
+startMinute = 30
+endHour = 15
+timezoneOffset = 0
+adjustedTime = time + timezoneOffset * 60 * 60 * 1000
+adjustedHour = hour(adjustedTime)
+adjustedMinute = minute(adjustedTime)
+dow = dayofweek(adjustedTime)
+
+co = ta.crossover(vrsi, overSold)
+cu = ta.crossunder(vrsi, overBought)
+
+weekdayFilter = dow >= dayofweek.monday and dow <= dayofweek.friday
+inSession = (adjustedHour > startHour or (adjustedHour == startHour and adjustedMinute >= startMinute)) and adjustedHour < endHour
+
+if not na(vrsi) and inSession and weekdayFilter
+    if co
+        strategy.entry("RsiLE", strategy.long, comment="RsiLE")
+    if cu
+        strategy.entry("RsiSE", strategy.short, comment="RsiSE")
+if weekdayFilter and adjustedHour >= endHour
+    strategy.close_all(comment="Close All by 15:00 CT")

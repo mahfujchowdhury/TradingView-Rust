@@ -1,0 +1,60 @@
+//@version=6
+// Pivot Strategy [OmegaTools]: pivot point level crosses, pivot level stop / target, close at each reset.
+strategy("Pivot Strategy [OmegaTools]", overlay=true, fill_orders_on_standard_ohlc=true)
+
+typ = input.string("Woodie", "Type", options=["Traditional", "Fibonacci", "Woodie", "Classic", "Camarilla"])
+resetTf = input.timeframe("1D", "Reset")
+entry = input.string("M", "Entry", options=["M", "SR1", "SR2", "SR3"], inline="entry", group="Strategy")
+entry2 = input.string("TF", "", options=["TF", "MR"], inline="entry", group="Strategy")
+stoploss = input.string("SR1", "Stop Loss", options=["None", "M", "SR1", "SR2", "SR3"], group="Strategy")
+takeprofit = input.string("SR3", "Take Profit", options=["None", "M", "SR1", "SR2", "SR3"], group="Strategy")
+maxtrades = input.int(1, "Max trades per day", group="Strategy")
+
+reset = timeframe.change(resetTf)
+levels = ta.pivot_point_levels(typ, reset)
+p = array.get(levels, 0)
+r1 = array.get(levels, 1)
+s1 = array.get(levels, 2)
+r2 = array.get(levels, 3)
+s2 = array.get(levels, 4)
+r3 = array.get(levels, 5)
+s3 = array.get(levels, 6)
+
+longLevel(string sel) =>
+    sel == "M" ? p : sel == "SR1" ? r1 : sel == "SR2" ? r2 : sel == "SR3" ? r3 : na
+shortLevel(string sel) =>
+    sel == "M" ? p : sel == "SR1" ? s1 : sel == "SR2" ? s2 : sel == "SR3" ? s3 : na
+
+var int tradesToday = 0
+if reset
+    tradesToday := 0
+    strategy.close_all(comment="Pivot Reset")
+
+entryLongLevel = longLevel(entry)
+entryShortLevel = shortLevel(entry)
+close1 = close[1]
+longSignal = entry2 == "TF" ? close1 < entryLongLevel and close >= entryLongLevel : close1 > entryShortLevel and low <= entryShortLevel
+shortSignal = entry2 == "TF" ? close1 > entryShortLevel and close <= entryShortLevel : close1 < entryLongLevel and high >= entryLongLevel
+
+if tradesToday < maxtrades
+    if longSignal and not shortSignal and strategy.position_size <= 0
+        strategy.entry("Long", strategy.long)
+        tradesToday := tradesToday + 1
+    else if shortSignal and not longSignal and strategy.position_size >= 0
+        strategy.entry("Short", strategy.short)
+        tradesToday := tradesToday + 1
+
+longSLraw = stoploss == "None" ? na : shortLevel(stoploss)
+longTPraw = takeprofit == "None" ? na : longLevel(takeprofit)
+shortSLraw = stoploss == "None" ? na : longLevel(stoploss)
+shortTPraw = takeprofit == "None" ? na : shortLevel(takeprofit)
+
+pos = strategy.position_size
+avg = strategy.position_avg_price
+longSL = pos > 0 and not na(longSLraw) and longSLraw < avg ? longSLraw : na
+longTP = pos > 0 and not na(longTPraw) and longTPraw > avg ? longTPraw : na
+shortSL = pos < 0 and not na(shortSLraw) and shortSLraw > avg ? shortSLraw : na
+shortTP = pos < 0 and not na(shortTPraw) and shortTPraw < avg ? shortTPraw : na
+
+strategy.exit("Long Exit", from_entry="Long", stop=longSL, limit=longTP)
+strategy.exit("Short Exit", from_entry="Short", stop=shortSL, limit=shortTP)

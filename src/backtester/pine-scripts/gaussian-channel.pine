@@ -1,0 +1,81 @@
+//@version=6
+// Gaussian Channel Strategy (RezzoRedPriest): N-pole Gaussian filter channel on the sampled source and true range,
+// entries on price crossing the selected signal line, optional reduced-lag / fast-response modes.
+strategy("Gaussian Channel Strategy", overlay=true, default_qty_type=strategy.percent_of_equity, default_qty_value=100)
+
+startDate = input.time(timestamp(1970, 1, 1, 0, 0), "Start trading date (exchange time)")
+src = input.source(hlc3, "Source")
+N = input.int(4, "Poles", minval=1, maxval=9)
+per = input.int(144, "Sampling Period", minval=2)
+mult = input.float(1.414, "Filtered True Range Multiplier", minval=0)
+modeLag = input.bool(false, "Reduced Lag Mode")
+modeFast = input.bool(false, "Fast Response Mode")
+sigLineLong = input.string("Filter (middle)", "Long -> signal line", options=["Filter (middle)", "Upper band", "Lower band"])
+sigLineShort = input.string("Filter (middle)", "Short -> signal line", options=["Filter (middle)", "Upper band", "Lower band"])
+dirLong = input.string("Cross Up", "Long when price", options=["Cross Up", "Cross Down"])
+dirShort = input.string("Cross Down", "Short when price", options=["Cross Up", "Cross Down"])
+tradeLong = input.bool(true, "Enable LONG-side trades")
+tradeShort = input.bool(true, "Enable SHORT-side trades")
+reverseOnOpp = input.bool(true, "On opposite signal: reverse (else just exit)")
+lookback = input.int(3, "Lookback bars for late entry", minval=0)
+
+beta = (1 - math.cos((4 * math.asin(1)) / per)) / (math.pow(1.414, 2.0 / N) - 1)
+alpha = -beta + math.sqrt(beta * beta + 2 * beta)
+lag = int((per - 1) / (2.0 * N))
+
+// The direct i-pole recurrence is the cascade of i first-order filters. Each call site keeps its own stages.
+filtStep(float s, float a, int n, array<float> stages) =>
+    float y = s
+    for k = 0 to n - 1
+        prev = array.get(stages, k)
+        y := a * y + (1 - a) * nz(prev)
+        array.set(stages, k, y)
+    y
+
+var srcNStages = array.new_float(9, 0.0)
+var src1Stages = array.new_float(1, 0.0)
+var trNStages = array.new_float(9, 0.0)
+var tr1Stages = array.new_float(1, 0.0)
+
+tr = ta.tr(true)
+s = src
+t = tr
+srcData = modeLag ? s + (s - src[lag]) : s
+trData = modeLag ? t + (t - tr[lag]) : t
+fN = filtStep(srcData, alpha, N, srcNStages)
+f1 = filtStep(srcData, alpha, 1, src1Stages)
+fTrN = filtStep(trData, alpha, N, trNStages)
+fTr1 = filtStep(trData, alpha, 1, tr1Stages)
+
+filt = modeFast ? (fN + f1) / 2 : fN
+filtTr = modeFast ? (fTrN + fTr1) / 2 : fTrN
+hBand = filt + filtTr * mult
+lBand = filt - filtTr * mult
+
+lineOf(string choice) =>
+    choice == "Upper band" ? hBand : choice == "Lower band" ? lBand : filt
+sigLineL = lineOf(sigLineLong)
+sigLineS = lineOf(sigLineShort)
+
+longUp = ta.crossover(src, sigLineL)
+longDown = ta.crossunder(src, sigLineL)
+shortUp = ta.crossover(src, sigLineS)
+shortDown = ta.crossunder(src, sigLineS)
+sinceLongUp = ta.barssince(longUp)
+sinceLongDown = ta.barssince(longDown)
+sinceShortUp = ta.barssince(shortUp)
+sinceShortDown = ta.barssince(shortDown)
+
+if time >= startDate
+    longCond = dirLong == "Cross Up" ? longUp or (src > sigLineL and sinceLongUp <= lookback) : longDown or (src < sigLineL and sinceLongDown <= lookback)
+    shortCond = dirShort == "Cross Up" ? shortUp or (src > sigLineS and sinceShortUp <= lookback) : shortDown or (src < sigLineS and sinceShortDown <= lookback)
+    if longCond
+        if strategy.position_size < 0
+            strategy.close("Short")
+        if tradeLong and (strategy.position_size == 0 or (reverseOnOpp and strategy.position_size <= 0))
+            strategy.entry("Long", strategy.long)
+    if shortCond
+        if strategy.position_size > 0
+            strategy.close("Long")
+        if tradeShort and (strategy.position_size == 0 or (reverseOnOpp and strategy.position_size >= 0))
+            strategy.entry("Short", strategy.short)

@@ -1,5 +1,5 @@
 /**
- * Pine Script v6 sources of forty built-in and community strategies.
+ * Pine Script v6 sources of fifty built-in and community strategies.
  *
  * Pilot conversion for the PineWASM engine: the sources are bundled as text
  * through Vite's `?raw` imports (no filesystem at runtime), so the same strings
@@ -47,6 +47,16 @@ import tomukasScaleInSource from './tomukas-scale-in.pine?raw';
 import tripleEmaTrendSource from './triple-ema-trend.pine?raw';
 import utBotV2Source from './ut-bot-v2.pine?raw';
 import voltyExpanCloseSource from './volty-expan-close.pine?raw';
+import bollingerBandsDirectedSource from './bollinger-bands-directed.pine?raw';
+import technicalRatingsSource from './technical-ratings.pine?raw';
+import bullishEngulfingSource from './bullish-engulfing.pine?raw';
+import gaussianChannelSource from './gaussian-channel.pine?raw';
+import trendStateSource from './trend-state.pine?raw';
+import omegaPivotSource from './omega-pivot.pine?raw';
+import pivotPointsSource from './pivot-points.pine?raw';
+import kwanNrpSource from './kwan-nrp.pine?raw';
+import futuresHoursRsiSource from './futures-hours-rsi.pine?raw';
+import auroraKamaSource from './aurora-kama.pine?raw';
 
 export interface PineScriptSource {
   /** Stable id of the corresponding TypeScript built-in. */
@@ -98,4 +108,14 @@ export const PINE_SCRIPTS: readonly PineScriptSource[] = [
   { key: 'bitcoin-superflip', title: 'BTCUSD Supertrend + EMA Trend Filter (1H)', source: bitcoinSuperflipSource },
   { key: 'supertrend-strategy', title: 'SuperTrend STRATEGY', source: supertrendStrategySource },
   { key: 'mean-reversion-vf', title: 'Mean Reversion V-F', source: meanReversionVfSource },
+  { key: 'bollinger-bands-directed', title: 'Bollinger Bands strategy directed', source: bollingerBandsDirectedSource },
+  { key: 'technical-ratings', title: 'Technical ratings strategy', source: technicalRatingsSource },
+  { key: 'bullish-engulfing', title: 'Buy&Sell Bullish Engulfing Strategy [The Quant Science]', source: bullishEngulfingSource },
+  { key: 'gaussian-channel', title: 'Gaussian Channel Strategy', source: gaussianChannelSource },
+  { key: 'trend-state', title: 'Trend State Strategy', source: trendStateSource },
+  { key: 'omega-pivot', title: 'Pivot Strategy [OmegaTools]', source: omegaPivotSource },
+  { key: 'pivot-points', title: 'Pivot Points Strategy', source: pivotPointsSource },
+  { key: 'kwan-nrp', title: 'Kwan NRP Backtest', source: kwanNrpSource },
+  { key: 'futures-hours-rsi', title: 'Futures Trading Hours RSI Strategy', source: futuresHoursRsiSource },
+  { key: 'aurora-kama', title: 'Aurora KAMA Trend', source: auroraKamaSource },
 ];

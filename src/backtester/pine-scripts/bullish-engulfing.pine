@@ -1,0 +1,48 @@
+//@version=6
+// Buy&Sell Bullish Engulfing (The Quant Science): limit entry on an engulfing candle while the trend is down, exits
+// when strategy equity crosses the profit / loss target set at entry.
+strategy("Buy&Sell Bullish Engulfing Strategy [The Quant Science]", overlay=true, default_qty_type=strategy.percent_of_equity, default_qty_value=100, pyramiding=1, currency=currency.USDT, initial_capital=10000, commission_type=strategy.commission.percent, commission_value=0.07, process_orders_on_close=true, close_entries_rule="ANY")
+
+profit = input.float(2.0, "Target profit [%]", minval=0, step=0.1, group="Settings")
+stoploss = input.float(2.0, "Stop Loss [%]", minval=0, step=0.1, group="Settings")
+ordersSize = input.float(30.0, "Position Order Size [%]", minval=0.1, maxval=100, step=0.1, group="Settings", tooltip="Percentage size of each order calculated based on starting initial capital.")
+trendRule = input.string("SMA50", "Detect Trends Based On", options=["SMA50", "SMA50, SMA200", "No detection"], group="Design Settings")
+
+initialEquity = strategy.initial_capital
+sma50 = ta.sma(close, 50)
+sma200 = ta.sma(close, 200)
+
+body = math.abs(close - open)
+bodyAvg = ta.ema(body, 14)
+
+var float entryEquity = na
+var float entryPrice = na
+var float targetEquity = na
+var float stopEquity = na
+
+qtyOrder = initialEquity * ordersSize / 100.0 / close
+downTrend = trendRule == "SMA50" ? close < sma50 : trendRule == "SMA50, SMA200" ? close < sma50 and sma50 < sma200 : true
+
+bodyNow = body
+bodyPrev = body[1]
+open1 = open[1]
+close1 = close[1]
+longBody = bodyNow > bodyAvg
+whiteBody = open < close
+blackBodyPrev = open1 > close1
+smallBodyPrev = bodyPrev < bodyAvg[1]
+engulfing = downTrend and whiteBody and longBody and blackBodyPrev and smallBodyPrev and close >= open1 and open <= close1 and (close > open1 or open < close1)
+
+noTrade = strategy.opentrades == 0
+if engulfing and noTrade
+    entryEquity := strategy.equity
+    entryPrice := close
+    targetEquity := entryEquity + entryEquity * profit / 100.0
+    stopEquity := entryEquity - entryEquity * stoploss / 100.0
+    strategy.entry("#ENTRY", strategy.long, qty=qtyOrder, limit=entryPrice)
+
+// The source exits on an equity crossover against the stored targets, not on a price level.
+if ta.crossover(strategy.equity, targetEquity)
+    strategy.exit("#TP", from_entry="#ENTRY", limit=close)
+if ta.crossunder(strategy.equity, stopEquity)
+    strategy.exit("#SL", from_entry="#ENTRY", limit=close)

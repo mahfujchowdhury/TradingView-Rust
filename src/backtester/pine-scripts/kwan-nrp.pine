@@ -1,0 +1,36 @@
+//@version=6
+// Kwan NRP Backtest (HPotter): average of Stochastic x RSI / Momentum; trade the direction of its change.
+strategy("Kwan NRP Backtest", shorttitle="KNRP")
+
+xPrice = open
+lengthMomentum = input.int(9, "Length_Momentum", minval=1)
+lengthRSI = input.int(9, "Length_RSI", minval=1)
+lengthStoch = input.int(9, "Length_Stoch", minval=1)
+lengthNRP = input.int(21, "Length_NRP", minval=1)
+reverse = input.bool(false, "Trade reverse")
+
+xMom = close / close[lengthMomentum] * 100
+xRSI = ta.rsi(xPrice, lengthRSI)
+// The source declares Length_Stoch but the Stochastic call always uses 9.
+xStoch = ta.stoch(xPrice, high, low, 9)
+
+var knrp = array.new_float(0)
+if not na(xMom) and xMom != 0
+    array.push(knrp, xStoch * xRSI / xMom)
+
+float total = 0.0
+if array.size(knrp) > lengthNRP
+    for i = array.size(knrp) - lengthNRP to array.size(knrp) - 1
+        total := total + array.get(knrp, i)
+avr = total / lengthNRP
+
+avrPrev = avr[1]
+pos = na(avrPrev) ? 0 : avr > avrPrev ? 1 : avr < avrPrev ? -1 : 0
+signal = reverse and pos == -1 ? 1 : reverse and pos == 1 ? -1 : pos
+
+if signal == 1
+    strategy.entry("Long", strategy.long)
+if signal == -1
+    strategy.entry("Short", strategy.short)
+if signal == 0
+    strategy.close_all()

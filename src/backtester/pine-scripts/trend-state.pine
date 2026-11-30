@@ -1,0 +1,35 @@
+//@version=6
+// Trend State Strategy (Zomzi): ALMA-smoothed step filter, long while the filter state is bullish, flat otherwise.
+strategy("Trend State Strategy", shorttitle="TSS_Strat", overlay=true, initial_capital=1000, default_qty_type=strategy.percent_of_equity, default_qty_value=100)
+
+srcType = input.string("Custom", "Source Type", options=["Close", "HL2", "HLC3", "OHLC4", "OCC3", "HLCC4", "Custom"], group="Calculation")
+length = input.int(5, "Sensitivity Length", minval=1, group="Calculation")
+multiplier = input.float(2, "Range Multiplier", minval=0.1, step=0.025, group="Calculation")
+offset = input.float(0.5, "Offset", minval=0.5, step=0.025, group="Calculation")
+sigma = input.float(1, "Sigma", minval=1, step=0.025, group="Calculation")
+confirmClose = input.bool(true, "Confirm Signals On Bar Close", group="Calculation")
+
+src = srcType == "Close" ? close : srcType == "HL2" ? hl2 : srcType == "HLC3" ? hlc3 : srcType == "OHLC4" ? (open + high + low + close) / 4 : srcType == "HLCC4" ? (high + low + 2 * close) / 4 : srcType == "OCC3" ? (open + 2 * close) / 3 : (open + 2 * high + 2 * low + 2 * close) / 7
+
+// Adaptive range from the ALMA-smoothed absolute movement.
+movement = math.abs(src - src[1])
+adaptiveRange = ta.alma(movement, length, offset, sigma) * multiplier
+
+// Step filter: follow the source once it leaves the previous step by the adaptive range.
+var float filterValue = na
+prevFilter = nz(filterValue[1], src)
+upper = prevFilter + adaptiveRange
+lower = prevFilter - adaptiveRange
+filterValue := src > upper ? src - adaptiveRange : src < lower ? src + adaptiveRange : prevFilter
+
+// Trend state, persisted while the filter is flat.
+var int trend = 0
+trend := filterValue > filterValue[1] ? 1 : filterValue < filterValue[1] ? -1 : nz(trend[1], 0)
+
+bullSignal = confirmClose ? trend[1] == 1 and nz(trend[2]) != 1 : trend == 1 and nz(trend[1]) != 1
+bearSignal = confirmClose ? trend[1] == -1 and nz(trend[2]) != -1 : trend == -1 and nz(trend[1]) != -1
+
+if bullSignal
+    strategy.entry("Long", strategy.long)
+if bearSignal
+    strategy.close("Long")

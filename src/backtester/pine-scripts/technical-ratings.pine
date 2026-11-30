@@ -1,0 +1,105 @@
+//@version=6
+// Technical ratings strategy: long above +0.5 and short below -0.5 on the Technical Ratings gauge, with a 3-ATR
+// stop and a 5-ATR trailing stop offset by 2 ATR.
+//
+// The gauge is the same set of moving averages and oscillators the Technical Ratings indicator uses. In this port the
+// rating is computed on the chart timeframe: the indicator's higher-timeframe input is kept for input parity but a
+// request.security call is not part of the strategy path.
+strategy("Technical ratings strategy", shorttitle="Technicals str", overlay=true, default_qty_type=strategy.percent_of_equity, default_qty_value=5)
+
+res = input.timeframe("", "Indicator Timeframe")
+ratingSignal = input.string("All", "Rating is based on", options=["MAs", "Oscillators", "All"])
+
+// A missing sample is a neutral vote; the indicator averages its indicator ratings and the caller nz()es them.
+sgn(float v) =>
+    na(v) ? 0.0 : math.sign(v)
+rate(float v, bool bull, bool bear) =>
+    na(v) ? 0.0 : bull ? 1.0 : bear ? -1.0 : 0.0
+
+// Ichimoku midpoints, as the ratings indicator computes them.
+midpoint(int len) =>
+    (ta.highest(high, len) + ta.lowest(low, len)) / 2
+con = midpoint(9)
+base = midpoint(26)
+lead1 = (con + base) / 2
+lead2 = midpoint(52)
+
+rsiValue = ta.rsi(close, 14)
+kStoch = ta.sma(ta.stoch(close, high, low, 14), 3)
+dStoch = ta.sma(kStoch, 3)
+kStochRsi = ta.sma(ta.stoch(rsiValue, rsiValue, rsiValue, 14), 3)
+dStochRsi = ta.sma(kStochRsi, 3)
+[diPlus, diMinus, adxValue] = ta.dmi(14, 14)
+[macdLine, signalLine, macdHist] = ta.macd(close, 12, 26, 9)
+cciValue = ta.cci(close, 20)
+momValue = ta.mom(close, 10)
+wprValue = ta.wpr(14)
+priceAvg = ta.ema(close, 50)
+ema13 = ta.ema(close, 13)
+bullPower = high - ema13
+bearPower = low - ema13
+
+// Ultimate Oscillator.
+trU = math.max(high, close[1]) - math.min(low, close[1])
+bpU = close - math.min(low, close[1])
+avg1 = math.sum(bpU, 7) / math.sum(trU, 7)
+avg2 = math.sum(bpU, 14) / math.sum(trU, 14)
+avg3 = math.sum(bpU, 28) / math.sum(trU, 28)
+uoValue = 100 * (4 * avg1 + 2 * avg2 + avg3) / 7
+
+// Awesome Oscillator.
+ao = ta.sma(hl2, 5) - ta.sma(hl2, 34)
+aoCrossUp = ta.crossover(ao, 0)
+aoCrossDn = ta.crossunder(ao, 0)
+
+// Moving averages: SMA and EMA at six lengths, HMA(9), VWMA(20), and the Ichimoku trend rating.
+sma10 = ta.sma(close, 10)
+sma20 = ta.sma(close, 20)
+sma30 = ta.sma(close, 30)
+sma50 = ta.sma(close, 50)
+sma100 = ta.sma(close, 100)
+sma200 = ta.sma(close, 200)
+ema10 = ta.ema(close, 10)
+ema20 = ta.ema(close, 20)
+ema30 = ta.ema(close, 30)
+ema50 = ta.ema(close, 50)
+ema100 = ta.ema(close, 100)
+ema200 = ta.ema(close, 200)
+hma9 = ta.hma(close, 9)
+vwma20 = ta.vwma(close, 20)
+
+ichiBull = lead1[26] > lead2[26] and base > lead1[26] and con > base and close > con
+ichiBear = lead1[26] < lead2[26] and base < lead1[26] and con < base and close < con
+ichiRate = rate(lead2, ichiBull, ichiBear)
+
+maScore = sgn(close - sma10) + sgn(close - sma20) + sgn(close - sma30) + sgn(close - sma50) + sgn(close - sma100) + sgn(close - sma200) + sgn(close - ema10) + sgn(close - ema20) + sgn(close - ema30) + sgn(close - ema50) + sgn(close - ema100) + sgn(close - ema200) + sgn(close - hma9) + sgn(close - vwma20) + ichiRate
+maRating = maScore / 15.0
+
+// Oscillators.
+rsiRate = rate(rsiValue[1], rsiValue < 30 and rsiValue[1] < rsiValue, rsiValue > 70 and rsiValue[1] > rsiValue)
+stochRate = rate(dStoch[1], kStoch < 20 and dStoch < 20 and kStoch > dStoch, kStoch > 80 and dStoch > 80 and kStoch < dStoch)
+cciRate = rate(cciValue[1], cciValue < -100 and cciValue > cciValue[1], cciValue > 100 and cciValue < cciValue[1])
+adxRate = rate(adxValue, adxValue > 20 and adxValue > adxValue[1] and diPlus > diMinus, adxValue > 20 and adxValue > adxValue[1] and diPlus < diMinus)
+aoRate = rate(ao[1], aoCrossUp or (ao > 0 and ao[1] > 0 and ao > ao[1] and ao[2] > ao[1]), aoCrossDn or (ao < 0 and ao[1] < 0 and ao < ao[1] and ao[2] < ao[1]))
+momRate = rate(momValue[1], momValue > momValue[1], momValue < momValue[1])
+macdRate = rate(signalLine, macdLine > signalLine, macdLine < signalLine)
+downTrend = close < priceAvg
+upTrend = close > priceAvg
+stochRsiRate = rate(priceAvg, downTrend and kStochRsi < 20 and dStochRsi < 20 and kStochRsi > dStochRsi, upTrend and kStochRsi > 80 and dStochRsi > 80 and kStochRsi < dStochRsi)
+wprRate = rate(wprValue[1], wprValue < -80 and wprValue > wprValue[1], wprValue > -20 and wprValue < wprValue[1])
+powerRate = rate(priceAvg, upTrend and bearPower < 0 and bearPower > bearPower[1], downTrend and bullPower > 0 and bullPower < bullPower[1])
+uoRate = rate(uoValue, uoValue > 70, uoValue < 30)
+
+oscScore = rsiRate + stochRate + cciRate + adxRate + aoRate + momRate + macdRate + stochRsiRate + wprRate + powerRate + uoRate
+oscRating = oscScore / 11.0
+
+totalRating = maRating * 0.5 + oscRating * 0.5
+signal = ratingSignal == "MAs" ? maRating : ratingSignal == "Oscillators" ? oscRating : totalRating
+
+if signal > 0.5
+    strategy.entry("long", strategy.long)
+if signal < -0.5
+    strategy.entry("short", strategy.short)
+
+atrValue = ta.atr(14)
+strategy.exit("sl/tp", loss=3.0 * atrValue / syminfo.mintick, trail_points=5.0 * atrValue / syminfo.mintick, trail_offset=2.0 * atrValue / syminfo.mintick)

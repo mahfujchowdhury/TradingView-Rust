@@ -43,6 +43,16 @@ const KEYS = [
   "bitcoin-superflip",
   "supertrend-strategy",
   "mean-reversion-vf",
+  "bollinger-bands-directed",
+  "technical-ratings",
+  "bullish-engulfing",
+  "gaussian-channel",
+  "trend-state",
+  "omega-pivot",
+  "pivot-points",
+  "kwan-nrp",
+  "futures-hours-rsi",
+  "aurora-kama",
 ];
 
 describe("PINE_SCRIPTS", () => {

@@ -75,8 +75,23 @@ const SUPERTREND_STRATEGY: &str =
     include_str!("../../../../src/backtester/pine-scripts/supertrend-strategy.pine");
 const MEAN_REVERSION_VF: &str =
     include_str!("../../../../src/backtester/pine-scripts/mean-reversion-vf.pine");
+const BOLLINGER_BANDS_DIRECTED: &str =
+    include_str!("../../../../src/backtester/pine-scripts/bollinger-bands-directed.pine");
+const TECHNICAL_RATINGS: &str =
+    include_str!("../../../../src/backtester/pine-scripts/technical-ratings.pine");
+const BULLISH_ENGULFING: &str =
+    include_str!("../../../../src/backtester/pine-scripts/bullish-engulfing.pine");
+const GAUSSIAN_CHANNEL: &str =
+    include_str!("../../../../src/backtester/pine-scripts/gaussian-channel.pine");
+const TREND_STATE: &str = include_str!("../../../../src/backtester/pine-scripts/trend-state.pine");
+const OMEGA_PIVOT: &str = include_str!("../../../../src/backtester/pine-scripts/omega-pivot.pine");
+const PIVOT_POINTS: &str = include_str!("../../../../src/backtester/pine-scripts/pivot-points.pine");
+const KWAN_NRP: &str = include_str!("../../../../src/backtester/pine-scripts/kwan-nrp.pine");
+const FUTURES_HOURS_RSI: &str =
+    include_str!("../../../../src/backtester/pine-scripts/futures-hours-rsi.pine");
+const AURORA_KAMA: &str = include_str!("../../../../src/backtester/pine-scripts/aurora-kama.pine");
 
-const SOURCES: [(&str, &str); 40] = [
+const SOURCES: [(&str, &str); 50] = [
     ("bar-up-dn", BAR_UP_DN),
     ("ma2-cross", MA2_CROSS),
     ("rsi", RSI),
@@ -117,6 +132,16 @@ const SOURCES: [(&str, &str); 40] = [
     ("bitcoin-superflip", BITCOIN_SUPERFLIP),
     ("supertrend-strategy", SUPERTREND_STRATEGY),
     ("mean-reversion-vf", MEAN_REVERSION_VF),
+    ("bollinger-bands-directed", BOLLINGER_BANDS_DIRECTED),
+    ("technical-ratings", TECHNICAL_RATINGS),
+    ("bullish-engulfing", BULLISH_ENGULFING),
+    ("gaussian-channel", GAUSSIAN_CHANNEL),
+    ("trend-state", TREND_STATE),
+    ("omega-pivot", OMEGA_PIVOT),
+    ("pivot-points", PIVOT_POINTS),
+    ("kwan-nrp", KWAN_NRP),
+    ("futures-hours-rsi", FUTURES_HOURS_RSI),
+    ("aurora-kama", AURORA_KAMA),
 ];
 
 const DAY: i64 = 86_400;
@@ -351,6 +376,71 @@ fn tomukas_bars() -> Vec<PineBar> {
     bars
 }
 
+/// Bars for the technical ratings strategy: a long flat base settles the 200-period averages, then a rising
+/// sawtooth (two up bars, one larger down bar) keeps the close above every average while the oscillators stay off
+/// their extremes, so the gauge reaches its +0.5 long level.
+fn ratings_bars() -> Vec<PineBar> {
+    let mut closes = Vec::new();
+    let mut price = 100.0;
+    for _ in 0..220 {
+        closes.push(price);
+    }
+    while closes.len() < 460 {
+        price += 2.0;
+        closes.push(price);
+        price += 2.0;
+        closes.push(price);
+        price -= 2.5;
+        closes.push(price);
+    }
+    bars_from_closes(&closes)
+}
+
+/// Bars for the bullish engulfing strategy: a steady decline (so the trend filter is down), a small black candle,
+/// then a long white candle that engulfs it, followed by a rally that lifts equity through the profit target.
+fn bullish_engulfing_bars() -> Vec<PineBar> {
+    let mut bars = Vec::new();
+    let mut price = 130.0;
+    for _ in 0..60 {
+        let open = price;
+        price -= 0.5;
+        push_bar(&mut bars, open, open + 0.5, price - 0.5, price);
+    }
+    let prev_open = price;
+    price -= 0.3;
+    push_bar(&mut bars, prev_open, prev_open + 0.3, price - 0.3, price);
+    let eng_open = price - 0.1;
+    let eng_close = prev_open + 0.7;
+    push_bar(&mut bars, eng_open, eng_close + 0.5, eng_open - 0.5, eng_close);
+    price = eng_close;
+    for _ in 0..30 {
+        let open = price;
+        price += 1.0;
+        push_bar(&mut bars, open, price + 0.5, open - 0.5, price);
+    }
+    bars
+}
+
+/// Daily bars stamped at 14:13 UTC, inside the futures-hours strategy's 08:30-15:00 session.
+fn session_bars() -> Vec<PineBar> {
+    let closes = closes_from_legs(
+        120.0,
+        &[
+            (20, -1.0),
+            (20, 1.0),
+            (20, -1.0),
+            (20, 1.0),
+            (20, -1.0),
+            (20, 1.0),
+        ],
+    );
+    let mut bars = bars_from_closes(&closes);
+    for (i, bar) in bars.iter_mut().enumerate() {
+        bar.time = T0 + i as i64 * DAY - 8 * 3_600;
+    }
+    bars
+}
+
 /// A short synthetic series shaped to give each strategy at least one signal.
 fn bars_for(key: &str) -> Vec<PineBar> {
     match key {
@@ -500,6 +590,37 @@ fn bars_for(key: &str) -> Vec<PineBar> {
         "mean-reversion-vf" => bars_from_closes(&closes_from_legs(
             100.0,
             &[(30, 0.0), (60, -1.0), (20, 1.0)],
+        )),
+        "bollinger-bands-directed" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(20, 0.0), (20, 2.0), (20, -2.0), (20, 2.0), (20, -2.0)],
+        )),
+        "technical-ratings" => ratings_bars(),
+        "bullish-engulfing" => bullish_engulfing_bars(),
+        "gaussian-channel" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(30, 0.0), (30, 3.0), (30, -3.0), (30, 3.0), (30, -3.0)],
+        )),
+        "trend-state" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(30, 0.0), (30, -1.0), (30, 1.0), (30, -1.0), (30, 1.0)],
+        )),
+        "omega-pivot" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(30, 1.0), (30, -1.0), (30, 1.0), (30, -1.0)],
+        )),
+        "pivot-points" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(130, 0.0), (60, 1.0), (60, -1.0), (60, 1.0)],
+        )),
+        "kwan-nrp" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(30, 1.0), (30, -1.0), (30, 1.0), (30, -1.0)],
+        )),
+        "futures-hours-rsi" => session_bars(),
+        "aurora-kama" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(210, 0.0), (60, 0.5), (80, -1.0), (60, 0.8)],
         )),
         other => panic!("no synthetic series for {other}"),
     }

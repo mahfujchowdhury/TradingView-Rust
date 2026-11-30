@@ -1,0 +1,73 @@
+//@version=6
+// Aurora KAMA | KAMA Adaptive Trend Strategy (blitz_locked): KAMA rising / falling persistence with an SMA trend
+// filter, entry cooldown, fixed stop and delayed trailing stop.
+strategy("Aurora KAMA Trend", shorttitle="Aurora-KAMA", overlay=true, initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=25, commission_type=strategy.commission.percent, commission_value=0.05, slippage=1, pyramiding=1, calc_on_order_fills=false, max_labels_count=500)
+
+// Kaufman's Adaptive Moving Average.
+kama(float srcSeries, int len, int fLen, int sLen) =>
+    var float result = na
+    diff = math.abs(srcSeries - srcSeries[1])
+    volatilitySum = math.sum(diff, len)
+    fastSC = 2.0 / (fLen + 1)
+    slowSC = 2.0 / (sLen + 1)
+    change = math.abs(srcSeries - srcSeries[len])
+    volatility = volatilitySum
+    er = volatility != 0 ? change / volatility : 0.0
+    sc = math.pow(er * (fastSC - slowSC) + slowSC, 2)
+    prev = result[1]
+    result := na(prev) ? srcSeries : prev + sc * (srcSeries - prev)
+    result
+
+// Inputs.
+srcInput = input.source(close, "Source", group="KAMA Settings")
+kamaLen = input.int(10, "Efficiency Ratio Length", minval=2, group="KAMA Settings")
+fastLen = input.int(2, "Fast EMA Length", minval=1, group="KAMA Settings")
+slowLen = input.int(30, "Slow EMA Length", minval=1, group="KAMA Settings")
+risingLen = input.int(3, "KAMA Rising Persistence (bars)", minval=1, group="Trend Confirmation")
+fallingLen = input.int(3, "KAMA Falling Persistence (bars)", minval=1, group="Trend Confirmation")
+useSmaFilter = input.bool(true, "Use Long-Term Trend Filter", group="Trend Confirmation")
+smaLen = input.int(200, "Trend Filter SMA Length", group="Trend Confirmation")
+direction = input.string("Long and Short", "Trade Direction", options=["Long", "Short", "Long and Short"], group="Trade Management")
+barsBetween = input.int(5, "Minimum Bars Between Entries", minval=0, group="Trade Management")
+useStop = input.bool(true, "Use Fixed Stop Loss %", group="Risk Management")
+stopPct = input.float(4.0, "Stop Loss %", minval=0.1, group="Risk Management")
+useTrail = input.bool(true, "Use Delayed Trailing Stop", group="Risk Management")
+trailPct = input.float(6.0, "Trailing Stop %", minval=0.1, group="Risk Management")
+trailDelay = input.int(5, "Delay Trailing by N Bars", minval=0, group="Risk Management")
+
+kamaVal = kama(srcInput, kamaLen, fastLen, slowLen)
+trendSma = ta.sma(close, smaLen)
+kamaRising = ta.rising(kamaVal, risingLen)
+kamaFalling = ta.falling(kamaVal, fallingLen)
+
+allowLong = direction == "Long" or direction == "Long and Short"
+allowShort = direction == "Short" or direction == "Long and Short"
+
+var int lastTradeBar = na
+longTrendOk = not useSmaFilter or close > trendSma
+shortTrendOk = not useSmaFilter or close < trendSma
+cooldownOk = na(lastTradeBar) or bar_index - lastTradeBar >= barsBetween
+longSignal = kamaRising and longTrendOk and allowLong and cooldownOk
+shortSignal = kamaFalling and shortTrendOk and allowShort and cooldownOk
+
+if longSignal and strategy.position_size <= 0
+    strategy.close("Short")
+    strategy.entry("Long", strategy.long)
+    lastTradeBar := bar_index
+if shortSignal and strategy.position_size >= 0
+    strategy.close("Long")
+    strategy.entry("Short", strategy.short)
+    lastTradeBar := bar_index
+
+// Risk management: fixed stop plus a trailing stop armed after the delay.
+inPosition = strategy.opentrades > 0
+barsInPosition = inPosition ? bar_index - strategy.opentrades.entry_bar_index(0) : 0
+trailArmed = inPosition and barsInPosition >= trailDelay
+avg = strategy.position_avg_price
+stopDist = avg * stopPct / 100.0
+trailDist = avg * trailPct / 100.0
+
+if strategy.position_size > 0
+    strategy.exit("Exit Long", from_entry="Long", stop=useStop ? avg - stopDist : na, trail_points=useTrail and trailArmed ? trailDist / syminfo.mintick : na, trail_offset=useTrail and trailArmed ? trailDist / syminfo.mintick : na)
+if strategy.position_size < 0
+    strategy.exit("Exit Short", from_entry="Short", stop=useStop ? avg + stopDist : na, trail_points=useTrail and trailArmed ? trailDist / syminfo.mintick : na, trail_offset=useTrail and trailArmed ? trailDist / syminfo.mintick : na)
