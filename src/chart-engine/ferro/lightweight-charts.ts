@@ -117,6 +117,18 @@ function opaqueBehind(el: Element): string | null {
     const c = getComputedStyle(node).backgroundColor;
     if (!isTransparent(c)) return c;
   }
+  // A chart made before its host is in the page (a report widget built in an
+  // effect) has no styled ancestor yet: use the page colour that transparent
+  // showed through (FerroChart would paint black otherwise).
+  if (typeof document !== "undefined") {
+    for (const node of [document.body, document.documentElement]) {
+      const c = node ? getComputedStyle(node).backgroundColor : "";
+      if (!isTransparent(c)) return c;
+    }
+    // The page paints its ground with this token when body/html are transparent.
+    const app = getComputedStyle(document.documentElement).getPropertyValue("--color-bg-primary").trim();
+    if (app && !isTransparent(app)) return app;
+  }
   return null;
 }
 
@@ -1641,6 +1653,7 @@ function extendSeries<T extends base.SeriesType>(
   const setData = internals.setData.bind(series);
   const update = internals.update.bind(series);
   const basePriceScale = internals.priceScale.bind(series);
+  const basePriceToCoordinate = internals.priceToCoordinate.bind(series);
   const data: unknown[] = [];
   const listeners = new Set<() => void>();
   const primitives = new Set<ISeriesPrimitive<any>>();
@@ -1898,10 +1911,13 @@ function extendSeries<T extends base.SeriesType>(
       listeners.delete(listener);
     },
     priceToCoordinate(price: number) {
-      // The last frame's mapping, never the base series: FerroChart refuses
-      // calls while a layer builds, and a primitive draws there. A price the
-      // frame does not map has no y (the primitive skips it).
-      return host.priceToPaneY(price, paneIndex());
+      const y = host.priceToPaneY(price, paneIndex());
+      // FerroChart refuses calls while a layer builds, and a primitive draws
+      // there: answer with the last frame only (null when it cannot map).
+      if (host.isBuilding()) return y;
+      // Outside a frame (the drawings' SVG overlay, hit tests) the last frame
+      // may be missing or stale; the series still knows its own mapping.
+      return y ?? basePriceToCoordinate(price);
     },
     coordinateToPrice(y: number) {
       return host.paneYToPrice(y, paneIndex());
