@@ -135,6 +135,10 @@ const INVALID_SYMBOL: StudyError = { kind: 'invalidSymbol', title: 'Invalid symb
 function studyErrorOf(err: unknown): StudyError {
   const message = err instanceof Error ? err.message : String(err);
   if (/^Invalid symbol\b/.test(message)) return INVALID_SYMBOL;
+  // A legacy JavaScript study is archived: the runtime says so, in words the legend can show.
+  if (message === 'legacy_javascript_read_only') {
+    return { kind: 'error', title: 'JavaScript script', message: 'This script is JavaScript and can no longer run. Rewrite it in Pine Script v6.' };
+  }
   // A study without the data it reads (e.g. volume on a series without volume): its own status title.
   const title = (err as { studyTitle?: unknown } | null)?.studyTitle;
   if (typeof title === 'string') return { kind: 'error', title, message };

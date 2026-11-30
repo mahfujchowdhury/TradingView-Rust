@@ -73,7 +73,13 @@ export function chooseTimeTicks(
         break;
       }
     }
-    if (chosen.length > fit.maxTicks) chosen = thin(chosen, fit.maxTicks);
+    if (chosen.length > fit.maxTicks) {
+      // Nothing fits whole: keep the coarsest unit (years, not a mix of years
+      // and months) and thin that, as the weighted axis does.
+      const coarse = candidates.filter((t) => RANK[t.unit] >= RANK[units[0]]);
+      if (coarse.length >= 2) chosen = coarse;
+      chosen = thin(chosen, fit.maxTicks);
+    }
   }
 
   const out: TimeTick[] = [];

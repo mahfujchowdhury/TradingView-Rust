@@ -38,7 +38,6 @@ import {
 } from "./pine-diagnostics";
 import { OakScriptMenu } from "./OakScriptMenu";
 import {
-  LEGACY_JAVASCRIPT_READ_ONLY,
   notifyScriptCompiled,
   notifyScriptRenamed,
   OAKSCRIPT_OPEN_EVENT,
@@ -57,7 +56,6 @@ import { typeIdOf } from "../chart/indicators/study-id";
 import { onAppEvent } from "../../data/app-events";
 import { confirmDelete, showRename } from "../../components/Dialogs";
 import {
-  type BuiltinSource,
   builtinName,
   builtinScriptId,
   builtinTypeOf,
@@ -121,7 +119,14 @@ type Props = {
 };
 
 /** A source the editor shows read-only (a built-in's JavaScript source, a data plugin's script). */
-type ReadOnlySource = BuiltinSource & { script?: string };
+type ReadOnlySource = {
+  typeId: string;
+  name: string;
+  source: string;
+  language: scripts.OakScriptLanguage;
+  runnable: boolean;
+  script?: string;
+};
 
 export function OakScriptPanel(props: Props) {
   const detached = () => (props.placement ?? "in-place") !== "in-place";
@@ -218,7 +223,7 @@ export function OakScriptPanel(props: Props) {
       source: s.source,
       script: id,
       // The editor only displays a plugin's script; it is never compiled or run from here.
-      language: "javascript",
+      language: scripts.scriptLanguage(s),
       runnable: false,
     });
     setIsStrategy(false);
@@ -236,7 +241,7 @@ export function OakScriptPanel(props: Props) {
     }),
   );
 
-  // The legends show "Opened in OakScript Editor" on the studies of the shown script; its name titles an editor tab
+  // The legends show "Opened in Pine Editor" on the studies of the shown script; its name titles an editor tab
   // or window.
   createEffect(() => setOpenedScript(shownId()));
   createEffect(() => setShownScriptName(shownName()));
@@ -270,7 +275,16 @@ export function OakScriptPanel(props: Props) {
   /** The type id this script is on the chart with (any instance), if any. */
   const idOnChart = () => chartIdsOf(currentScript().id).find((id) => props.indicators.some((x) => typeIdOf(x) === id));
   const onChart = () => idOnChart() !== undefined;
+  /** The shown script is Pine (a built-in's JavaScript source and a legacy script are not). */
+  const scriptIsPine = () => (builtin() ? builtin()!.language === "pine" : scripts.scriptLanguage(currentScript()) === "pine");
+  /** Add to chart is meaningful: a built-in study, or a Pine script. A JavaScript script cannot run. */
+  const canAddToChart = () => (builtin() ? !builtin()!.script || builtin()!.language === "pine" : scriptIsPine());
+  const removeFromChart = () => !builtin() && onChart();
   function toggleOnChart(): void {
+    if (!canAddToChart() && !removeFromChart()) {
+      log("error", translate("JavaScript scripts cannot run. Rewrite it in Pine Script v6."));
+      return;
+    }
     // A built-in: "Add to chart" adds the built-in study (one more instance), as the reference does.
     const b = builtin();
     if (b) {
@@ -303,7 +317,7 @@ export function OakScriptPanel(props: Props) {
     // Legacy JavaScript is read-only at runtime: its source still opens and exports here, but it is never compiled
     // or run by the OakScript engine again.
     if (scripts.scriptLanguage(script) !== "pine") {
-      log("error", LEGACY_JAVASCRIPT_READ_ONLY);
+      log("error", translate("JavaScript scripts cannot run. Rewrite it in Pine Script v6."));
       return;
     }
     log("info", "Compiling...");
@@ -317,7 +331,7 @@ export function OakScriptPanel(props: Props) {
           const [positioned] = pineDiagnosticsFromCompile([first], source);
           log("error", positioned?.message ?? first.message, positioned ? { line: positioned.line, col: positioned.column ?? 1 } : undefined);
         } else {
-          log("error", "pine_compile_failed");
+          log("error", translate("Compilation failed"));
         }
         return;
       }
@@ -422,7 +436,8 @@ export function OakScriptPanel(props: Props) {
   /** A new Community post in Technical Analysis holding the script's code (and the chart it runs on). */
   function shareScript(): void {
     const s = builtin() ?? currentScript();
-    requestShare({ to: "c:general", attach: true, title: s.name, body: "```js\n" + s.source.trim() + "\n```\n" });
+    const fence = scripts.scriptLanguage(s) === "pine" ? "pine" : "js";
+    requestShare({ to: "c:general", attach: true, title: s.name, body: `\`\`\`${fence}\n` + s.source.trim() + "\n```\n" });
   }
 
   function exportScript(): void {
@@ -434,8 +449,8 @@ export function OakScriptPanel(props: Props) {
   function importScript(file: File): void {
     void file.text().then((text) => {
       const name = file.name.replace(/\.[^.]*$/, "") || "Imported script";
-      const s = scripts.createScript(name);
-      scripts.saveSource(s.id, text);
+      // A .js/.mjs/.ts file is a legacy JavaScript script (read-only); anything else is Pine.
+      const s = scripts.createScript(name, text, scripts.languageOfFile(file.name));
       openScript(s.id);
     });
   }
@@ -610,7 +625,7 @@ export function OakScriptPanel(props: Props) {
           <input
             ref={importInputRef}
             type="file"
-            accept=".js,.mjs,.ts,text/javascript"
+            accept=".pine,.txt,.js,.mjs,.ts,text/plain,text/javascript"
             style={{ display: "none" }}
             onChange={(e) => {
               const file = (e.currentTarget as HTMLInputElement).files?.[0];
@@ -623,6 +638,8 @@ export function OakScriptPanel(props: Props) {
           <button
             type="button"
             class="oak-panel__action-btn"
+            disabled={!canAddToChart() && !removeFromChart()}
+            title={canAddToChart() || removeFromChart() ? undefined : "JavaScript scripts cannot run. Rewrite it in Pine Script v6."}
             onClick={toggleOnChart}
           >
             {!builtin() && onChart() ? "Remove from chart" : "Add to chart"}
@@ -743,7 +760,7 @@ export function OakScriptPanel(props: Props) {
           </span>
         </div>
       </Show>
-      <Show when={!builtin() && scripts.isLegacyScript(currentScript()) && !minimized()}>
+      <Show when={!builtin() && !scriptIsPine() && !minimized()}>
         <div class="oak-panel__readonly" role="note" data-qa-id="oakscript-legacy">
           <span class="oak-panel__readonly-icon" aria-hidden="true">
             <svg viewBox="0 0 18 18" width="22" height="22">
@@ -774,7 +791,13 @@ export function OakScriptPanel(props: Props) {
             <OakScriptEditor
               theme={props.theme}
               scriptId={currentScript().id}
-              readOnly={builtin() ? { id: shownId(), source: builtin()!.source } : null}
+              readOnly={
+                builtin()
+                  ? { id: shownId(), source: builtin()!.source, language: builtin()!.language }
+                  : !scriptIsPine()
+                    ? { id: currentScript().id, source: currentScript().source, language: "javascript" }
+                    : null
+              }
               onCursor={(line, col) => setCursor({ line, col })}
               onSaved={(scriptId, source) => void compileScript(scriptId, source)}
               onReady={(api) => {

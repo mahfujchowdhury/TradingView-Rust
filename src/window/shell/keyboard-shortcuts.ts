@@ -60,6 +60,14 @@ export type ShortcutActions = {
   openLayoutBrowser: () => void;
 };
 
+/** A dialog the user can see (a closed one left in the tree must not block keys). */
+function dialogOpen(): boolean {
+  for (const el of document.querySelectorAll<HTMLElement>('[role="dialog"]')) {
+    if (el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden") return true;
+  }
+  return false;
+}
+
 /** Listen to the shortcuts (document keydown / keyup, window blur). Returns
  *  the disposer. */
 export function installKeyboardShortcuts(a: ShortcutActions): () => void {
@@ -131,7 +139,7 @@ export function installKeyboardShortcuts(a: ShortcutActions): () => void {
     if (e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey && e.code === "KeyQ" && !e.getModifierState?.("AltGraph")) {
       const tgt = e.target as HTMLElement | null;
       const typing = !!(tgt && (tgt.tagName === "INPUT" || tgt.tagName === "TEXTAREA" || tgt.isContentEditable));
-      if (!typing && !document.querySelector('[role="dialog"]')) {
+      if (!typing && !dialogOpen()) {
         e.preventDefault();
         emitAppEvent("chart-reset-time");
         return;
@@ -144,7 +152,7 @@ export function installKeyboardShortcuts(a: ShortcutActions): () => void {
     if (e.ctrlKey && !e.metaKey && e.code === "KeyS") {
       const tgt = e.target as HTMLElement | null;
       const typing = !!(tgt && (tgt.tagName === "INPUT" || tgt.tagName === "TEXTAREA" || tgt.isContentEditable));
-      const modal = !!document.querySelector('[role="dialog"]');
+      const modal = dialogOpen();
       if (!typing && !modal) {
         if (e.altKey && !e.shiftKey && !e.getModifierState?.("AltGraph")) {
           e.preventDefault();
@@ -160,7 +168,7 @@ export function installKeyboardShortcuts(a: ShortcutActions): () => void {
     }
     // Alt+A → Create alert. Handled before the modifier guard.
     if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "a" || e.key === "A")) {
-      if (document.querySelector('[role="dialog"]')) return;
+      if (dialogOpen()) return;
       e.preventDefault();
       // On the selected study when it is a source, at the crosshair price.
       setAlertDialog({ symbol: symbol(), ...(activeChartProbe()?.alertTarget?.() ?? {}) });
@@ -171,7 +179,7 @@ export function installKeyboardShortcuts(a: ShortcutActions): () => void {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === "z" || e.key === "Z")) {
       const tgt = e.target as HTMLElement | null;
       const typing = !!(tgt && (tgt.tagName === "INPUT" || tgt.tagName === "TEXTAREA" || tgt.isContentEditable));
-      if (typing || document.querySelector('[role="dialog"]')) return;
+      if (typing || dialogOpen()) return;
       e.preventDefault();
       if (e.shiftKey) a.redo();
       else a.undo();
@@ -180,7 +188,7 @@ export function installKeyboardShortcuts(a: ShortcutActions): () => void {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "y" || e.key === "Y")) {
       const tgt = e.target as HTMLElement | null;
       const typing = !!(tgt && (tgt.tagName === "INPUT" || tgt.tagName === "TEXTAREA" || tgt.isContentEditable));
-      if (typing || document.querySelector('[role="dialog"]')) return;
+      if (typing || dialogOpen()) return;
       e.preventDefault();
       a.redo();
       return;
@@ -194,7 +202,7 @@ export function installKeyboardShortcuts(a: ShortcutActions): () => void {
     }
     // Ctrl/Cmd+Shift+T → reopen the newest closed tab / window.
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.shiftKey && (e.key === "t" || e.key === "T")) {
-      if (document.querySelector('[role="dialog"]')) return;
+      if (dialogOpen()) return;
       e.preventDefault();
       void reopenClosed();
       return;
@@ -207,7 +215,7 @@ export function installKeyboardShortcuts(a: ShortcutActions): () => void {
     }
     // Ctrl/Cmd+S → save the active chart layout ("Save layout").
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "s" || e.key === "S")) {
-      if (document.querySelector('[role="dialog"]')) return;
+      if (dialogOpen()) return;
       e.preventDefault();
       a.saveLayout();
       return;
@@ -219,7 +227,7 @@ export function installKeyboardShortcuts(a: ShortcutActions): () => void {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.code === "KeyU" || e.code === "KeyW")) {
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable || el.closest?.(".monaco-editor"))) return;
-      if (document.querySelector('[role="dialog"]')) return;
+      if (dialogOpen()) return;
       e.preventDefault();
       if (e.code === "KeyU") duplicateTab(activeTabId());
       else closeTab(activeTabId());
@@ -230,7 +238,7 @@ export function installKeyboardShortcuts(a: ShortcutActions): () => void {
     // plain div (only an IME fallback textarea exists), so the OakScript
     // editor must be recognized structurally, not by tag.
     const editable = !!(t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable || t.closest?.(".monaco-editor")));
-    const blocked = editable || !!document.querySelector('[role="dialog"]');
+    const blocked = editable || dialogOpen();
     // Space / Shift+Space → load the next / previous watchlist symbol, even
     // when the chart (not the watchlist) holds focus. When the watchlist
     // itself is focused, its own key handler runs — defer to it here so the

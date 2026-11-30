@@ -43,7 +43,7 @@ import { EquityStrip, type StripHover } from "./equity-strip";
 import { equityPoints, reportPeriods, whitespaceTimes, type EquityPoint } from "./equity-data";
 import { DASH, MINUS, money, percent as pct } from "./format";
 import { cachedSymbolSessions } from "../../data/session";
-import { uiTheme } from "../header/chart-settings";
+import { reportTheme } from "./report-chart-kit";
 import { translateAs, translateWith } from "../../i18n/translator";
 
 const FONT = `-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif`;
@@ -55,16 +55,17 @@ const BUY_HOLD = "#5B9CF6";
  *  report's; the light ones are the theme tokens with the same dark values
  *  (as in the stylesheets). */
 function themeColors() {
-  const light = uiTheme() === "light";
+  const light = reportTheme() === "light";
   const css = getComputedStyle(document.documentElement);
-  const v = (name: string, dark: string) => (light ? css.getPropertyValue(name).trim() || dark : dark);
+  const v = (name: string, dark: string, lightFallback = dark) =>
+    light ? css.getPropertyValue(name).trim() || lightFallback : dark;
   return {
-    bg: v("--ot-chart-bg", "#0F0F0F"),
-    text: v("--color-content-primary-neutral-semi-bold", "#B8B8B8"),
+    bg: v("--ot-chart-bg", "#0F0F0F", "#FFFFFF"),
+    text: v("--color-content-primary-neutral-semi-bold", "#B8B8B8", "#0F0F0F"),
     grid: light ? v("--ot-chart-grid", "rgba(219, 219, 219, 0.2)") : "rgba(219, 219, 219, 0.2)",
-    crosshair: v("--color-container-fill-primary-neutral-normal", "#4A4A4A"),
-    zero: v("--color-bg-primary-hover", "#2E2E2E"),
-    markerBorder: light ? v("--ot-chart-bg", "#000000") : "#000000",
+    crosshair: v("--color-container-fill-primary-neutral-normal", "#4A4A4A", "#D1D1D1"),
+    zero: v("--color-bg-primary-hover", "#2E2E2E", "#E0E0E0"),
+    markerBorder: light ? v("--ot-chart-bg", "#000000", "#FFFFFF") : "#000000",
   };
 }
 /** Autoscale margins (px) and the room kept around the zero line (the reference app `I()` / `E`). */

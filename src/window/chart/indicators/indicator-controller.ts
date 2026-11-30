@@ -277,7 +277,7 @@ export class IndicatorController {
   constructor(chart: IChartApi, host: IndicatorHost) {
     this.chart = chart;
     this.host = host;
-    this.panes = new PaneAllocator(chart, this.instances, () => this.host.mainPaneMoved());
+    this.panes = new PaneAllocator(chart, this.instances, () => this.host.mainPaneMoved(), () => this.redrawAll());
     this.scales = new StudyScales(chart, host, this.instances, this.options, this.panes);
     chart.timeScale().subscribeVisibleTimeRangeChange(this.onVisibleRange);
     this.otherSymbols = new OtherSymbolBars((keys, live) => this.onSymbolsMoved(keys, live), `ind:${host.chartId}`);

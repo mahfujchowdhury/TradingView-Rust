@@ -16,8 +16,8 @@
  * A study that failed shows a status pill after its title (cross for a symbol
  * that cannot be loaded, "!" for another error) and no values; the pill's
  * tooltip is the error title, a click opens a panel with the message under it.
- * A study whose source is open in the OakScript editor shows the green
- * "Opened in OakScript Editor" pill; its panel's "Go there now" shows the
+ * A study whose source is open in the Pine editor shows the green
+ * "Opened in Pine Editor" pill; its panel's "Go there now" shows the
  * editor (reference legend status for a script open in its editor).
  */
 import { Icon } from "../../components/Icon";
@@ -47,7 +47,7 @@ type Props = {
    *  true); opens it in the editor. */
   hasSource?: (id: string) => boolean;
   onSource?: (id: string) => void;
-  /** The study's source is open in the OakScript editor: "Opened in OakScript Editor" status pill, whose panel's
+  /** The study's source is open in the Pine editor: "Opened in Pine Editor" status pill, whose panel's
    *  "Go there now" calls onSource. */
   openedInEditor?: (id: string) => boolean;
   /** Show interval settings button (study hidden on the chart's interval):
@@ -161,8 +161,8 @@ const NA = "\u2205";
 const errorIcon = (e: StudyError) => (e.kind === "invalidSymbol" ? ICON_ERROR_CROSS() : ICON_ERROR_MARK());
 
 /** Status of a study whose source is open in the editor (reference wording, our editor's name). */
-const OPENED_TITLE = "Opened in OakScript Editor";
-const OPENED_TEXT = "The source code is currently open in OakScript Editor.";
+const OPENED_TITLE = "Opened in Pine Editor";
+const OPENED_TEXT = "The source code is currently open in Pine Editor.";
 
 /** Status panel under a study's status pill (reference: left = pill - 15 px so the icons line up, top = pill + 7 px;
  *  344 px wide at most): icon, title, text and an optional action button. Closes on a click outside it or Escape. */

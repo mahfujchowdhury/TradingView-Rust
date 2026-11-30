@@ -27,12 +27,16 @@ export class PaneAllocator {
   /** Panes kept (empty) for a pane owner about to take them: a compared symbol over the series stays in the pane
    *  the series left. */
   private reserved = new Map<string, Pane>();
+  /** One redraw for a run of swaps (a saved pane order can issue several). */
+  private redrawQueued = false;
 
   constructor(
     private readonly chart: IChartApi,
     private readonly instances: ReadonlyMap<string, PanedInstance>,
     /** The price pane moved (renumbered after a swap or a removal). */
     private readonly mainPaneMoved: () => void,
+    /** A study pane moved (its layers draw in their new pane). */
+    private readonly redraw: () => void = () => {},
   ) {}
 
   /** Claim the first free stacked pane. */
@@ -92,6 +96,18 @@ export class PaneAllocator {
     if (moved) this.mainPane = this.mainPane === a ? b : a;
     this.resetUsed();
     if (moved) this.mainPaneMoved();
+    // The adapter cannot reorder its panes: redraw the studies so their
+    // series are built in the pane each now owns.
+    else this.scheduleRedraw();
+  }
+
+  private scheduleRedraw(): void {
+    if (this.redrawQueued) return;
+    this.redrawQueued = true;
+    queueMicrotask(() => {
+      this.redrawQueued = false;
+      this.redraw();
+    });
   }
 
   /** Panes were removed since `before` (the chart's panes then): the pane indices after them move up. */

@@ -216,8 +216,9 @@ function MiniChart(props: { ticker: string; name: string | null; flag: FlagColor
     for (const s of [...seriesList]) c.removeSeries(s);
     seriesList.length = 0;
     const shown = rangeBars(all, st.chartRange);
-    if (!shown.length) return;
     shownTimes = shown.map((b) => b.time);
+    axis?.redraw();
+    if (!shown.length) return;
     const from = all.length - shown.length;
     const up = shown[shown.length - 1].close >= shown[0].close;
     const color = up ? UP : DOWN;
@@ -228,7 +229,7 @@ function MiniChart(props: { ticker: string; name: string | null; flag: FlagColor
       // overlay price scales, and a pane of its own halved the mini chart.
       const vol = c.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false });
       vol.setData(shown.map((b) => ({ time: t(b), value: b.volume, color: b.close >= b.open ? "rgba(34,171,148,0.5)" : "rgba(242,54,69,0.5)" })));
-      vol.priceScale().applyOptions({ visible: false, scaleMargins: { top: 0.75, bottom: 0 } });
+      vol.priceScale().applyOptions({ visible: false, scaleMargins: { top: 0.8, bottom: 0 } });
       seriesList.push(vol);
     }
     const common = { priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false };

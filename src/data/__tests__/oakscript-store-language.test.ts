@@ -14,6 +14,7 @@ import {
   duplicateScript,
   isLegacyScript,
   isPineScript,
+  languageOfFile,
   loadScript,
   normalizeScriptLanguage,
   saveSource,
@@ -38,6 +39,14 @@ describe("stored script language", () => {
     expect(script.language).toBe("javascript");
     expect(script.source).toBe("// copied javascript");
     expect(loadScript(script.id)?.source).toBe("// copied javascript");
+  });
+
+  it("reads an imported file's language from its extension", () => {
+    expect(languageOfFile("strategy.js")).toBe("javascript");
+    expect(languageOfFile("strategy.MJS")).toBe("javascript");
+    expect(languageOfFile("notes.ts")).toBe("javascript");
+    expect(languageOfFile("strategy.pine")).toBe("pine");
+    expect(languageOfFile("strategy.txt")).toBe("pine");
   });
 
   it("normalizes a script stored without a language to JavaScript", () => {

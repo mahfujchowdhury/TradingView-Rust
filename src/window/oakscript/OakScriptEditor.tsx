@@ -42,8 +42,8 @@ type Props = {
   theme: "dark" | "light";
   /** Which stored script the editor shows; switching swaps monaco models. */
   scriptId: string;
-  /** A read-only source shown instead of the stored script (a built-in: its editor id and source). */
-  readOnly?: { id: string; source: string } | null;
+  /** A read-only source shown instead of the stored script (a built-in or a legacy script: its editor id, source and language). */
+  readOnly?: { id: string; source: string; language?: "javascript" | "pine" } | null;
   /** Cursor tracker for the panel's status bar ("Line N, Col N"). */
   onCursor?: (line: number, col: number) => void;
   /** Fires after a REAL change is persisted (not on no-op flushes) — the
@@ -205,8 +205,9 @@ export default function OakScriptEditor(props: Props) {
     let model: monaco.editor.ITextModel;
     let pine = false;
     if (ro) {
-      const uri = monaco.Uri.parse(`file:///oakscript/${ro.id.replace(/[^\w-]/g, "_")}.js`);
-      model = monaco.editor.getModel(uri) ?? monaco.editor.createModel(ro.source, "javascript", uri);
+      pine = ro.language === "pine";
+      const uri = monaco.Uri.parse(`file:///oakscript/${ro.id.replace(/[^\w-]/g, "_")}.${pine ? "pine" : "js"}`);
+      model = monaco.editor.getModel(uri) ?? monaco.editor.createModel(ro.source, pine ? PINE_LANGUAGE_ID : "javascript", uri);
     } else {
       const script = scripts.loadScript(id);
       if (!script) return;

@@ -26,7 +26,10 @@ describe("price samples", () => {
 
   it("follows a logarithmic scale between samples", () => {
     const log = priceSamples((y) => Math.exp(5 - (y / 200) * 2), rect);
-    expect(yOfPrice(log, 100)).toBeCloseTo((5 - Math.log(100)) / 2 * 200, 0);
+    const y = yOfPrice(log, 100);
+    expect(y).toBeCloseTo((5 - Math.log(100)) / 2 * 200, 0);
+    // The inverse uses the segment that contains y, not the one below it.
+    expect(priceOfY(log, y!)).toBeCloseTo(100, 1);
   });
 
   it("has no mapping without two samples", () => {

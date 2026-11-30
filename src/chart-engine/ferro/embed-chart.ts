@@ -29,7 +29,7 @@ export type AreaChartOptions = {
   localMs: (sec: number) => number;
   /** Label of the bar that starts `unit`, in the reader's language. */
   label: (sec: number, unit: TickUnit) => string;
-  /** Height reserved for the time axis, CSS px. Default 18. */
+  /** Height reserved for the time axis, CSS px. Default 26. */
   axisHeight?: number;
 };
 
@@ -47,7 +47,7 @@ export type AreaChartHandle = {
 export async function createEmbedAreaChart(container: HTMLElement, options: AreaChartOptions): Promise<AreaChartHandle> {
   // Load first: a failed module load must not leave an empty canvas behind.
   await loadFerroChart();
-  const axisHeight = options.axisHeight ?? 18;
+  const axisHeight = options.axisHeight ?? 26;
   const canvas = document.createElement("canvas");
   canvas.style.cssText =
     `position:absolute;left:0;right:0;top:0;bottom:${axisHeight}px;display:block;width:100%;height:calc(100% - ${axisHeight}px)`;
@@ -55,7 +55,7 @@ export async function createEmbedAreaChart(container: HTMLElement, options: Area
   axis.className = "ot-ferro-axis";
   axis.style.cssText =
     `position:absolute;left:0;right:0;bottom:0;height:${axisHeight}px;overflow:hidden;pointer-events:none;` +
-    `font:10px/1 "Inter","Segoe UI",sans-serif;color:${options.colors.text}`;
+    `font:12px/1 "Inter","Segoe UI",sans-serif;color:${options.colors.text}`;
   if (getComputedStyle(container).position === "static") container.style.position = "relative";
   container.append(canvas, axis);
 
@@ -126,7 +126,7 @@ export async function createEmbedAreaChart(container: HTMLElement, options: Area
 
     while (labels.length < ticks.length) {
       const el = document.createElement("span");
-      el.style.cssText = "position:absolute;top:0;transform:translateX(-50%);white-space:nowrap";
+      el.style.cssText = "position:absolute;top:50%;transform:translate(-50%,-50%);white-space:nowrap";
       axis.append(el);
       labels.push(el);
     }

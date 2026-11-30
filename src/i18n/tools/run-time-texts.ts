@@ -69,6 +69,7 @@ const GROUPS: Record<string, string[]> = {
     "Script no longer exists.",
     "Script transform failed.",
     "The script must declare strategy() and run its logic in strategy.eachBar().",
+    "This script is JavaScript and can no longer run. Rewrite it in Pine Script v6.",
     "This symbol doesn't exist, please pick another one.",
   ],
   "window/drawings/DrawingToolbar.tsx, magnet modes": ["Weak magnet", "Strong magnet"],

@@ -407,9 +407,9 @@ export function ChartView(props: ChartViewProps) {
       crosshair: { ...base.crosshair, mode: CrosshairMode.Normal },
       // A new bar landing on a future bar scrolls the view as any new bar does.
       timeScale: { ...base.timeScale, timeVisible: false, allowShiftVisibleRangeOnWhitespaceReplacement: true },
-      // Disable the library's cursor-anchored mouse-wheel zoom; we replace it
-      // below with a right-edge-anchored zoom (see onWheel).
-      handleScale: { mouseWheel: false },
+      // Disable the library's cursor-anchored mouse-wheel zoom (the app handles
+      // the wheel), but keep the price-axis drag and pinch scaling.
+      handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true, axisDoubleClickReset: true },
       // createChart's default for its time scale (the time formatter replaces it).
       localization: { dateFormat: "dd MMM 'yy", ...chartNumberOptions() },
     }) as IChartApi;

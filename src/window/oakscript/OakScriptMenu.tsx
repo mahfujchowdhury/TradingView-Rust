@@ -15,6 +15,7 @@ import { For, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import type { OakScriptMeta } from "../../data/oakscript-store";
 import { createPopover } from "../../components/popover";
+import { builtinScriptRows } from "./builtin-sources";
 
 type Props = {
   /** The script name button the menu opens from. */
@@ -77,7 +78,8 @@ export function OakScriptMenu(props: Props) {
         <Show when={props.onShare}>{item("Share to Community…", props.onShare!)}</Show>
         <div class="ot-popover__divider" />
         {item("Create new indicator", props.onCreateNew)}
-        {item("Built-in…", props.onBuiltin)}
+        {/* A built-in source is JavaScript and cannot run, so no new script starts from one. */}
+        <Show when={builtinScriptRows().length > 0}>{item("Built-in…", props.onBuiltin)}</Show>
         <div class="ot-popover__divider" />
         <Show when={props.scriptsList.length > 0}>
           <div class="oak-script-menu__section">Recently used</div>

@@ -1,7 +1,7 @@
 /*
  * Which script the OakScript editor shows while it is open (null = closed):
  * a stored script id or a built-in `builtin:<registry id>`. The study legends
- * read it for their "Opened in OakScript Editor" status.
+ * read it for their "Opened in Pine Editor" status.
  */
 import { createSignal } from "solid-js";
 import { scriptIdOfStudy } from "../chart/indicators/user-scripts";

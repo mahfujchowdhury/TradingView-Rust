@@ -74,13 +74,15 @@ export function withAlpha(hex: string, a: number): string {
 }
 
 // The app theme (the <html> theme class) as a signal: the canvases re-colour on a switch.
-const [theme, setTheme] = createSignal<StdTheme>(uiTheme());
+// Null until the theme class is read: a chart created before the app applied it
+// must still take the light set, not the dark default.
+const [theme, setTheme] = createSignal<StdTheme | null>(null);
 if (typeof document !== "undefined") {
   new MutationObserver(() => setTheme(uiTheme())).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 }
-export const reportTheme = theme;
+export const reportTheme = () => theme() ?? uiTheme();
 /** The dark or the light set of a chart's colours, for the current theme. */
-export const themed = <T>(dark: T, light: T): T => (theme() === "light" ? light : dark);
+export const themed = <T>(dark: T, light: T): T => (reportTheme() === "light" ? light : dark);
 
 const nf2 = () => numberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const UNITS = ["", "K", "M", "B", "T"];

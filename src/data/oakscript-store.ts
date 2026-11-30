@@ -84,6 +84,11 @@ export function scriptLanguage(script: Pick<OakScript, "language">): OakScriptLa
   return normalizeScriptLanguage(script.language);
 }
 
+/** The language of an imported file: a JavaScript extension is legacy JavaScript, anything else Pine. */
+export function languageOfFile(name: string): OakScriptLanguage {
+  return /\.(?:js|mjs|ts)$/i.test(name) ? "javascript" : "pine";
+}
+
 /** True when the script is Pine (the stored field says so). */
 export function isPineScript(script: Pick<OakScript, "language">): boolean {
   return script.language === "pine";

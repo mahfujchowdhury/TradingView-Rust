@@ -59,9 +59,10 @@ export function priceOfY(samples: readonly PriceSample[], y: number): number | n
   // Samples ascend by price, so descend by y; walk from the bottom-most.
   let i = 0;
   while (i < samples.length - 1 && samples[i].y > y) i++;
-  if (i === samples.length - 1) i = samples.length - 2;
-  const a = samples[i];
-  const b = samples[i + 1];
+  // `i` is the first sample at or below `y` on screen: the segment is the one
+  // before it, not the one after (the next sample is further down, away from `y`).
+  const a = i > 0 ? samples[i - 1] : samples[0];
+  const b = i > 0 ? samples[i] : samples[1];
   const span = b.y - a.y;
   return span === 0 ? a.price : a.price + ((y - a.y) / span) * (b.price - a.price);
 }
