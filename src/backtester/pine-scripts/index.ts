@@ -1,5 +1,5 @@
 /**
- * Pine Script v6 sources of thirty built-in and community strategies.
+ * Pine Script v6 sources of forty built-in and community strategies.
  *
  * Pilot conversion for the PineWASM engine: the sources are bundled as text
  * through Vite's `?raw` imports (no filesystem at runtime), so the same strings
@@ -8,33 +8,43 @@
  * `include_str!` and runs them on the engine.
  */
 import barUpDnSource from './bar-up-dn.pine?raw';
+import bbMeanReversionSource from './bb-mean-reversion.pine?raw';
+import bitcoinSuperflipSource from './bitcoin-superflip.pine?raw';
 import bollingerBandsSource from './bollinger-bands.pine?raw';
 import btcIntradaySpotSource from './btc-intraday-spot.pine?raw';
 import channelBreakoutSource from './channel-breakout.pine?raw';
 import chartartBbRsiSource from './chartart-bb-rsi.pine?raw';
 import consecutiveUpDownSource from './consecutive-up-down.pine?raw';
+import crossingMaAdxSource from './crossing-ma-adx.pine?raw';
 import emaCrossRsiAdxSource from './ema-cross-rsi-adx.pine?raw';
 import emaMaCrossoverSource from './ema-ma-crossover.pine?raw';
 import ewoRsiSource from './ewo-rsi.pine?raw';
+import fibonacciCloudSource from './fibonacci-cloud.pine?raw';
 import fourWmaTpSlSource from './four-wma-tp-sl.pine?raw';
+import greedySource from './greedy.pine?raw';
 import hmaCrossoverAtrSource from './hma-crossover-atr.pine?raw';
 import insideBarSource from './inside-bar.pine?raw';
 import keltnerChannelsSource from './keltner-channels.pine?raw';
 import maCrossSource from './ma-cross.pine?raw';
 import ma2CrossSource from './ma2-cross.pine?raw';
 import macdSource from './macd.pine?raw';
+import meanReversionVfSource from './mean-reversion-vf.pine?raw';
 import momentumSource from './momentum.pine?raw';
 import outsideBarSource from './outside-bar.pine?raw';
 import parabolicSarSource from './parabolic-sar.pine?raw';
 import pivotExtensionSource from './pivot-extension.pine?raw';
 import pivotReversalSource from './pivot-reversal.pine?raw';
 import priceChannelSource from './price-channel.pine?raw';
+import rbAdxBreakoutSource from './rb-adx-breakout.pine?raw';
 import rsiSource from './rsi.pine?raw';
 import rsiMeanReversionSource from './rsi-mean-reversion.pine?raw';
 import rsiVolumeMacdEmaSource from './rsi-volume-macd-ema.pine?raw';
 import stochasticSlowSource from './stochastic-slow.pine?raw';
 import supertrendSource from './supertrend.pine?raw';
+import supertrendStrategySource from './supertrend-strategy.pine?raw';
 import tRasProSource from './t-ras-pro.pine?raw';
+import tomukasScaleInSource from './tomukas-scale-in.pine?raw';
+import tripleEmaTrendSource from './triple-ema-trend.pine?raw';
 import utBotV2Source from './ut-bot-v2.pine?raw';
 import voltyExpanCloseSource from './volty-expan-close.pine?raw';
 
@@ -78,4 +88,14 @@ export const PINE_SCRIPTS: readonly PineScriptSource[] = [
   { key: 'ewo-rsi', title: 'EWO,RSI advanced Signals Strategy - Exhaustion Filter[Pridarasx]', source: ewoRsiSource },
   { key: 'ut-bot-v2', title: 'UT Bot v2 - ATR Trailing Stop', source: utBotV2Source },
   { key: 'btc-intraday-spot', title: 'BTC Intraday Advanced Spot PRO V6', source: btcIntradaySpotSource },
+  { key: 'greedy', title: 'Greedy strategy', source: greedySource },
+  { key: 'rb-adx-breakout', title: 'Rob Booker - ADX breakout', source: rbAdxBreakoutSource },
+  { key: 'bb-mean-reversion', title: 'Peri Bollinger Mean Reversion V2', source: bbMeanReversionSource },
+  { key: 'crossing-ma-adx', title: 'Crossing Moving Averages with ADX Filter)', source: crossingMaAdxSource },
+  { key: 'tomukas-scale-in', title: 'Tomukas Scale-In V2', source: tomukasScaleInSource },
+  { key: 'triple-ema-trend', title: 'Triple EMA Trend', source: tripleEmaTrendSource },
+  { key: 'fibonacci-cloud', title: 'Fib Confluence Scanner', source: fibonacciCloudSource },
+  { key: 'bitcoin-superflip', title: 'BTCUSD Supertrend + EMA Trend Filter (1H)', source: bitcoinSuperflipSource },
+  { key: 'supertrend-strategy', title: 'SuperTrend STRATEGY', source: supertrendStrategySource },
+  { key: 'mean-reversion-vf', title: 'Mean Reversion V-F', source: meanReversionVfSource },
 ];

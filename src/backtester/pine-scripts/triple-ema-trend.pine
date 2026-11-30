@@ -1,0 +1,36 @@
+//@version=6
+strategy("Triple EMA Trend", overlay=false, fill_orders_on_standard_ohlc=true, default_qty_type=strategy.percent_of_equity, default_qty_value=5, commission_type=strategy.commission.percent, commission_value=0.075)
+
+adxLen = input.int(14, "ADX Length", minval=1)
+adxThresh = input.float(43.0, "ADX Threshold", minval=0.0, maxval=100.0)
+emaFastLen = input.int(30, "EMA Fast Length", minval=1)
+emaMidLen = input.int(46, "EMA Mid Length", minval=1)
+emaSlowLen = input.int(80, "EMA Slow Length", minval=1)
+atrLen = input.int(14, "ATR Length", minval=1)
+slMult = input.float(1.8, "Stop Loss ATR Multiplier", minval=0.0)
+tpMult = input.float(3.3, "Take Profit ATR Multiplier", minval=0.0)
+startDate = input.time(timestamp(2021, 1, 1, 0, 0), "Start Date")
+endDate = input.time(timestamp(2030, 7, 20, 0, 0), "End Date")
+enableLongs = input.bool(true, "Go Long")
+enableShorts = input.bool(false, "Go Short")
+
+[diPlus, diMinus, adxValue] = ta.dmi(adxLen, adxLen)
+emaFast = ta.ema(close, emaFastLen)
+emaMid = ta.ema(close, emaMidLen)
+emaSlow = ta.ema(close, emaSlowLen)
+atrValue = ta.atr(atrLen)
+
+longCondition = adxValue > adxThresh and emaFast > emaMid and emaMid > emaSlow and close > emaFast
+shortCondition = adxValue > adxThresh and emaFast < emaMid and emaMid < emaSlow and close < emaFast
+inWindow = time >= startDate and time <= endDate
+
+if longCondition and enableLongs and inWindow and strategy.position_size == 0
+    strategy.entry("Long Entry", strategy.long)
+if shortCondition and enableShorts and inWindow and strategy.position_size == 0
+    strategy.entry("Short Entry", strategy.short)
+
+avgPrice = strategy.position_avg_price
+if strategy.position_size > 0 and not na(avgPrice)
+    strategy.exit("Exit Long", from_entry="Long Entry", limit=avgPrice + tpMult * atrValue, stop=avgPrice - slMult * atrValue)
+if strategy.position_size < 0 and not na(avgPrice)
+    strategy.exit("Exit Short", from_entry="Short Entry", limit=avgPrice - tpMult * atrValue, stop=avgPrice + slMult * atrValue)

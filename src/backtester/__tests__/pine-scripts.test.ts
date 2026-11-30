@@ -33,6 +33,16 @@ const KEYS = [
   "ewo-rsi",
   "ut-bot-v2",
   "btc-intraday-spot",
+  "greedy",
+  "rb-adx-breakout",
+  "bb-mean-reversion",
+  "crossing-ma-adx",
+  "tomukas-scale-in",
+  "triple-ema-trend",
+  "fibonacci-cloud",
+  "bitcoin-superflip",
+  "supertrend-strategy",
+  "mean-reversion-vf",
 ];
 
 describe("PINE_SCRIPTS", () => {

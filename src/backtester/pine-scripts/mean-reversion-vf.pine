@@ -1,0 +1,75 @@
+//@version=6
+strategy("Mean Reversion V-F", overlay=true)
+
+buy = input.string("", "webhook for buy")
+exitbuy = input.string("", "webhook for exit buy")
+useStocks = input.bool(false, "Use for Stocks- how many Stocks in units level")
+plotDynamic = input.bool(false, "Plot Dynamic level")
+deviation = input.float(1.3, "Deviation Increment (%)", minval=0.01, maxval=100, step=0.1) / 100.0
+deviation1 = input.float(7.5, "Deviation Increment1 (%)", minval=0.01, maxval=100, step=0.1) / 100.0
+deviation2 = input.float(13.3, "Deviation Increment2 (%)", minval=0.01, maxval=100, step=0.1) / 100.0
+deviation3 = input.float(21.1, "Deviation Increment3 (%)", minval=0.01, maxval=100, step=0.1) / 100.0
+deviation4 = input.float(33.7, "Deviation Increment4 (%)", minval=0.01, maxval=100, step=0.1) / 100.0
+unitsLevel1 = input.float(50, "Level 1 (units in cash)", maxval=10000)
+unitsLevel2 = input.float(100, "Level 2 (units in cash)", maxval=10000)
+unitsLevel3 = input.float(200, "Level 3 (units in cash)", maxval=10000)
+unitsLevel4 = input.float(400, "Level 4 (units in cash)", maxval=10000)
+unitsLevel5 = input.float(600, "Level 5 (units in cash)", maxval=10000)
+maType = input.string("WMA", "MA type", options=["WMA", "SMA", "RMA", "EMA", "HMA"])
+maLength = input.int(20, "MA length", minval=2)
+takeProfit = input.float(1.67, "Target Take Profit (%)", step=0.01, minval=0.0) / 100.0
+
+maWma = ta.wma(close, maLength)
+maSma = ta.sma(close, maLength)
+maRma = ta.rma(close, maLength)
+maEma = ta.ema(close, maLength)
+maHma = ta.hma(close, maLength)
+ma = maType == "EMA" ? maEma : maType == "SMA" ? maSma : maType == "RMA" ? maRma : maType == "HMA" ? maHma : maWma
+
+L1 = ma * (1 - deviation)
+L2 = ma * (1 - deviation1)
+L3 = ma * (1 - deviation2)
+L4 = ma * (1 - deviation3)
+L5 = ma * (1 - deviation4)
+
+var int filled = 0
+var float s2 = na
+var float s3 = na
+var float s4 = na
+var float s5 = na
+
+if strategy.position_size == 0
+    filled := 0
+    s2 := na
+    s3 := na
+    s4 := na
+    s5 := na
+
+if close < L1 and filled == 0
+    strategy.order("B1", strategy.long, qty=useStocks ? unitsLevel1 : unitsLevel1 / close, comment=buy)
+    filled := 1
+    s2 := L2
+if close < s2 and filled == 1
+    strategy.order("B2", strategy.long, qty=useStocks ? unitsLevel2 : unitsLevel2 / close, comment=buy)
+    filled := 2
+    s3 := L3
+if close < s3 and filled == 2
+    strategy.order("B3", strategy.long, qty=useStocks ? unitsLevel3 : unitsLevel3 / close, comment=buy)
+    filled := 3
+    s4 := L4
+if close < s4 and filled == 3
+    strategy.order("B4", strategy.long, qty=useStocks ? unitsLevel4 : unitsLevel4 / close, comment=buy)
+    filled := 4
+    s5 := L5
+if close < s5 and filled == 4
+    strategy.order("B5", strategy.long, qty=useStocks ? unitsLevel5 : unitsLevel5 / close, comment=buy)
+    filled := 5
+
+plot(plotDynamic ? L1 : na, "Level 1")
+plot(plotDynamic ? L2 : na, "Level 2")
+plot(plotDynamic ? L3 : na, "Level 3")
+plot(plotDynamic ? L4 : na, "Level 4")
+plot(plotDynamic ? L5 : na, "Level 5")
+
+if strategy.position_size > 0
+    strategy.exit("B-ALL", limit=strategy.position_avg_price * (1 + takeProfit), comment=exitbuy)

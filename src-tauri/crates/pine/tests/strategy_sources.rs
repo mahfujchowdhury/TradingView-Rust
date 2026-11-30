@@ -56,8 +56,27 @@ const EWO_RSI: &str = include_str!("../../../../src/backtester/pine-scripts/ewo-
 const UT_BOT_V2: &str = include_str!("../../../../src/backtester/pine-scripts/ut-bot-v2.pine");
 const BTC_INTRADAY_SPOT: &str =
     include_str!("../../../../src/backtester/pine-scripts/btc-intraday-spot.pine");
+const GREEDY: &str = include_str!("../../../../src/backtester/pine-scripts/greedy.pine");
+const RB_ADX_BREAKOUT: &str =
+    include_str!("../../../../src/backtester/pine-scripts/rb-adx-breakout.pine");
+const BB_MEAN_REVERSION: &str =
+    include_str!("../../../../src/backtester/pine-scripts/bb-mean-reversion.pine");
+const CROSSING_MA_ADX: &str =
+    include_str!("../../../../src/backtester/pine-scripts/crossing-ma-adx.pine");
+const TOMUKAS_SCALE_IN: &str =
+    include_str!("../../../../src/backtester/pine-scripts/tomukas-scale-in.pine");
+const TRIPLE_EMA_TREND: &str =
+    include_str!("../../../../src/backtester/pine-scripts/triple-ema-trend.pine");
+const FIBONACCI_CLOUD: &str =
+    include_str!("../../../../src/backtester/pine-scripts/fibonacci-cloud.pine");
+const BITCOIN_SUPERFLIP: &str =
+    include_str!("../../../../src/backtester/pine-scripts/bitcoin-superflip.pine");
+const SUPERTREND_STRATEGY: &str =
+    include_str!("../../../../src/backtester/pine-scripts/supertrend-strategy.pine");
+const MEAN_REVERSION_VF: &str =
+    include_str!("../../../../src/backtester/pine-scripts/mean-reversion-vf.pine");
 
-const SOURCES: [(&str, &str); 30] = [
+const SOURCES: [(&str, &str); 40] = [
     ("bar-up-dn", BAR_UP_DN),
     ("ma2-cross", MA2_CROSS),
     ("rsi", RSI),
@@ -88,6 +107,16 @@ const SOURCES: [(&str, &str); 30] = [
     ("ewo-rsi", EWO_RSI),
     ("ut-bot-v2", UT_BOT_V2),
     ("btc-intraday-spot", BTC_INTRADAY_SPOT),
+    ("greedy", GREEDY),
+    ("rb-adx-breakout", RB_ADX_BREAKOUT),
+    ("bb-mean-reversion", BB_MEAN_REVERSION),
+    ("crossing-ma-adx", CROSSING_MA_ADX),
+    ("tomukas-scale-in", TOMUKAS_SCALE_IN),
+    ("triple-ema-trend", TRIPLE_EMA_TREND),
+    ("fibonacci-cloud", FIBONACCI_CLOUD),
+    ("bitcoin-superflip", BITCOIN_SUPERFLIP),
+    ("supertrend-strategy", SUPERTREND_STRATEGY),
+    ("mean-reversion-vf", MEAN_REVERSION_VF),
 ];
 
 const DAY: i64 = 86_400;
@@ -288,6 +317,40 @@ fn accelerating_bars() -> Vec<PineBar> {
     bars_from_closes(&closes)
 }
 
+/// Bars for the Tomukas scale-in strategy: a long rise keeps the 100-bar EMA
+/// above the 200-bar EMA, a pullback sets the previous 20-bar low, then one bar
+/// sweeps below that low and closes back above it while green.
+fn tomukas_bars() -> Vec<PineBar> {
+    let mut bars = Vec::new();
+    let mut price = 80.0;
+    for _ in 0..220 {
+        let open = price;
+        price += 0.1;
+        push_bar(&mut bars, open, price + 0.5, open - 0.5, price);
+    }
+    for _ in 0..8 {
+        let open = price;
+        price -= 0.5;
+        push_bar(&mut bars, open, open + 0.5, price - 1.0, price);
+    }
+    let previous_low = bars
+        .iter()
+        .rev()
+        .take(20)
+        .map(|bar| bar.low)
+        .fold(f64::INFINITY, f64::min);
+    let open = price;
+    let close = open + 1.0;
+    push_bar(&mut bars, open, close + 0.5, previous_low - 1.0, close);
+    price = close;
+    for _ in 0..30 {
+        let open = price;
+        price += 1.0;
+        push_bar(&mut bars, open, price + 0.5, open - 0.5, price);
+    }
+    bars
+}
+
 /// A short synthetic series shaped to give each strategy at least one signal.
 fn bars_for(key: &str) -> Vec<PineBar> {
     match key {
@@ -403,6 +466,40 @@ fn bars_for(key: &str) -> Vec<PineBar> {
         "btc-intraday-spot" => bars_from_closes(&closes_from_legs(
             120.0,
             &[(40, -1.0), (40, 1.0), (40, -1.0), (40, 1.0)],
+        )),
+        "greedy" => gapping_bars(),
+        "rb-adx-breakout" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(30, 0.0), (30, 2.0), (30, -2.0), (30, 2.0)],
+        )),
+        "bb-mean-reversion" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(40, 0.0), (15, -2.0), (20, 2.0), (10, -2.0)],
+        )),
+        "crossing-ma-adx" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(130, 0.0), (60, 1.0), (60, -1.0), (60, 1.0)],
+        )),
+        "tomukas-scale-in" => tomukas_bars(),
+        "triple-ema-trend" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(30, 0.0), (120, 1.0), (120, -1.0), (60, 1.0)],
+        )),
+        "fibonacci-cloud" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(130, 0.02), (30, 0.5), (20, -0.5)],
+        )),
+        "bitcoin-superflip" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(200, 0.0), (30, 6.0), (10, -3.0), (30, 5.0)],
+        )),
+        "supertrend-strategy" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(40, 2.0), (80, -2.0), (80, 2.0)],
+        )),
+        "mean-reversion-vf" => bars_from_closes(&closes_from_legs(
+            100.0,
+            &[(30, 0.0), (60, -1.0), (20, 1.0)],
         )),
         other => panic!("no synthetic series for {other}"),
     }

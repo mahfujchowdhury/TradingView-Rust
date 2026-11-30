@@ -1,0 +1,69 @@
+//@version=6
+strategy("Fib Confluence Scanner", overlay=true, initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=100, commission_type=strategy.commission.percent, commission_value=0.05)
+
+lenA = input.int(20, "Lookback A (short)", minval=2)
+lenB = input.int(50, "Lookback B (medium)", minval=2)
+lenC = input.int(100, "Lookback C (long)", minval=2)
+tolerancePct = input.float(0.5, "Confluence Tolerance (%)", minval=0.01, step=0.01) / 100.0
+minConfluence = input.int(1, "Minimum Confluent Levels", minval=1, maxval=15)
+useTrendFilter = input.bool(true, "Use EMA Trend Filter")
+trendLen = input.int(50, "Trend EMA Length", minval=1)
+useRsiFilter = input.bool(false, "Use RSI Momentum Filter")
+rsiLen = input.int(14, "RSI Length", minval=1)
+rsiLongMin = input.int(45, "RSI Min for Longs", minval=0, maxval=100)
+rsiShortMax = input.int(55, "RSI Max for Shorts", minval=0, maxval=100)
+tradeDirection = input.string("Both", "Trade Direction", options=["Both", "Long Only", "Short Only"])
+slPct = input.float(1.5, "Stop Loss (%)", minval=0.1, step=0.1) / 100.0
+tpRR = input.float(2.0, "Take Profit R:R", minval=0.1, step=0.1)
+oneTradeAtTime = input.bool(true, "Only One Position At A Time")
+
+hiA = ta.highest(high, lenA)
+loA = ta.lowest(low, lenA)
+rngA = hiA - loA
+a236 = hiA - rngA * 0.236
+a382 = hiA - rngA * 0.382
+a500 = hiA - rngA * 0.500
+a618 = hiA - rngA * 0.618
+a786 = hiA - rngA * 0.786
+hiB = ta.highest(high, lenB)
+loB = ta.lowest(low, lenB)
+rngB = hiB - loB
+b236 = hiB - rngB * 0.236
+b382 = hiB - rngB * 0.382
+b500 = hiB - rngB * 0.500
+b618 = hiB - rngB * 0.618
+b786 = hiB - rngB * 0.786
+hiC = ta.highest(high, lenC)
+loC = ta.lowest(low, lenC)
+rngC = hiC - loC
+c236 = hiC - rngC * 0.236
+c382 = hiC - rngC * 0.382
+c500 = hiC - rngC * 0.500
+c618 = hiC - rngC * 0.618
+c786 = hiC - rngC * 0.786
+
+fibNear(level, tolerance) =>
+    math.abs(close - level) / close <= tolerance
+
+// One point for every Fibonacci level within the tolerance of the close.
+count = (fibNear(a236, tolerancePct) ? 1 : 0) + (fibNear(a382, tolerancePct) ? 1 : 0) + (fibNear(a500, tolerancePct) ? 1 : 0) + (fibNear(a618, tolerancePct) ? 1 : 0) + (fibNear(a786, tolerancePct) ? 1 : 0) + (fibNear(b236, tolerancePct) ? 1 : 0) + (fibNear(b382, tolerancePct) ? 1 : 0) + (fibNear(b500, tolerancePct) ? 1 : 0) + (fibNear(b618, tolerancePct) ? 1 : 0) + (fibNear(b786, tolerancePct) ? 1 : 0) + (fibNear(c236, tolerancePct) ? 1 : 0) + (fibNear(c382, tolerancePct) ? 1 : 0) + (fibNear(c500, tolerancePct) ? 1 : 0) + (fibNear(c618, tolerancePct) ? 1 : 0) + (fibNear(c786, tolerancePct) ? 1 : 0)
+
+emaTrend = ta.ema(close, trendLen)
+rsiValue = ta.rsi(close, rsiLen)
+confluence = count >= minConfluence
+longAllowed = tradeDirection != "Short Only"
+shortAllowed = tradeDirection != "Long Only"
+positionFree = oneTradeAtTime ? strategy.position_size == 0 : true
+longCondition = confluence and (not useTrendFilter or close > emaTrend) and (not useRsiFilter or rsiValue >= rsiLongMin) and longAllowed and positionFree
+shortCondition = confluence and (not useTrendFilter or close < emaTrend) and (not useRsiFilter or rsiValue <= rsiShortMax) and shortAllowed and positionFree
+
+if longCondition
+    strategy.entry("Long", strategy.long)
+if shortCondition
+    strategy.entry("Short", strategy.short)
+
+avgPrice = strategy.position_avg_price
+if strategy.position_size > 0 and not na(avgPrice)
+    strategy.exit("Exit Long", from_entry="Long", stop=avgPrice * (1 - slPct), limit=avgPrice * (1 + slPct * tpRR))
+if strategy.position_size < 0 and not na(avgPrice)
+    strategy.exit("Exit Short", from_entry="Short", stop=avgPrice * (1 + slPct), limit=avgPrice * (1 - slPct * tpRR))

@@ -1,0 +1,40 @@
+//@version=6
+strategy("BTCUSD Supertrend + EMA Trend Filter (1H)", overlay=true, initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=25, commission_type=strategy.commission.percent, commission_value=0.075, slippage=1)
+
+atrPeriod = input.int(10, "Supertrend ATR Length", minval=1)
+factor = input.float(1.8, "Supertrend Factor", minval=0.0, step=0.1)
+emaLen = input.int(200, "EMA Trend Filter Length", minval=1)
+enableSL = input.bool(false, "Enable Stop Loss")
+enableTP = input.bool(false, "Enable Take Profit")
+slPct = input.float(4.0, "Stop Loss %", step=0.1) / 100.0
+tpPct = input.float(8.0, "Take Profit %", step=0.1) / 100.0
+enableADX = input.bool(false, "Enable ADX Filter")
+adxLen = input.int(14, "ADX Length", minval=1)
+adxSmooth = input.int(14, "ADX Smoothing", minval=1)
+adxThresh = input.float(20.0, "ADX Threshold", step=1.0)
+
+[_, direction] = ta.supertrend(factor, atrPeriod)
+trendEMA = ta.ema(close, emaLen)
+dirChange = ta.change(direction)
+bullFlip = dirChange < 0
+bearFlip = dirChange > 0
+[diPlus, diMinus, adxValue] = ta.dmi(adxLen, adxSmooth)
+adxOk = not enableADX or adxValue > adxThresh
+
+longCondition = bullFlip and close > trendEMA and adxOk
+shortCondition = bearFlip and close < trendEMA and adxOk
+
+if longCondition
+    strategy.entry("Long", strategy.long)
+if shortCondition
+    strategy.entry("Short", strategy.short)
+if bearFlip
+    strategy.close("Long")
+if bullFlip
+    strategy.close("Short")
+
+avgPrice = strategy.position_avg_price
+if enableSL and strategy.position_size > 0 and not na(avgPrice)
+    strategy.exit("Long SL/TP", from_entry="Long", stop=avgPrice * (1 - slPct), limit=enableTP ? avgPrice * (1 + tpPct) : na)
+if enableSL and strategy.position_size < 0 and not na(avgPrice)
+    strategy.exit("Short SL/TP", from_entry="Short", stop=avgPrice * (1 + slPct), limit=enableTP ? avgPrice * (1 - tpPct) : na)

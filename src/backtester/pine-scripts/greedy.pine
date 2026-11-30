@@ -1,0 +1,32 @@
+//@version=6
+strategy("Greedy strategy", shorttitle="Greedy str", overlay=true, pyramiding=100)
+
+tp = input.int(10, "Take profit")
+sl = input.int(10, "Stop loss")
+maxidf = input.int(5, "Max intraday filled orders")
+
+strategy.risk.max_intraday_filled_orders(maxidf)
+
+previousHigh = high[1]
+previousLow = low[1]
+upGap = open > previousHigh
+dnGap = open < previousLow
+positionSize = strategy.position_size
+up = positionSize > 0 and open < close
+dn = positionSize < 0 and open > close
+
+// Gap entries wait for the previous extreme, trend entries for the close.
+if upGap
+    strategy.entry("GapUp", strategy.long, stop=previousHigh, comment="GapUp")
+if dn
+    strategy.entry("Dn", strategy.short, stop=close, comment="Dn")
+if dnGap
+    strategy.entry("GapDn", strategy.short, stop=previousLow, comment="GapDn")
+if up
+    strategy.entry("Up", strategy.long, stop=close, comment="Up")
+
+qty = math.abs(strategy.position_size)
+direction = strategy.position_size < 0 ? -1.0 : 1.0
+avgPrice = strategy.position_avg_price
+if qty > 0 and not na(avgPrice)
+    strategy.exit("TPSL", stop=avgPrice - direction * sl * syminfo.mintick, limit=avgPrice + direction * tp * syminfo.mintick, comment="TPSL")

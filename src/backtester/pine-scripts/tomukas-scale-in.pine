@@ -1,0 +1,62 @@
+//@version=6
+strategy("Tomukas Scale-In V2", overlay=true, pyramiding=5, process_orders_on_close=true)
+
+ema100 = ta.ema(close, 100)
+ema200 = ta.ema(close, 200)
+lookback = input.int(20, "Sweep Lookback", minval=1)
+
+previousLow = ta.lowest(low[1], lookback)
+previousHigh = ta.highest(high[1], lookback)
+
+longSweep = ema100 > ema200 and low < previousLow and close > previousLow and close > open
+shortSweep = ema100 < ema200 and high > previousHigh and close < previousHigh and close < open
+
+q1 = input.float(10, "Entry 1", minval=0.0)
+q2 = input.float(10, "Entry 2", minval=0.0)
+q3 = input.float(20, "Entry 3", minval=0.0)
+q4 = input.float(40, "Entry 4", minval=0.0)
+q5 = input.float(80, "Entry 5", minval=0.0)
+atrLen = input.int(14, "ATR Length", minval=1)
+tpATR = input.float(1.5, "TP ATR Multiplier", minval=0.0)
+atrValue = ta.atr(atrLen)
+
+// A submitted order counts as a scale level until the position is flat again.
+var int scaleCount = 0
+if strategy.position_size == 0
+    scaleCount := 0
+if longSweep and strategy.position_size == 0
+    strategy.entry("L1", strategy.long, qty=q1)
+    scaleCount := 1
+if shortSweep and strategy.position_size == 0
+    strategy.entry("S1", strategy.short, qty=q1)
+    scaleCount := 1
+if strategy.position_size > 0 and longSweep and scaleCount == 1
+    strategy.entry("L2", strategy.long, qty=q2)
+    scaleCount := 2
+if strategy.position_size > 0 and longSweep and scaleCount == 2
+    strategy.entry("L3", strategy.long, qty=q3)
+    scaleCount := 3
+if strategy.position_size > 0 and longSweep and scaleCount == 3
+    strategy.entry("L4", strategy.long, qty=q4)
+    scaleCount := 4
+if strategy.position_size > 0 and longSweep and scaleCount == 4
+    strategy.entry("L5", strategy.long, qty=q5)
+    scaleCount := 5
+if strategy.position_size < 0 and shortSweep and scaleCount == 1
+    strategy.entry("S2", strategy.short, qty=q2)
+    scaleCount := 2
+if strategy.position_size < 0 and shortSweep and scaleCount == 2
+    strategy.entry("S3", strategy.short, qty=q3)
+    scaleCount := 3
+if strategy.position_size < 0 and shortSweep and scaleCount == 3
+    strategy.entry("S4", strategy.short, qty=q4)
+    scaleCount := 4
+if strategy.position_size < 0 and shortSweep and scaleCount == 4
+    strategy.entry("S5", strategy.short, qty=q5)
+    scaleCount := 5
+
+avgPrice = strategy.position_avg_price
+if strategy.position_size > 0 and not na(avgPrice)
+    strategy.exit("TP LONG", limit=avgPrice + atrValue * tpATR)
+if strategy.position_size < 0 and not na(avgPrice)
+    strategy.exit("TP SHORT", limit=avgPrice - atrValue * tpATR)

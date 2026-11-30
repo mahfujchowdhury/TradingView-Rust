@@ -1,0 +1,31 @@
+//@version=6
+strategy("SuperTrend STRATEGY", overlay=true, initial_capital=10000000, default_qty_type=strategy.percent_of_equity, default_qty_value=100, commission_type=strategy.commission.percent, commission_value=0.015, process_orders_on_close=true)
+
+periods = input.int(10, "ATR Period", minval=1)
+source = input.source(hl2, "Source")
+multiplier = input.float(8.5, "ATR Multiplier", minval=0.0, step=0.1)
+
+atrValue = ta.sma(ta.tr(true), periods)
+var float upLine = na
+var float dnLine = na
+var int trend = 1
+
+upRaw = source - multiplier * atrValue
+upPrev = nz(upLine[1], upRaw)
+upValue = close[1] > upPrev ? math.max(upRaw, upPrev) : upRaw
+dnRaw = source + multiplier * atrValue
+dnPrev = nz(dnLine[1], dnRaw)
+dnValue = close[1] < dnPrev ? math.min(dnRaw, dnPrev) : dnRaw
+
+trendPrev = nz(trend[1], trend)
+trend := trendPrev == -1 and close > dnPrev ? 1 : trendPrev == 1 and close < upPrev ? -1 : trendPrev
+upLine := upValue
+dnLine := dnValue
+
+buySignal = trend == 1 and trendPrev == -1
+sellSignal = trend == -1 and trendPrev == 1
+
+if buySignal
+    strategy.entry("BUY", strategy.long)
+if sellSignal
+    strategy.close("BUY")

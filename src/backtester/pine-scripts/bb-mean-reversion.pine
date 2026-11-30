@@ -1,0 +1,27 @@
+//@version=6
+strategy("Peri Bollinger Mean Reversion V2", overlay=true)
+
+source = input.source(close, "Source")
+length = input.int(20, "BB Length", minval=1)
+mult = input.float(2.0, "BB Multiplier", minval=0.001, maxval=50.0)
+rsiOversold = input.int(30, "RSI Oversold Level", minval=1, maxval=50)
+rsiOverbought = input.int(70, "RSI Overbought Level", minval=50, maxval=99)
+
+basis = ta.sma(source, length)
+deviation = ta.stdev(source, length) * mult
+upper = basis + deviation
+lower = basis - deviation
+strength = ta.rsi(close, 14)
+
+amount = 0.1 * (strategy.initial_capital + strategy.netprofit)
+units = math.floor(amount / close)
+
+// Orders are sized in whole units from the running equity and stack up to five times.
+if units > 0 and close < lower and strength < rsiOversold and strategy.position_size < units * 5
+    strategy.order("Long", strategy.long, qty=units, comment="Long")
+if close > upper and strength > 50 and strategy.position_size > 0
+    strategy.close("Long", comment="Close Long")
+if units > 0 and close > upper and strength > rsiOverbought and strategy.position_size > -units * 5
+    strategy.order("Short", strategy.short, qty=units, comment="Short")
+if strategy.position_size < 0 and close <= basis
+    strategy.close("Short", comment="Close Short")

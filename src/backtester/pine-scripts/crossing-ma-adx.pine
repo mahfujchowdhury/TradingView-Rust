@@ -1,0 +1,30 @@
+//@version=6
+strategy("Crossing Moving Averages with ADX Filter)", overlay=true, pyramiding=0)
+
+fastLen = input.int(20, "Fast MA Length", minval=1)
+slowLen = input.int(120, "Slow MA Length", minval=1)
+maType = input.string("SMA", "Moving Average Type", options=["SMA", "EMA", "WMA", "LMA"])
+useADX = input.bool(true, "Enable ADX Filter")
+adxLen = input.int(14, "ADX Length", minval=1)
+adxThreshold = input.float(20.0, "ADX Threshold", minval=0.0, maxval=100.0)
+
+fastSma = ta.sma(close, fastLen)
+fastEma = ta.ema(close, fastLen)
+fastWma = ta.wma(close, fastLen)
+fastRma = ta.rma(close, fastLen)
+slowSma = ta.sma(close, slowLen)
+slowEma = ta.ema(close, slowLen)
+slowWma = ta.wma(close, slowLen)
+slowRma = ta.rma(close, slowLen)
+
+// Every average is evaluated so the selected one keeps a valid state.
+fastMA = maType == "SMA" ? fastSma : maType == "EMA" ? fastEma : maType == "WMA" ? fastWma : fastRma
+slowMA = maType == "SMA" ? slowSma : maType == "EMA" ? slowEma : maType == "WMA" ? slowWma : slowRma
+[diPlus, diMinus, adxValue] = ta.dmi(adxLen, adxLen)
+adxOk = not useADX or adxValue >= adxThreshold
+positionSize = strategy.position_size
+
+if fastMA > slowMA and adxOk and positionSize <= 0
+    strategy.entry("Long", strategy.long)
+if fastMA < slowMA and adxOk and positionSize >= 0
+    strategy.entry("Short", strategy.short)
