@@ -1,16 +1,15 @@
 /*
- * The OakScript editor's Release notes and Help ▸ (#325, More menu), as the reference's: Release notes opens the
- * script language's release notes (the engine's changelog, oakscriptjs), with a dot until the notes of the installed
- * engine version have been opened; Help groups the editor's own help (the scripting page, the keyboard shortcuts),
- * the language's manual and reference (the engine's guide) and a feature request. Links open in the browser.
+ * The Pine editor's Release notes and Help ▸ (#325, More menu): Release notes opens PineWASM's releases, with a dot
+ * until the notes of the pinned version have been opened; Help groups the editor's own help (the scripting page, the
+ * keyboard shortcuts), the language's manual and reference and a feature request. Links open in the browser.
  */
 import { createSignal } from "solid-js";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import oakPackage from "../../../node_modules/oakscriptjs/package.json";
 import * as kv from "../../data/kv";
 
-const ENGINE_REPO = "https://github.com/deepentropy/oakscriptJS/blob/main";
-export const RELEASE_NOTES_URL = `${ENGINE_REPO}/CHANGELOG.md`;
+const ENGINE_REPO = "https://github.com/artificial-intelligence-edge/PineWASM";
+const PINE_VERSION = "26.1.0";
+export const RELEASE_NOTES_URL = `${ENGINE_REPO}/releases`;
 
 export type HelpLink = { label: string; icon: string; url?: string };
 
@@ -24,10 +23,10 @@ export const HELP_SECTIONS: { title: string; items: HelpLink[] }[] = [
     ],
   },
   {
-    title: "OakScript references",
+    title: "Pine references",
     items: [
-      { label: "User Manual", icon: "oak-help-manual", url: `${ENGINE_REPO}/docs/guide.md#script-api` },
-      { label: "Reference manual", icon: "oak-help-reference", url: `${ENGINE_REPO}/docs/guide.md#api-reference` },
+      { label: "User Manual", icon: "oak-help-manual", url: `${ENGINE_REPO}#readme` },
+      { label: "Reference manual", icon: "oak-help-reference", url: `${ENGINE_REPO}/blob/main/docs/pine-v6-coverage.md` },
     ],
   },
   {
@@ -42,12 +41,12 @@ export const HELP_SECTIONS: { title: string; items: HelpLink[] }[] = [
 const SEEN_KEY = "ot:oakscript:releaseNotesSeen";
 const [seen, setSeen] = createSignal(kv.getItem(SEEN_KEY));
 
-/** The release notes of the installed engine version are not opened yet (the menu's dot). */
-export const releaseNotesNew = () => seen() !== oakPackage.version;
+/** The release notes of the pinned PineWASM version are not opened yet (the menu's dot). */
+export const releaseNotesNew = () => seen() !== PINE_VERSION;
 
 export function releaseNotesOpened(): void {
-  kv.setItem(SEEN_KEY, oakPackage.version);
-  setSeen(oakPackage.version);
+  kv.setItem(SEEN_KEY, PINE_VERSION);
+  setSeen(PINE_VERSION);
 }
 
 export function openHelpLink(url: string): void {

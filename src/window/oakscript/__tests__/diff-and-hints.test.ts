@@ -1,11 +1,9 @@
 /**
- * Diff decorations and import hints of the OakScript editor (#325): the changed blocks against the saved version,
- * the lines their gutter marks cover, "Discard changes", and the hint after each import.
+ * Diff decorations of the script editor (#325): the changed blocks against the saved version, the lines their gutter
+ * marks cover, and "Discard changes".
  */
 import { describe, expect, it } from "vitest";
 import { diffLines, markedLines, revertHunk } from "../line-diff";
-import { importHints } from "../import-hints";
-import oakPackage from "../../../../node_modules/oakscriptjs/package.json";
 
 const saved = ["a", "b", "c", "d", "e"].join("\n");
 
@@ -40,20 +38,5 @@ describe("diffLines", () => {
     const [added, removed] = diffLines(saved, now);
     expect(revertHunk(saved, now, removed)).toBe(["a", "x", "y", "b", "c", "d", "e"].join("\n"));
     expect(revertHunk(saved, now, added)).toBe(["a", "b", "c", "e"].join("\n"));
-  });
-});
-
-describe("importHints", () => {
-  it("gives the version of a served package at the end of its import", () => {
-    const src = 'const x = 1;\nimport { ta } from "oakscriptjs";\n';
-    expect(importHints(src)).toEqual([{ line: 2, column: 34, version: oakPackage.version }]);
-  });
-
-  it("says a module the engine cannot load, also over several lines and as a bare import", () => {
-    const src = 'import {\n  a,\n  b,\n} from "lodash";\nimport "./other.js";';
-    expect(importHints(src)).toEqual([
-      { line: 4, column: 17, version: null },
-      { line: 5, column: 21, version: null },
-    ]);
   });
 });

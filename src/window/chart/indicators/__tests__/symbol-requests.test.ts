@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const feed = vi.hoisted(() => ({ asked: [] as string[], stopped: 0, refused: new Set<string>(), oakCalls: 0 }));
+const feed = vi.hoisted(() => ({ asked: [] as string[], stopped: 0, refused: new Set<string>() }));
 
 vi.mock("../../../../data/datafeed", () => ({
   getBars: vi.fn(async (symbol: string) => {
@@ -24,31 +24,6 @@ vi.mock("../../../../data/oakscript-store", () => ({
   saveCompiledMeta: () => undefined,
   scriptLanguage: () => "javascript",
 }));
-// The legacy engine counts its uses: a non-Pine stored script must never reach it.
-vi.mock("../../../oakscript/engine", () => {
-  class OakEngineError extends Error {
-    constructor(readonly detail: { message: string; missing?: { symbol: string; timeframe: string }[] }) {
-      super(detail.message);
-    }
-  }
-  return {
-    OakEngineError,
-    getOakEngine: () => {
-      feed.oakCalls++;
-      return {
-        generation: 1,
-        compile: async () => ({ title: "Test", overlay: true, plotConfig: [] }),
-        update: async (_run: string, _id: string, _bars: unknown, _inputs: unknown, chart: { tickerid: string }, symbols?: { bars: Record<string, unknown[]> }) => {
-          const symbol = `${chart.tickerid}_OI`;
-          const oi = symbols?.bars[`${symbol}|`];
-          if (!oi) throw new OakEngineError({ message: "missing", missing: [{ symbol, timeframe: "" }] });
-          if (!oi.length) throw new OakEngineError({ message: `No data for ${symbol}` });
-          return { result: { plots: { p: oi.map(() => ({ time: 1, value: 1 })) } }, fullRunReason: null };
-        },
-      };
-    },
-  };
-});
 vi.mock("../../../../data/app-events", () => ({ emitAppEvent: () => undefined }));
 
 import { OtherSymbolBars } from "../other-symbols";
@@ -64,14 +39,13 @@ beforeEach(() => {
   feed.asked = [];
   feed.stopped = 0;
   feed.refused = new Set();
-  feed.oakCalls = 0;
 });
 afterEach(() => {
   vi.useRealTimers();
 });
 
 describe("other symbols a study asked for (#411)", () => {
-  it("blocks a legacy JavaScript script without asking for other symbols or starting the engine", async () => {
+  it("blocks a legacy JavaScript script without asking for other symbols", async () => {
     const store = new OtherSymbolBars(() => undefined, "t");
     const entry = getUserIndicatorEntry("user:S1")!;
     const ctx = {
@@ -100,7 +74,6 @@ describe("other symbols a study asked for (#411)", () => {
     expect(out).toBe("legacy_javascript_read_only");
     expect(run()).toBe("legacy_javascript_read_only");
     expect(feed.asked).toEqual([]);
-    expect(feed.oakCalls).toBe(0);
     store.dispose();
   });
 

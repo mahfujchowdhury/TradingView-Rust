@@ -36,7 +36,7 @@ import {
   userIndicatorId,
   userScriptErrors,
 } from "../window/chart/indicators/user-scripts";
-import type { OakCompiledMeta } from "../window/oakscript/engine";
+import type { OakCompiledMeta } from "../window/oakscript/engine-types";
 import { pineEngineHost } from "../window/pine/engine";
 import { OVERLAY_SPECS, defaultStyleFor } from "lightweight-charts-drawing/core/specs";
 import type { Drawing, DrawingKind, NewDrawing } from "lightweight-charts-drawing/core/types";

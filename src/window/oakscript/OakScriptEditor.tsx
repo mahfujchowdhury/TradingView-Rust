@@ -16,7 +16,7 @@
  * Editor metrics: Menlo/Consolas 13px/18px; the Editor settings (#324) set suggestions, minimap, line guide, import
  * hints, diff decorations (#325) and word wrap. Profiler mode (#312): the profile of the script's runs in a column left of the line numbers.
  */
-import { Show, createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
+import { createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { monaco, setupMonaco, applyOakTheme } from "./monaco-setup";
 import { PINE_LANGUAGE_ID, registerPineLanguage } from "./pine-language";
 import type { PineDiagnostic } from "./pine-language";
@@ -31,9 +31,6 @@ import * as scripts from "../../data/oakscript-store";
 import { onAppEvent } from "../../data/app-events";
 import { editorOptions, editorSettings } from "./editor-settings";
 import { revealRequest, setRevealRequest } from "./editor-state";
-import type { OakProfile } from "./engine-types";
-import { PROFILER_GUTTER_CHARS, ProfilerGutter } from "./profiler/ProfilerGutter";
-import { hotLines, profileRows } from "./profiler/rows";
 import { DiffDecorations } from "./diff-decorations";
 import { translate } from "../../i18n/translator";
 
@@ -52,10 +49,6 @@ type Props = {
   /** Fires after a REAL change is persisted (not on no-op flushes) — the
    *  panel recompiles that script on this. */
   onSaved?: (scriptId: string, source: string) => void;
-  /** Profiler mode: the profile shown (null: none yet). */
-  profile?: OakProfile | null;
-  /** Bumped to show the slowest line of the next profile (profiler mode turned on). */
-  revealSlowest?: number;
   /** The editor's commands the panel calls (its More menu) and the Pine diagnostics bridge. */
   onReady?: (api: { commandPalette: () => void } & PineDiagnosticsBridge) => void;
   /** Under the chart: the editor's "New window" (Alt+Shift+W) and "New tab" (Alt+Shift+T) commands (#325), in its
@@ -262,22 +255,6 @@ export default function OakScriptEditor(props: Props) {
     diffMarks?.setEnabled(settings.diffDecorations);
   });
 
-  // Profiler mode: the line numbers' gutter widens for the bars.
-  createEffect(() => {
-    editor?.updateOptions({ lineNumbersMinChars: props.profile ? PROFILER_GUTTER_CHARS : 5 });
-  });
-  // The first profile after profiler mode is turned on shows its slowest line.
-  let revealed = props.revealSlowest ?? 0;
-  createEffect(() => {
-    const profile = props.profile;
-    const want = props.revealSlowest ?? 0;
-    if (!editor || !profile || want === revealed) return;
-    const slowest = hotLines(profileRows(profile))[0] ?? [...profileRows(profile)].sort((a, b) => b.time - a.time)[0]?.line;
-    if (slowest === undefined) return;
-    revealed = want;
-    editor.revealLineInCenter(slowest);
-  });
-
   createEffect(() => {
     const theme = props.theme;
     if (editor) applyOakTheme(theme);
@@ -292,9 +269,6 @@ export default function OakScriptEditor(props: Props) {
   return (
     <div class="oak-editor-wrap">
       <div class="oak-editor-host" ref={host} />
-      <Show when={shownEditor() && props.profile}>
-        {(profile) => <ProfilerGutter editor={shownEditor()!} profile={profile()} />}
-      </Show>
     </div>
   );
 }

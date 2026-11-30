@@ -1,11 +1,9 @@
-﻿import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IndicatorRegistryEntry } from "lightweight-charts-indicators";
 
 const mocks = vi.hoisted(() => ({
   loadScript: vi.fn(),
   scriptLanguage: vi.fn(),
-  compileOak: vi.fn(),
-  runOak: vi.fn(),
   pineCompile: vi.fn(),
   pineRun: vi.fn(),
   getDailyHistory: vi.fn(),
@@ -22,12 +20,6 @@ vi.mock("../oakscript-store", () => ({
 }));
 vi.mock("../../window/pine/engine", () => ({
   pineEngineHost: { compile: mocks.pineCompile, run: mocks.pineRun },
-}));
-vi.mock("../../window/oakscript/engine", () => ({
-  getOakEngine: () => ({ compile: mocks.compileOak, run: mocks.runOak }),
-  OakEngineError: class OakEngineError extends Error {
-    detail: { missing?: { symbol: string; timeframe: string }[] } = {};
-  },
 }));
 vi.mock("../../window/chart/indicators/user-scripts", () => ({
   LEGACY_JAVASCRIPT_READ_ONLY: "legacy_javascript_read_only",
@@ -135,7 +127,6 @@ describe("runScriptScan with a Pine script", () => {
     expect(mocks.pineCompile).toHaveBeenCalledWith("pine-1", "pine source");
     expect(mocks.pineRun).toHaveBeenCalledTimes(2);
     expect(mocks.pineRun.mock.calls[0].slice(0, 2)).toEqual(["pine-1", "pine source"]);
-    expect(mocks.compileOak).not.toHaveBeenCalled();
     expect(rows).toHaveLength(2);
     expect(rows[0].symbol).toBe("NASDAQ:AAA");
     expect(rows[0].cells["out:plot-0"]).toEqual({ value: 12, prev: 11 });
@@ -168,8 +159,6 @@ describe("runScriptScan with a Pine script", () => {
 
     await runScriptScan(spec(entry("user:legacy-1"), ["NASDAQ:AAA", "NASDAQ:BBB"]), ev);
 
-    expect(mocks.compileOak).not.toHaveBeenCalled();
-    expect(mocks.runOak).not.toHaveBeenCalled();
     expect(mocks.pineCompile).not.toHaveBeenCalled();
     expect(mocks.pineRun).not.toHaveBeenCalled();
     expect(rows).toEqual([

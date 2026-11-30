@@ -39,7 +39,7 @@ import { DEFAULT_PROPERTIES, type Bar, type StrategyProperties } from "../../../
 import type { BacktestError, BacktestOutput } from "../../../backtester/worker-types";
 import * as scripts from "../../../data/oakscript-store";
 import { strategyTester } from "../../../data/strategy-tester-store";
-import { OakEngineError } from "../../oakscript/engine";
+import { OakEngineError } from "../../oakscript/engine-error";
 import { pineEngineHost } from "../../pine/engine";
 import { catalogStrategyTarget, runCatalogStrategy } from "../../pine/catalog-strategy";
 import { pineStrategyOutput } from "../../pine/strategy";

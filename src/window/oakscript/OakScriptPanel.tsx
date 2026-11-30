@@ -16,26 +16,20 @@
  * built-in study itself. The source is JavaScript with `runnable: false`,
  * so the editor never compiles or runs it as Pine.
  *
- * The ⋮ button at the right of the header opens the More menu (#324): Editor settings…, Profiler mode (#312: the
- * shown script runs with a timer on each statement; the editor shows the times by line), Logs (#323: the right-side
+ * The ⋮ button at the right of the header opens the More menu (#324): Editor settings…, Logs (#323: the right-side
  * panel of its log.*() messages) and Command palette.
  *
- * A study of the shown script that took close to the runtime limit to calculate shows the "Heavy script." warning
- * under the header (#325, heavy-script.ts): its link turns Profiler mode on.
- *
  * Out of its chart (#325, More menu "Open editor": in a tab, or in a window of its own, detached-editor.ts) the
- * panel fills its tab or window: no resize, minimize, maximize or close, no profiler (as the reference's), the
- * status bar says whether its chart tab is still there ("Linked"), and "In-place" puts it back under the chart.
+ * panel fills its tab or window: no resize, minimize, maximize or close, the status bar says whether its chart tab
+ * is still there ("Linked"), and "In-place" puts it back under the chart.
  */
 import { For, Show, Suspense, createEffect, createSignal, lazy, on, onCleanup, onMount } from "solid-js";
-import oakPackage from "../../../node_modules/oakscriptjs/package.json";
 import { Icon } from "../../components/Icon";
 import { COMMUNITY_ENABLED } from "../../data/community/api";
 import { requestShare } from "../../data/community/share";
 import { Tooltip } from "../../components/Tooltip";
 import * as kv from "../../data/kv";
 import * as scripts from "../../data/oakscript-store";
-import { getOakEngine, OakEngineError } from "./engine";
 import { pineEngineHost } from "../pine/engine";
 import {
   pineDiagnosticsFromCompile,
@@ -61,7 +55,7 @@ import {
 } from "../chart/indicators/strategy-entries";
 import { typeIdOf } from "../chart/indicators/study-id";
 import { onAppEvent } from "../../data/app-events";
-import { confirmDelete, showConfirm, showRename } from "../../components/Dialogs";
+import { confirmDelete, showRename } from "../../components/Dialogs";
 import {
   type BuiltinSource,
   builtinName,
@@ -82,9 +76,6 @@ import { OpenScriptDialog } from "./OpenScriptDialog";
 import { OakScriptMoreMenu } from "./OakScriptMoreMenu";
 import { EditorSettingsDialog } from "./EditorSettingsDialog";
 import { openScriptLogs } from "./logs/script-logs";
-import type { OakProfile } from "./engine-types";
-import type { OakCalculation } from "./engine";
-import { closeWarning, isHeavy, limitSeconds, wasClosed } from "./heavy-script";
 import { translate, translateAs, translatePlural, translateWith } from "../../i18n/translator";
 
 // Monaco (and the oakscriptjs typings) stay in this lazy chunk — nothing
@@ -100,8 +91,8 @@ const DEFAULT_HEIGHT = 275;
 const MIN_HEIGHT = 120;
 /** Keep the chart at least this tall when the editor grows or maximizes off. */
 const CHART_MIN = 150;
-/** Engine version shown in the status bar, read from the installed package. */
-const ENGINE_LABEL = `OakScript v${oakPackage.version}`;
+/** Engine label shown in the status bar. */
+const ENGINE_LABEL = "Pine Script v6";
 
 function loadHeight(): number {
   const n = Number(kv.getItem(HEIGHT_KEY));
@@ -211,9 +202,6 @@ export function OakScriptPanel(props: Props) {
     const was = builtin();
     setBuiltin(info);
     setIsStrategy(false);
-    // A built-in is not profiled: the stored script held behind it runs without the timers again.
-    applyProfiler(null);
-    setProfile(null);
     if (was?.typeId !== typeId) log("info", translateWith("\"{0}\" opened", info.name));
   }
   if (startBuiltin) onMount(() => void openBuiltin(startBuiltin));
@@ -234,8 +222,6 @@ export function OakScriptPanel(props: Props) {
       runnable: false,
     });
     setIsStrategy(false);
-    applyProfiler(null);
-    setProfile(null);
     if (was?.script !== id) log("info", translateWith("\"{0}\" opened", s.name));
   }
   if (startPlugin) onMount(() => openPluginScript(startPlugin));
@@ -277,8 +263,6 @@ export function OakScriptPanel(props: Props) {
   const [consoleOpen, setConsoleOpen] = createSignal(kv.getItem(CONSOLE_KEY) === "1");
   const [logs, setLogs] = createSignal<LogEntry[]>([]);
   let consoleRef: HTMLDivElement | undefined;
-  // Shared with the chart layer — a script compiled here is hot for chart runs.
-  const engine = getOakEngine();
   // A script that declares strategy() goes on the chart as a strategy
   // (Strategy Tester) rather than as an indicator.
   const [isStrategy, setIsStrategy] = createSignal(!!currentScript().meta?.strategy);
@@ -303,77 +287,6 @@ export function OakScriptPanel(props: Props) {
     setLogs((l) => [...l.slice(-(MAX_LOG_ENTRIES - 1)), { time, kind, text, loc }]);
   }
 
-  // ── Profiler mode (#312) ─────────────────────────────────────────────────
-  // On for the editor; the shown stored script is the one compiled with the timers, its runs' profile is shown.
-  const [profiler, setProfiler] = createSignal(false);
-  const [profile, setProfile] = createSignal<OakProfile | null>(null);
-  const [revealSlowest, setRevealSlowest] = createSignal(0);
-  let profiledId: string | null = null;
-  onCleanup(
-    engine.onProfile((scriptId, p) => {
-      if (profiler() && !builtin() && scriptId === currentScript().id) setProfile(p);
-    }),
-  );
-  /** Script `id` (null: none) is the one compiled with the timers. Only Pine is compiled at all now, and the Pine
-   *  host has no OakScript profiler, so no script is ever recompiled here. */
-  function applyProfiler(id: string | null): void {
-    if (profiledId === id) return;
-    const before = profiledId;
-    profiledId = id;
-    if (id) engine.setProfiled(id, true);
-    if (before) engine.setProfiled(before, false);
-  }
-  function toggleProfiler(): void {
-    if (builtin()) {
-      showConfirm({
-        title: "Read-only script",
-        text: "A read-only script cannot be profiled. Make a copy of it to profile it.",
-        mainText: "Make a copy",
-        cancelText: null,
-        onConfirm: copyBuiltinQuick,
-      });
-      return;
-    }
-    const on = !profiler();
-    setProfiler(on);
-    setProfile(null);
-    if (on) setRevealSlowest((n) => n + 1);
-    const s = currentScript();
-    if (!on) applyProfiler(null);
-    else void compileScript(s.id, scripts.loadScript(s.id)?.source ?? s.source);
-    if (on && !onChart()) log("info", "Profiler mode: add the script to a chart to see the times of its lines.");
-  }
-  // Another script shown: its own profile comes with its runs.
-  createEffect(on(() => currentScript().id, () => setProfile(null), { defer: true }));
-
-  // ── Heavy script warning (#325) ──────────────────────────────────────────
-  // The last whole calculation of the shown script's study on a chart; the warning shows while it took close to the
-  // limit, unless closed for that script less than a day ago (`closedTick` re-reads that after a close).
-  const [calculation, setCalculation] = createSignal<OakCalculation | undefined>();
-  const [closedTick, setClosedTick] = createSignal(0);
-  createEffect(on(() => currentScript().id, (id) => setCalculation(engine.calculation(id))));
-  onCleanup(
-    engine.onCalculation((scriptId, c) => {
-      if (scriptId === currentScript().id) setCalculation(c);
-    }),
-  );
-  const heavy = () => {
-    closedTick();
-    const c = calculation();
-    // Out of its chart there is no profiler to point to (as the reference's).
-    return !detached() && !builtin() && isHeavy(c) && !wasClosed(currentScript().id) ? c : undefined;
-  };
-  function closeHeavyWarning(): void {
-    closeWarning(currentScript().id);
-    setClosedTick((n) => n + 1);
-  }
-  /** The warning's "the profiler." link: Profiler mode on, the warning closed (nothing while the mode is on). */
-  function profileHeavyScript(): void {
-    if (profiler()) return;
-    toggleProfiler();
-    closeHeavyWarning();
-  }
-
   /** The editor was not ready for the last Pine compile: show those markers now. */
   function replayPineDiagnostics(scriptId: string): void {
     const compiled = pineCompiled.get(scriptId);
@@ -382,7 +295,7 @@ export function OakScriptPanel(props: Props) {
 
   async function compileScript(scriptId: string, source: string): Promise<void> {
     // Built-in sources are JavaScript from the indicator library: they are shown read-only and never compiled or
-    // run, by Pine or otherwise. The guard keeps every caller (open, save, profiler switch) on that policy.
+    // run, by Pine or otherwise. The guard keeps every caller (open, save) on that policy.
     if (isBuiltinSourceId(scriptId)) return;
     const script = scripts.loadScript(scriptId);
     if (!script) return;
@@ -415,12 +328,7 @@ export function OakScriptPanel(props: Props) {
       if (scriptId === currentScript().id) setIsStrategy(!!meta.strategy);
       log("info", translateWith("\"{0}\" compiled.", name));
     } catch (err) {
-      if (err instanceof OakEngineError) {
-        const { line, col } = err.detail;
-        log("error", err.detail.message, line !== undefined ? { line, col: col ?? 1 } : undefined);
-      } else {
-        log("error", String(err));
-      }
+      log("error", String(err));
     }
   }
 
@@ -631,7 +539,7 @@ export function OakScriptPanel(props: Props) {
       ref={rootRef}
       class={detached() ? "oak-panel oak-panel--detached" : "oak-panel"}
       style={{ height: styleHeight() }}
-      aria-label="OakScript Editor"
+      aria-label="Pine Editor"
     >
       <Show when={!minimized() && !maximized() && !detached()}>
         <div
@@ -738,7 +646,6 @@ export function OakScriptPanel(props: Props) {
           <Show when={moreOpen()}>
             <OakScriptMoreMenu
               anchor={moreBtn}
-              profiler={detached() ? null : profiler()}
               openEditor={
                 !props.onOpenEditor
                   ? []
@@ -750,7 +657,6 @@ export function OakScriptPanel(props: Props) {
               }
               onOpenEditor={(where) => props.onOpenEditor?.(where)}
               onEditorSettings={() => setSettingsOpen(true)}
-              onProfiler={toggleProfiler}
               onLogs={() => (props.onLogs ? props.onLogs(currentScript().id) : openScriptLogs({ scriptId: currentScript().id }))}
               onCommandPalette={() => {
                 setMinimized(false);
@@ -836,25 +742,6 @@ export function OakScriptPanel(props: Props) {
           </span>
         </div>
       </Show>
-      <Show when={!minimized() && heavy()}>
-        {(c) => (
-          <div class="oak-panel__readonly is-error" role="note" data-qa-id="oakscript-heavy">
-            <span class="oak-panel__readonly-icon" aria-hidden="true">
-              <Icon name="oak-profiler-hot" size={22} />
-            </span>
-            <span>
-              <span class="oak-panel__readonly-header">Heavy script.</span>
-              <span>{translateWith("This script is close to its runtime limit ({0}s). Optimize it with", limitSeconds(c()))}</span>
-              <a class="oak-panel__readonly-link" role="button" onClick={profileHeavyScript}>the profiler.</a>
-            </span>
-            <button type="button" class="oak-panel__readonly-close" aria-label="Close" onClick={closeHeavyWarning}>
-              <svg viewBox="0 0 14 14" width="12" height="12" aria-hidden="true">
-                <path stroke="currentColor" stroke-width="1.2" d="M2 2l10 10M12 2 2 12" vector-effect="non-scaling-stroke" />
-              </svg>
-            </button>
-          </div>
-        )}
-      </Show>
       <Show when={builtinDialog()}>
         <BuiltinScriptDialog onPick={(t) => void newFromBuiltin(t)} onClose={() => setBuiltinDialog(false)} />
       </Show>
@@ -875,8 +762,6 @@ export function OakScriptPanel(props: Props) {
               readOnly={builtin() ? { id: shownId(), source: builtin()!.source } : null}
               onCursor={(line, col) => setCursor({ line, col })}
               onSaved={(scriptId, source) => void compileScript(scriptId, source)}
-              profile={profiler() && !builtin() ? profile() : null}
-              revealSlowest={revealSlowest()}
               onReady={(api) => {
                 editorApi = api;
                 replayPineDiagnostics(shownId());
@@ -888,7 +773,7 @@ export function OakScriptPanel(props: Props) {
           </Suspense>
         </div>
         <Show when={consoleOpen()}>
-          <div class="oak-console" ref={consoleRef} role="log" aria-label="OakScript console">
+          <div class="oak-console" ref={consoleRef} role="log" aria-label="Pine console">
             <For each={logs()}>
               {(e) => (
                 <div class={"oak-console__row" + (e.kind === "error" ? " oak-console__row--error" : "")}>

@@ -27,7 +27,7 @@
 import type { IndicatorRegistryEntry } from "lightweight-charts-indicators";
 import type { ChartContext, LogEntry } from "oakscriptjs/script";
 import * as scripts from "../../../data/oakscript-store";
-import { OakEngineError } from "../../oakscript/engine";
+import { OakEngineError } from "../../oakscript/engine-error";
 import { pineEngineHost } from "../../pine/engine";
 import type { OakBar, OakCompiledMeta } from "../../oakscript/engine-types";
 import { BUILTIN_SOURCES, externalSource } from "oakscriptjs";

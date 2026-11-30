@@ -297,7 +297,7 @@ export function TabPanel(props: Props) {
                     {/* An editor tab (#325): the editor's mark and the script it shows. */}
                     <Show when={tab.editor}>
                       <span class="tab-part tab-part-editor" aria-hidden="true"><Icon name="oak-editor-logo" size={18} /></span>
-                      <span class="tab-part tab-part-ticker" data-no-translate>{shownScriptName() || "OakScript Editor"}</span>
+                      <span class="tab-part tab-part-ticker" data-no-translate>{shownScriptName() || "Pine Editor"}</span>
                     </Show>
                     <For each={tab.editor ? [] : (props.titleParts ?? DEFAULT_TAB_TITLE_PARTS).filter((p) => p.visible)}>
                       {(part) => {

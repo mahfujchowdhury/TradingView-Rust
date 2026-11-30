@@ -44,7 +44,7 @@ export function editorWindowLabel(chartWindow: string): string {
 
 /** Window title: the script, then the editor. */
 export function editorWindowTitle(scriptName: string): string {
-  return translateWith("{0} — OakScript Editor", scriptName);
+  return translateWith("{0} — Pine Editor", scriptName);
 }
 
 /** Open this window's editor window, linked to chart tab `chartTab` (an open one is linked to it and comes to the

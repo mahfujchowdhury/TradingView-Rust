@@ -1,14 +1,13 @@
 /*
  * The OakScript editor's More menu (#324), from the ⋯ button at the right of its header, as the reference's: Editor
  * settings…, "Open editor" (#325: New window / New tab under the chart, In-place out of it), "Developer tools":
- * Profiler mode (a switch, #312; not out of the chart), Logs (#323) and Command palette, then Release notes (a dot
- * until the notes of the shown engine version are opened) and Help ▸ (help-links.ts).
+ * Logs (#323) and Command palette, then Release notes (a dot until the notes of the shown engine version are opened)
+ * and Help ▸ (help-links.ts).
  */
 import { For, Show, createSignal, onCleanup } from "solid-js";
 import { Portal } from "solid-js/web";
 import { createPopover } from "../../components/popover";
 import { fitToWindow } from "../../components/menu-fit";
-import { SwitchMark } from "../../components/form";
 import { Icon } from "../../components/Icon";
 import type { DetachMode } from "./detached-editor";
 import { HELP_SECTIONS, RELEASE_NOTES_URL, openHelpLink, releaseNotesNew, releaseNotesOpened } from "./help-links";
@@ -23,13 +22,10 @@ const OPEN_EDITOR_ITEMS: Record<OpenEditorItem, { label: string; icon: string; q
 
 type Props = {
   anchor: HTMLElement;
-  /** Profiler mode's switch; null: not offered. */
-  profiler: boolean | null;
   /** The "Open editor" rows offered (none: no section). */
   openEditor: OpenEditorItem[];
   onOpenEditor: (where: OpenEditorItem) => void;
   onEditorSettings: () => void;
-  onProfiler: () => void;
   onLogs: () => void;
   onCommandPalette: () => void;
   /** Help ▸ Keyboard shortcuts (absent: not offered, a window without the panel). */
@@ -90,21 +86,6 @@ export function OakScriptMoreMenu(props: Props) {
         </Show>
         <div class="ot-popover__divider" />
         <div class="oak-script-menu__section">Developer tools</div>
-        <Show when={props.profiler !== null}>
-          <button
-            type="button"
-            role="menuitemcheckbox"
-            aria-checked={!!props.profiler}
-            class="ot-menu-item oak-more-menu__switch-row"
-            data-qa-id="oakscript-profiler-mode"
-            onMouseEnter={() => hideHelpSoon()}
-            onClick={() => props.onProfiler()}
-          >
-            <span class="ot-menu-item__icon" aria-hidden="true" />
-            <span class="ot-menu-item__label">Profiler mode</span>
-            <SwitchMark on={!!props.profiler} variant="header" />
-          </button>
-        </Show>
         {item("Logs", props.onLogs)}
         {item("Command palette", props.onCommandPalette)}
         <div class="ot-popover__divider" />

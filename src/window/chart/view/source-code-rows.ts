@@ -33,7 +33,7 @@ export function sourceCodeMenuRows(id: string): CtxNode[] {
   ];
   const own = scriptIdOfStudy(id);
   if (own && readScriptLogs({ scriptId: own, studyId: id })?.length) {
-    rows.push({ kind: "item", id: "script-logs", label: "OakScript logs…", onSelect: () => openScriptLogs({ scriptId: own, studyId: id }) });
+    rows.push({ kind: "item", id: "script-logs", label: "Pine logs…", onSelect: () => openScriptLogs({ scriptId: own, studyId: id }) });
   }
   return rows;
 }

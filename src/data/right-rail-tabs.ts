@@ -52,7 +52,7 @@ export const TOP_TABS: Tab[] = [
     // Script editor button — runs oakscriptjs (App.tsx intercepts this id to
     // toggle the bottom editor drawer instead of a rail panel).
     "id": "pine-dialog-button",
-    "label": "OakScript Editor",
+    "label": "Pine Editor",
     "iconName": "rr-pine-dialog-button"
   }
 ];

@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   language: "pine" as "javascript" | "pine",
   scriptId: "S1",
-  oakCalls: 0,
   pending: [] as ((v: unknown) => void)[],
 }));
 
@@ -18,19 +17,6 @@ vi.mock("../../../pine/engine", () => ({
     compile: async () => ({ success: true, meta: { title: "Test", overlay: true, plotConfig: [] }, diagnostics: [] }),
     update: (_id: string, _source: string, bars: { time: number }[]) =>
       new Promise((resolve) => state.pending.push(() => resolve({ result: { plots: { p: bars.map((b) => ({ time: b.time, value: 1 })) } }, fullRunReason: null }))),
-  },
-}));
-vi.mock("../../../oakscript/engine", () => ({
-  OakEngineError: class extends Error {},
-  getOakEngine: () => {
-    state.oakCalls++;
-    return {
-      generation: 1,
-      compile: async () => ({ title: "Test", overlay: true, plotConfig: [] }),
-      update: () => {
-        throw new Error("the OakScript engine must not run a stored script");
-      },
-    };
   },
 }));
 vi.mock("../../../../data/app-events", () => ({ emitAppEvent: () => undefined }));
@@ -49,7 +35,6 @@ const calcOf = (id: string) =>
 beforeEach(() => {
   state.language = "pine";
   state.scriptId = "S1";
-  state.oakCalls = 0;
   state.pending.length = 0;
 });
 
@@ -70,10 +55,9 @@ describe("user script results and their series (#308)", () => {
     // Another series: not the bars that result was calculated on.
     const daily = { ...intraday, tickerid: "AMEX:SPY", timeframe: "1D" };
     expect(calc(bars(1_063_166_400, 5, 86_400), {}, daily).pending).toBe(true);
-    expect(state.oakCalls).toBe(0);
   });
 
-  it("blocks a legacy JavaScript script with the read-only error and never starts the OakScript engine", () => {
+  it("blocks a legacy JavaScript script with the read-only error", () => {
     state.language = "javascript";
     state.scriptId = "S2";
     const calc = calcOf("user:S2");
@@ -84,6 +68,5 @@ describe("user script results and their series (#308)", () => {
     // The blocked run is cached: the next render reports it again instead of loading or showing stale plots.
     expect(() => calc(five, {}, ctx)).toThrow(LEGACY_JAVASCRIPT_READ_ONLY);
     expect(userScriptErrors("S2")).toEqual([LEGACY_JAVASCRIPT_READ_ONLY]);
-    expect(state.oakCalls).toBe(0);
   });
 });

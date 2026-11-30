@@ -8,7 +8,6 @@ const state = vi.hoisted(() => ({
     { id: string; name: string; source: string; language?: "pine" | "javascript"; createdAt: number; updatedAt: number; meta?: unknown }
   >(),
   compile: vi.fn(),
-  oakCompile: vi.fn(),
   notifyScriptCompiled: vi.fn(),
   notifyUserStrategyCompiled: vi.fn(),
   emitAppEvent: vi.fn(),
@@ -82,16 +81,6 @@ vi.mock("../../window/chart/indicators/user-scripts", () => ({
   scriptIdOfStudy: () => null,
   userIndicatorId: (id: string) => `user:${id}`,
   userScriptErrors: () => [],
-}));
-vi.mock("../../window/oakscript/engine", () => ({
-  OakEngineError: class OakEngineError extends Error {
-    detail: { message: string; line?: number; col?: number };
-    constructor(detail: { message: string; line?: number; col?: number }) {
-      super(detail.message);
-      this.detail = detail;
-    }
-  },
-  getOakEngine: () => ({ compile: state.oakCompile }),
 }));
 vi.mock("../../window/pine/engine", () => ({ pineEngineHost: { compile: state.compile } }));
 vi.mock("../screener-tools", () => ({ createScreenerTools: () => [] }));
@@ -296,7 +285,6 @@ describe("agent script tools", () => {
     });
     expect(result.error).toMatchObject({ message: "legacy_javascript_read_only" });
     expect(state.scripts.get(result.scriptId as string)?.language).toBe("javascript");
-    expect(state.oakCompile).not.toHaveBeenCalled();
     expect(state.compile).not.toHaveBeenCalled();
   });
 
@@ -311,7 +299,6 @@ describe("agent script tools", () => {
     expect(js).toMatchObject({ language: "javascript", compiled: false, success: false });
     expect(js.error).toMatchObject({ message: "legacy_javascript_read_only" });
     expect(state.scripts.get("legacy2")?.language).toBe("javascript");
-    expect(state.oakCompile).not.toHaveBeenCalled();
   });
 
   it("marks scripts stored before Pine support as legacy and reports them read-only, without an engine", async () => {
@@ -323,7 +310,6 @@ describe("agent script tools", () => {
     const compiled = await run("compile_script", { scriptId: "old" });
     expect(compiled).toMatchObject({ language: "javascript", compiled: false, success: false });
     expect(compiled.error).toMatchObject({ message: "legacy_javascript_read_only" });
-    expect(state.oakCompile).not.toHaveBeenCalled();
     expect(state.compile).not.toHaveBeenCalled();
   });
 

@@ -1,11 +1,11 @@
 /*
- * Message protocol between the OakScript engine host (engine.ts, main thread)
- * and the execution worker (oakscript-worker.ts). Everything crossing the
- * boundary is plain structured-cloneable data.
+ * Shapes shared by the script stores, the chart and editor hosts, and the Pine command seam. Everything here is
+ * plain data (no worker boundary anymore: Pine runs in Rust).
  */
 
-/** Bar shape the worker feeds to `calculate` — oakscriptjs `Bar` (time in
- *  UNIX seconds, same as the app's `Candle`). */
+import type { OtherSymbolData } from "../../backtester/oakscript";
+
+/** Bar shape a script's data is calculated on (time in UNIX seconds, same as the app's `Candle`). */
 export type OakBar = {
   time: number;
   open: number;
@@ -15,15 +15,7 @@ export type OakBar = {
   volume?: number;
 };
 
-/** A script failure, mapped back to user-source coordinates when the runtime
- *  exposed them (blob stack frames keep the original line numbers — the
- *  import rewrite preserves line structure). */
-import type { ChartContext } from "oakscriptjs/script";
-import type { BacktestReport, StrategyProperties } from "../../backtester/types";
-import type { IntrabarsRef } from "../../backtester/worker-types";
-import type { OtherSymbolData } from "../../backtester/oakscript";
-import type { LiveReply, LiveRequest } from "../../backtester/live-runs";
-
+/** A script failure, with user-source coordinates when the runtime exposes them. */
 export type OakScriptError = {
   message: string;
   line?: number;
@@ -82,62 +74,6 @@ export type OakCompiledMeta = {
 /** A backtest failure: a script error, or a strategy runtime error (Pine
  *  code such as RE10141, with the bar it stopped on). */
 export type OakBacktestError = OakScriptError & { code?: string; bar?: number };
-
-/** Profiler mode (#312): the time of each statement of a script over its runs, in µs. `lines`: the first line of a
- *  statement, and its last one when it is a code block (a loop, an if, a statement with a callback); `invocations`: how
- *  many times it ran. `total`: the time of the runs. */
-export type OakProfile = {
-  total: number;
-  lines: { lines: [number] | [number, number]; invocations: number; time: number }[];
-};
-
-export type OakRequest =
-  /** `profile`: compile it with the timers of profiler mode; its runs reply with their profile. */
-  | { id: number; type: "compile"; scriptId: string; source: string; profile?: boolean }
-  | {
-      id: number;
-      type: "run";
-      scriptId: string;
-      bars: OakBar[];
-      inputs?: Record<string, unknown>;
-      chart?: ChartContext;
-      symbols?: OakSymbolData;
-      sources?: OakSourceData;
-      /** A study on a chart: the worker keeps its run, `bars` are the bars from `live.from` (see live-runs.ts). */
-      live?: LiveRequest;
-      /** The chart's daily and longer bars: the worker puts them at the session open as scripts read them, and the
-       *  result back on the chart's times. */
-      restamp?: boolean;
-    }
-  | {
-      id: number;
-      type: "backtest";
-      scriptId: string;
-      bars: OakBar[];
-      inputs?: Record<string, unknown>;
-      /** Overrides of the script's strategy() properties. */
-      properties?: Partial<StrategyProperties>;
-      /** Chart context (timeframe, session...). */
-      chart?: ChartContext;
-      /** The chart shows Heikin Ashi bars of `bars`. */
-      heikinAshi?: boolean;
-      /** Bar magnifier series. */
-      intrabars?: IntrabarsRef;
-      /** Bars of other symbols the script reads. */
-      symbols?: OakSymbolData;
-      /** A strategy on a chart: the worker keeps its run, `bars` are the bars from `live.from` (see live-runs.ts). */
-      live?: LiveRequest;
-    };
-
-export type OakResponse =
-  | { id: number; type: "compile"; ok: true; meta: OakCompiledMeta }
-  | { id: number; type: "compile"; ok: false; error: OakScriptError }
-  | { id: number; type: "run"; ok: true; result: unknown; live?: LiveReply; profile?: OakProfile }
-  | { id: number; type: "run"; ok: false; error: OakScriptError }
-  | { id: number; type: "backtest"; ok: true; report: BacktestReport; visuals?: unknown; live?: LiveReply; profile?: OakProfile }
-  | { id: number; type: "backtest"; ok: false; error: OakBacktestError }
-  /** A live request counts on bars the worker no longer has (a new worker, a run dropped): send them all again. */
-  | { id: number; type: "run" | "backtest"; ok: false; resend: true; error: OakScriptError };
 
 /** Values of the sources a script's source inputs name besides the bar fields (study on study), by input value,
  *  aligned with the bars of the run. */

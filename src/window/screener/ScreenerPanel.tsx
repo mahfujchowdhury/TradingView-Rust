@@ -182,7 +182,7 @@ export function ScreenerPanel(props: Props) {
       text:
         "Runs one indicator over every symbol of an index or a watchlist and reads it on the newest bar: its plots as " +
         "columns and filters, its alert conditions and the marks it draws as signals. Built-in indicators and your own " +
-        "OakScript indicators can be scanned; strategies cannot. Each symbol gets the newest 500 bars of the regular " +
+        "Pine indicators can be scanned; strategies cannot. Each symbol gets the newest 500 bars of the regular " +
         "session. Daily and longer intervals reuse the charts' cached history; intraday intervals load each symbol " +
         "again on every scan, so they take 200 symbols at most.",
     });
