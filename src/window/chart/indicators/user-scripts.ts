@@ -27,7 +27,7 @@
 import type { IndicatorRegistryEntry } from "lightweight-charts-indicators";
 import type { ChartContext, LogEntry } from "oakscriptjs/script";
 import * as scripts from "../../../data/oakscript-store";
-import { getOakEngine, OakEngineError } from "../../oakscript/engine";
+import { OakEngineError } from "../../oakscript/engine";
 import { pineEngineHost } from "../../pine/engine";
 import type { OakBar, OakCompiledMeta, OakSourceData, OakSymbolData } from "../../oakscript/engine-types";
 import { BUILTIN_SOURCES, externalSource } from "oakscriptjs";
@@ -42,6 +42,10 @@ export { scriptIdOfStudy, USER_INDICATOR_PREFIX } from "./script-studies";
 export const OAKSCRIPT_UPDATED_EVENT = "oakscript-script-updated" as const;
 
 export type OakScriptUpdatedDetail = AppEvents[typeof OAKSCRIPT_UPDATED_EVENT];
+
+/** The run error of a stored non-Pine (legacy JavaScript) script: only Pine is a runtime, so the chart shows the
+ *  study as blocked instead of running it in the OakScript worker. */
+export const LEGACY_JAVASCRIPT_READ_ONLY = "legacy_javascript_read_only";
 
 export function isUserIndicatorId(id: string): boolean {
   return id.startsWith(USER_INDICATOR_PREFIX);
@@ -80,9 +84,6 @@ type Run = {
 
 type Runtime = {
   entry: IndicatorRegistryEntry;
-  /** Worker generation this script was compiled in (-1 = not compiled); the
-   *  compile cache dies with the worker. */
-  compiledGen: number;
   /** Source last compiled by the Rust Pine engine (null = not compiled there). */
   pineSource: string | null;
   /** Runs by `${chartId}|${studyId}`. */
@@ -172,24 +173,13 @@ async function runInWorker(
       run.key = key;
       run.error = null;
     } else {
-      const engine = getOakEngine();
-      if (rt.compiledGen !== engine.generation) {
-        const meta = await engine.compile(scriptId, script.source);
-        rt.compiledGen = engine.generation;
-        scripts.saveCompiledMeta(scriptId, meta);
-        structural = (rt.entry.overlay ?? true) !== meta.overlay;
-        applyMeta(rt.entry, script.name, meta);
-      }
-      // Daily and longer bars: put at the session open in the worker, as scripts read them; the result comes back on
-      // the chart's times (the chart gives its own bars to user scripts).
-      const restamp = /^\d*[DWM]$/i.test(chart?.timeframe ?? "");
-      const out = await engine.update(runKey, scriptId, bars, inputs, chart, symbols, sources, restamp);
-      run.result = out.result;
+      // Legacy JavaScript is read-only at runtime: the OakScript engine is never asked to run it. The empty,
+      // non-pending result replaces any stale plots and the structured error tells the study why it is blocked.
+      run.result = EMPTY_RESULT;
       run.resultSeries = seriesOf(chart);
-      run.fullRunReason = out.fullRunReason;
-      noteDrawingKinds(rt.entry, run.result);
+      run.fullRunReason = null;
       run.key = key;
-      run.error = null;
+      run.error = LEGACY_JAVASCRIPT_READ_ONLY;
     }
   } catch (err) {
     const missing = err instanceof OakEngineError ? err.detail.missing : undefined;
@@ -299,7 +289,7 @@ export function getUserIndicatorEntry(id: string): IndicatorRegistryEntry | unde
     calculate: makeCalculate(scriptId),
   } as unknown as IndicatorRegistryEntry;
   applyMeta(entry, script.name, script.meta);
-  runtimes.set(scriptId, { entry, compiledGen: -1, pineSource: null, runs: new Map() });
+  runtimes.set(scriptId, { entry, pineSource: null, runs: new Map() });
   return entry;
 }
 
@@ -343,21 +333,23 @@ onPluginScriptsChanged((ids) => {
   void compilePluginScripts(ids);
 });
 
-/** Compile the scripts a plugin sent: a stored script has the meta of its last compile, a plugin's has none yet, and
- *  without its plots an alert or the screener cannot use a script that is on no chart. */
+/** Compile the Pine scripts a plugin sent: a stored script has the meta of its last compile, a plugin's has none
+ *  yet, and without its plots an alert or the screener cannot use a script that is on no chart. A non-Pine plugin
+ *  script is read-only at runtime, so it is never compiled here. */
 async function compilePluginScripts(ids: Iterable<string>): Promise<void> {
   for (const id of ids) {
     const script = scripts.loadScript(id);
-    if (!script || script.meta) continue;
+    if (!script || script.meta || scripts.scriptLanguage(script) !== "pine") continue;
     try {
-      const meta = await getOakEngine().compile(id, script.source);
+      const compiled = await pineEngineHost.compile(id, script.source);
+      if (!compiled.success || !compiled.meta) continue;
       // Sent again meanwhile: that one is compiled in its turn.
       if (scripts.loadScript(id)?.source !== script.source) continue;
-      scripts.saveCompiledMeta(id, meta);
+      scripts.saveCompiledMeta(id, compiled.meta);
       const rt = runtimes.get(id);
       if (!rt) continue;
-      const structural = (rt.entry.overlay ?? true) !== meta.overlay;
-      applyMeta(rt.entry, script.name, meta);
+      const structural = (rt.entry.overlay ?? true) !== compiled.meta.overlay;
+      applyMeta(rt.entry, script.name, compiled.meta);
       dispatchUpdated(id, structural);
     } catch {
       // Its run on a chart shows the error.
@@ -375,7 +367,6 @@ export function notifyScriptCompiled(scriptId: string, meta: OakCompiledMeta): v
   const structural = (rt.entry.overlay ?? true) !== meta.overlay;
   const script = scripts.loadScript(scriptId);
   applyMeta(rt.entry, script?.name ?? meta.title, meta);
-  rt.compiledGen = getOakEngine().generation; // same shared worker the panel compiled on
   // A Pine script was compiled by the panel just now; the next run reuses that host cache unless the source moved.
   rt.pineSource = script && scripts.scriptLanguage(script) === "pine" ? script.source : null;
   for (const run of rt.runs.values()) {

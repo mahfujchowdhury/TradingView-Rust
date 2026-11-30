@@ -15,10 +15,10 @@
  * runs the source on PineWASM through window/pine/catalog-strategy.ts, so the
  * id, title, inputs and properties still resolve saved layouts and reports.
  *
- * OakScript strategies (editor panel scripts that declare strategy()) use the
- * same pipeline with key `user:<scriptId>` (id `strategy:user:<scriptId>`):
- * they run in the OakScript worker through the backtester's oakscriptjs
- * adapter (backtester/oakscript.ts) instead of the backtest worker.
+ * User strategies (editor panel scripts that declare strategy()) use the same
+ * pipeline with key `user:<scriptId>` (id `strategy:user:<scriptId>`): a Pine
+ * script runs on PineWASM; a legacy JavaScript one is read-only and reports
+ * `legacy_javascript_read_only` instead of reaching the OakScript worker.
  *
  * `calculate(bars, inputs, { chartId })` is synchronous; the backtest runs in
  * a worker. Same stale-while-revalidate scheme as user-scripts.ts, but the
@@ -39,7 +39,7 @@ import { DEFAULT_PROPERTIES, type Bar, type StrategyProperties } from "../../../
 import type { BacktestError, BacktestOutput } from "../../../backtester/worker-types";
 import * as scripts from "../../../data/oakscript-store";
 import { strategyTester } from "../../../data/strategy-tester-store";
-import { getOakEngine, OakEngineError } from "../../oakscript/engine";
+import { OakEngineError } from "../../oakscript/engine";
 import { pineEngineHost } from "../../pine/engine";
 import { catalogStrategyTarget, runCatalogStrategy } from "../../pine/catalog-strategy";
 import { pineStrategyOutput } from "../../pine/strategy";
@@ -69,6 +69,9 @@ export const strategyId = (key: string): string => STRATEGY_PREFIX + key;
 export const strategyKeyOf = (id: string): string => id.slice(STRATEGY_PREFIX.length);
 /** Definition key of a strategy study (instance suffix dropped). */
 export const strategyDefKeyOf = (id: string): string => strategyKeyOf(typeIdOf(id));
+
+/** A non-Pine user strategy is read-only at runtime: only Pine runs, so its error never reaches the OakScript worker. */
+const LEGACY_JAVASCRIPT_READ_ONLY = "legacy_javascript_read_only";
 
 /** OakScript strategies: key `user:<scriptId>`, id `strategy:user:<scriptId>`. */
 const USER_KEY_PREFIX = "user:";
@@ -206,11 +209,7 @@ function makeCalculate(
   }) as IndicatorRegistryEntry["calculate"];
 }
 
-// ── OakScript strategies (editor panel scripts) ──────────────────────────────
-
-/** Worker generation each user strategy script was compiled in (the compile
- *  cache dies with the worker). */
-const compiledGen = new Map<string, number>();
+// ── User strategies (editor panel scripts) ───────────────────────────────────
 
 /** Source each Pine user strategy was compiled with (the Pine host's compile
  *  cache moves with the source). */
@@ -258,38 +257,29 @@ type DrawingConfigs = {
 };
 
 function userExecute(scriptId: string, entry: IndicatorRegistryEntry): Execute {
-  return async (channel, bars, inputs, properties, chart, heikinAshi, symbols) => {
+  return async (_channel, bars, inputs, properties) => {
     const script = scripts.loadScript(scriptId);
     if (!script) throw new OakEngineError({ message: "Script no longer exists." });
-    if (scripts.scriptLanguage(script) === "pine") {
-      // The Pine host keeps the last compiled surface of each script: compile
-      // again only when the stored source moved.
-      if (pineSource.get(scriptId) !== script.source) {
-        const compiled = await pineEngineHost.compile(scriptId, script.source);
-        if (!compiled.success || !compiled.meta) {
-          const message = compiled.diagnostics.map((d) => d.message).join("\n");
-          throw new Error(message || "pine_compile_failed");
-        }
-        pineSource.set(scriptId, script.source);
-        scripts.saveCompiledMeta(scriptId, compiled.meta);
-        applyUserMeta(entry, script.name, compiled.meta);
+    // Legacy JavaScript is read-only at runtime: never reach the OakScript worker or the legacy backtest path.
+    if (scripts.scriptLanguage(script) !== "pine") {
+      throw new OakEngineError({ message: LEGACY_JAVASCRIPT_READ_ONLY });
+    }
+    // The Pine host keeps the last compiled surface of each script: compile
+    // again only when the stored source moved.
+    if (pineSource.get(scriptId) !== script.source) {
+      const compiled = await pineEngineHost.compile(scriptId, script.source);
+      if (!compiled.success || !compiled.meta) {
+        const message = compiled.diagnostics.map((d) => d.message).join("\n");
+        throw new Error(message || "pine_compile_failed");
       }
-      const startedAt = performance.now();
-      const run = await pineEngineHost.backtest(scriptId, script.source, bars, inputs);
-      const out = pineStrategyOutput(run, bars, script.name, properties, performance.now() - startedAt);
-      noteDrawingKinds(entry, out.visuals);
-      return out;
+      pineSource.set(scriptId, script.source);
+      scripts.saveCompiledMeta(scriptId, compiled.meta);
+      applyUserMeta(entry, script.name, compiled.meta);
     }
-    const engine = getOakEngine();
-    if (compiledGen.get(scriptId) !== engine.generation) {
-      const meta = await engine.compile(scriptId, script.source);
-      compiledGen.set(scriptId, engine.generation);
-      scripts.saveCompiledMeta(scriptId, meta);
-      applyUserMeta(entry, script.name, meta);
-    }
-    // The worker keeps the run of each chart's strategy (the channel): a live update sends the changed bars.
-    const out = await engine.backtest(scriptId, bars, inputs, properties, chart, heikinAshi, magnifies(USER_KEY_PREFIX + scriptId, properties), symbols, channel);
-    noteDrawingKinds(entry, out?.visuals);
+    const startedAt = performance.now();
+    const run = await pineEngineHost.backtest(scriptId, script.source, bars, inputs, properties);
+    const out = pineStrategyOutput(run, bars, script.name, properties, performance.now() - startedAt);
+    noteDrawingKinds(entry, out.visuals);
     return out;
   };
 }
@@ -318,7 +308,6 @@ function userStrategyEntry(id: string, scriptId: string): IndicatorRegistryEntry
 /** Editor-side hook: the panel compiled `scriptId`. Refreshes its strategy
  *  entry (name, inputs) and reruns its backtest on every chart holding it. */
 export function notifyUserStrategyCompiled(scriptId: string, meta: OakCompiledMeta): void {
-  compiledGen.set(scriptId, getOakEngine().generation);
   // The next run compiles the Pine source again: an edit may have moved it.
   pineSource.delete(scriptId);
   const entry = entries.get(userStrategyId(scriptId));
@@ -349,7 +338,6 @@ export function userStrategyFullRunReason(scriptId: string): string | null {
 /** Editor-side hook: a script was deleted. */
 export function dropUserStrategy(scriptId: string): void {
   entries.delete(userStrategyId(scriptId));
-  compiledGen.delete(scriptId);
   pineSource.delete(scriptId);
 }
 

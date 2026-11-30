@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const feed = vi.hoisted(() => ({ asked: [] as string[], stopped: 0, refused: new Set<string>() }));
+const feed = vi.hoisted(() => ({ asked: [] as string[], stopped: 0, refused: new Set<string>(), oakCalls: 0 }));
 
 vi.mock("../../../../data/datafeed", () => ({
   getBars: vi.fn(async (symbol: string) => {
@@ -24,7 +24,7 @@ vi.mock("../../../../data/oakscript-store", () => ({
   saveCompiledMeta: () => undefined,
   scriptLanguage: () => "javascript",
 }));
-// The engine runs a script reading `<tickerid>_OI`: an error when the symbol has no bars.
+// The legacy engine counts its uses: a non-Pine stored script must never reach it.
 vi.mock("../../../oakscript/engine", () => {
   class OakEngineError extends Error {
     constructor(readonly detail: { message: string; missing?: { symbol: string; timeframe: string }[] }) {
@@ -33,17 +33,20 @@ vi.mock("../../../oakscript/engine", () => {
   }
   return {
     OakEngineError,
-    getOakEngine: () => ({
-      generation: 1,
-      compile: async () => ({ title: "Test", overlay: true, plotConfig: [] }),
-      update: async (_run: string, _id: string, _bars: unknown, _inputs: unknown, chart: { tickerid: string }, symbols?: { bars: Record<string, unknown[]> }) => {
-        const symbol = `${chart.tickerid}_OI`;
-        const oi = symbols?.bars[`${symbol}|`];
-        if (!oi) throw new OakEngineError({ message: "missing", missing: [{ symbol, timeframe: "" }] });
-        if (!oi.length) throw new OakEngineError({ message: `No data for ${symbol}` });
-        return { result: { plots: { p: oi.map(() => ({ time: 1, value: 1 })) } }, fullRunReason: null };
-      },
-    }),
+    getOakEngine: () => {
+      feed.oakCalls++;
+      return {
+        generation: 1,
+        compile: async () => ({ title: "Test", overlay: true, plotConfig: [] }),
+        update: async (_run: string, _id: string, _bars: unknown, _inputs: unknown, chart: { tickerid: string }, symbols?: { bars: Record<string, unknown[]> }) => {
+          const symbol = `${chart.tickerid}_OI`;
+          const oi = symbols?.bars[`${symbol}|`];
+          if (!oi) throw new OakEngineError({ message: "missing", missing: [{ symbol, timeframe: "" }] });
+          if (!oi.length) throw new OakEngineError({ message: `No data for ${symbol}` });
+          return { result: { plots: { p: oi.map(() => ({ time: 1, value: 1 })) } }, fullRunReason: null };
+        },
+      };
+    },
   };
 });
 vi.mock("../../../../data/app-events", () => ({ emitAppEvent: () => undefined }));
@@ -61,53 +64,43 @@ beforeEach(() => {
   feed.asked = [];
   feed.stopped = 0;
   feed.refused = new Set();
+  feed.oakCalls = 0;
 });
 afterEach(() => {
   vi.useRealTimers();
 });
 
 describe("other symbols a study asked for (#411)", () => {
-  it("a script in error asks again on the next symbol, and on the one before when it comes back", async () => {
-    feed.refused.add("NASDAQ:AAPL_OI");
+  it("blocks a legacy JavaScript script without asking for other symbols or starting the engine", async () => {
     const store = new OtherSymbolBars(() => undefined, "t");
     const entry = getUserIndicatorEntry("user:S1")!;
-    let used = new Set<string>();
-    const run = async (tickerid: string) => {
-      const bars = [{ time: 100, open: 1, high: 1, low: 1, close: 1, volume: 1 }];
-      let out: unknown;
-      for (let i = 0; i < 6; i++) {
-        const reads = new Set<string>();
-        used = reads;
-        const ctx = {
-          chartId: "c",
-          studyId: "s",
-          tickerid,
-          timeframe: "5",
-          sessionType: "regular",
-          bars: (s: string, tf: string) => {
-            reads.add(store.key(s, tf, "5"));
-            return store.bars(s, tf, "5");
-          },
-          symbolInfo: () => ({}),
-        };
-        try {
-          out = (entry.calculate as unknown as (b: unknown, i: unknown, c: unknown) => unknown)(bars, {}, ctx);
-        } catch (err) {
-          out = (err as Error).message;
-        }
-        await settle();
-        store.retain(reads);
+    const ctx = {
+      chartId: "c",
+      studyId: "s",
+      tickerid: "NASDAQ:AAPL",
+      timeframe: "5",
+      sessionType: "regular",
+      bars: (s: string, tf: string) => store.bars(s, tf, "5"),
+      symbolInfo: () => ({}),
+    };
+    const bars = [{ time: 100, open: 1, high: 1, low: 1, close: 1, volume: 1 }];
+    const run = () => {
+      try {
+        return (entry.calculate as unknown as (b: unknown, i: unknown, c: unknown) => unknown)(bars, {}, ctx);
+      } catch (err) {
+        return (err as Error).message;
       }
-      return out;
     };
 
-    expect(await run("NASDAQ:AAPL")).toBe("No data for NASDAQ:AAPL_OI");
-    expect(await run("TESTX:FUT")).toMatchObject({ plots: { p: [{}, {}] } });
-    expect([...used]).toEqual(["TESTX:FUT_OI|5"]);
-    // Refused before: tried again, its data may be there now.
-    feed.refused.clear();
-    expect(await run("NASDAQ:AAPL")).toMatchObject({ plots: { p: [{}, {}] } });
-    expect(feed.asked).toEqual(["NASDAQ:AAPL_OI", "TESTX:FUT_OI", "NASDAQ:AAPL_OI"]);
+    let out = run();
+    if (out !== "legacy_javascript_read_only") {
+      await settle();
+      out = run();
+    }
+    expect(out).toBe("legacy_javascript_read_only");
+    expect(run()).toBe("legacy_javascript_read_only");
+    expect(feed.asked).toEqual([]);
+    expect(feed.oakCalls).toBe(0);
     store.dispose();
   });
 

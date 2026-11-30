@@ -5,7 +5,8 @@
  * Vertical layout: resize handle | header | editor body | console (toggle) |
  * status bar. The header's script-name button opens the script menu (copy /
  * rename / create / recently-used / import / export / delete); scripts live
- * in the kv script store and execute in the shared worker engine.
+ * in the kv script store. Pine scripts execute on PineWASM; a legacy
+ * JavaScript one is read-only (its source still opens and exports).
  *
  * A built-in study's source (legend "Source code", study menu, Built-in…)
  * shows read-only, as in the reference app: its name as title, a banner
@@ -43,6 +44,7 @@ import {
 } from "./pine-diagnostics";
 import { OakScriptMenu } from "./OakScriptMenu";
 import {
+  LEGACY_JAVASCRIPT_READ_ONLY,
   notifyScriptCompiled,
   notifyScriptRenamed,
   OAKSCRIPT_OPEN_EVENT,
@@ -394,38 +396,30 @@ export function OakScriptPanel(props: Props) {
     // run, by Pine or otherwise. The guard keeps every caller (open, save, profiler switch) on that policy.
     if (isBuiltinSourceId(scriptId)) return;
     const script = scripts.loadScript(scriptId);
-    const name = script?.name ?? "script";
-    const pine = script !== null && scripts.scriptLanguage(script) === "pine";
-    // The shown script compiles with the timers in profiler mode (a script switch moves them); Pine has no profiler.
-    if (!pine && scriptId === currentScript().id && !builtin()) applyProfiler(profiler() ? scriptId : null);
+    if (!script) return;
+    const name = script.name;
+    // Legacy JavaScript is read-only at runtime: its source still opens and exports here, but it is never compiled
+    // or run by the OakScript engine again.
+    if (scripts.scriptLanguage(script) !== "pine") {
+      log("error", LEGACY_JAVASCRIPT_READ_ONLY);
+      return;
+    }
     log("info", "Compiling...");
     try {
-      if (pine) {
-        const compiled = await pineEngineHost.compile(scriptId, source);
-        pineCompiled.set(scriptId, { diagnostics: compiled.diagnostics, source });
-        editorApi?.setPineDiagnostics(scriptId, compiled.diagnostics, source);
-        if (!compiled.success || !compiled.meta) {
-          const first = compiled.diagnostics.find((d) => d.severity === "error") ?? compiled.diagnostics[0];
-          if (first) {
-            const [positioned] = pineDiagnosticsFromCompile([first], source);
-            log("error", positioned?.message ?? first.message, positioned ? { line: positioned.line, col: positioned.column ?? 1 } : undefined);
-          } else {
-            log("error", "pine_compile_failed");
-          }
-          return;
+      const compiled = await pineEngineHost.compile(scriptId, source);
+      pineCompiled.set(scriptId, { diagnostics: compiled.diagnostics, source });
+      editorApi?.setPineDiagnostics(scriptId, compiled.diagnostics, source);
+      if (!compiled.success || !compiled.meta) {
+        const first = compiled.diagnostics.find((d) => d.severity === "error") ?? compiled.diagnostics[0];
+        if (first) {
+          const [positioned] = pineDiagnosticsFromCompile([first], source);
+          log("error", positioned?.message ?? first.message, positioned ? { line: positioned.line, col: positioned.column ?? 1 } : undefined);
+        } else {
+          log("error", "pine_compile_failed");
         }
-        const meta = compiled.meta;
-        notifyScriptCompiled(scriptId, meta);
-        notifyUserStrategyCompiled(scriptId, meta);
-        props.onScriptChange?.({ kind: "compiled", scriptId, source });
-        if (scriptId === currentScript().id) setIsStrategy(!!meta.strategy);
-        log("info", translateWith("\"{0}\" compiled.", name));
         return;
       }
-      pineCompiled.delete(scriptId);
-      editorApi?.clearPineDiagnostics(scriptId);
-      const meta = await engine.compile(scriptId, source);
-      // Persist the compiled shape and redraw the study on any chart using it.
+      const meta = compiled.meta;
       notifyScriptCompiled(scriptId, meta);
       notifyUserStrategyCompiled(scriptId, meta);
       props.onScriptChange?.({ kind: "compiled", scriptId, source });
