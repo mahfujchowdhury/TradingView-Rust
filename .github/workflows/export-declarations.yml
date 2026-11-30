@@ -4,6 +4,8 @@ name: Export strategy declarations
 # after those bodies are removed from the app. Triggered by hand on the migration branch.
 
 on:
+  push:
+    branches: ["pinewasm/phase-1-foundation"]
   workflow_dispatch:
 
 jobs:
