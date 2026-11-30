@@ -117,18 +117,6 @@ function opaqueBehind(el: Element): string | null {
     const c = getComputedStyle(node).backgroundColor;
     if (!isTransparent(c)) return c;
   }
-  // A chart made before its host is in the page (a report widget built in an
-  // effect) has no styled ancestor yet: use the page colour that transparent
-  // showed through (FerroChart would paint black otherwise).
-  if (typeof document !== "undefined") {
-    for (const node of [document.body, document.documentElement]) {
-      const c = node ? getComputedStyle(node).backgroundColor : "";
-      if (!isTransparent(c)) return c;
-    }
-    // The page paints its ground with this token when body/html are transparent.
-    const app = getComputedStyle(document.documentElement).getPropertyValue("--color-bg-primary").trim();
-    if (app && !isTransparent(app)) return app;
-  }
   return null;
 }
 
@@ -1915,9 +1903,14 @@ function extendSeries<T extends base.SeriesType>(
       // FerroChart refuses calls while a layer builds, and a primitive draws
       // there: answer with the last frame only (null when it cannot map).
       if (host.isBuilding()) return y;
-      // Outside a frame (the drawings' SVG overlay, hit tests) the last frame
-      // may be missing or stale; the series still knows its own mapping.
-      return y ?? basePriceToCoordinate(price);
+      // Outside a frame (the drawings' SVG overlay, hit tests) the series knows
+      // its own mapping. A series that cannot answer yet must not throw into
+      // the render: fall back to the last frame's y.
+      try {
+        return basePriceToCoordinate(price) ?? y;
+      } catch {
+        return y;
+      }
     },
     coordinateToPrice(y: number) {
       return host.paneYToPrice(y, paneIndex());
