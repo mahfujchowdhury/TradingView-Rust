@@ -1882,6 +1882,10 @@ function extendSeries<T extends base.SeriesType>(
     },
     priceToCoordinate(price: number) {
       const y = host.priceToPaneY(price, paneIndex());
+      // FerroChart refuses calls while a layer builds; a price the frame does
+      // not map (an old drawing, a hidden pane) has no y, and asking the base
+      // series there throws and aborts the whole layer.
+      if (host.isBuilding()) return y;
       return y ?? basePriceToCoordinate(price);
     },
     coordinateToPrice(y: number) {
