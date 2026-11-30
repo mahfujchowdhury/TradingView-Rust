@@ -16,7 +16,7 @@
  * Editor metrics: Menlo/Consolas 13px/18px; the Editor settings (#324) set suggestions, minimap, line guide, import
  * hints, diff decorations (#325) and word wrap. Profiler mode (#312): the profile of the script's runs in a column left of the line numbers.
  */
-import { createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
+import { createEffect, on, onCleanup, onMount } from "solid-js";
 import { monaco, setupMonaco, applyOakTheme } from "./monaco-setup";
 import { PINE_LANGUAGE_ID, registerPineLanguage } from "./pine-language";
 import type { PineDiagnostic } from "./pine-language";
