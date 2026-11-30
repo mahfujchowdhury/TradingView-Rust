@@ -1372,9 +1372,29 @@ class ChartHost {
       // Only the frame context may be used here (the chart API is busy): the
       // bar x and spacing come from it, the visible slice from them. `time` is
       // the logical index (0-based), as the old library gave custom views.
-      const first = ctx.timeToX(rows[0].time * 1000);
-      if (first === null) continue;
-      const xs = rows.map((row, i) => ctx.timeToX(row.time * 1000) ?? first + i * this.spacing);
+      const left = ctx.rect.x;
+      const right = left + ctx.rect.width;
+      // A custom series may use index slots (0, 1, 2 …; report histograms) that
+      // FerroChart does not map: place the unmapped ones from the mapped bars,
+      // or across the plot when none is mapped.
+      const mapped = rows.map((row) => ctx.timeToX(row.time * 1000));
+      let space = this.spacing;
+      let base: number | null = null;
+      const anchor = mapped.findIndex((x) => x !== null);
+      if (anchor >= 0) {
+        for (let i = 1; i < mapped.length; i++) {
+          if (mapped[i] === null || mapped[i - 1] === null) continue;
+          const delta = mapped[i]! - mapped[i - 1]!;
+          if (delta > 0.01) { space = delta; break; }
+        }
+        base = mapped[anchor]! - anchor * space;
+      } else if (!rows.every((row, i) => row.time === i)) {
+        continue;
+      }
+      const xs = base !== null
+        ? mapped.map((x, i) => x ?? base! + i * space)
+        : rows.map((_, i) => left + (i + 0.5) * ((right - left) / rows.length));
+      if (base === null) space = (right - left) / rows.length;
       for (let i = 1; i < xs.length; i++) {
         const delta = Math.abs(xs[i] - xs[0]) / i;
         if (delta > 0.01) {
@@ -1382,8 +1402,6 @@ class ChartHost {
           break;
         }
       }
-      const left = ctx.rect.x;
-      const right = left + ctx.rect.width;
       let from = 0;
       while (from < xs.length && xs[from] < left) from++;
       let to = from;
