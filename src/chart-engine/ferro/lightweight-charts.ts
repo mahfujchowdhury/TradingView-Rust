@@ -2395,8 +2395,11 @@ export function createChart(container: HTMLElement | string, options?: base.Char
         ? { barSpacing: host.barSpacing(), rightOffset: 0, visible: true, fixLeftEdge: false, fixRightEdge: false, minBarSpacing }
         : { ...timeScaleOptions(), fixLeftEdge: false, fixRightEdge: false, minBarSpacing },
     timeToCoordinate: (time: base.Time) => {
-      const x = host.isBuilding() ? host.timeToX(toSeconds(time) * 1000) : null;
-      return x ?? baseTimeToCoordinate(time);
+      // Inside a build FerroChart refuses calls: a time outside the visible
+      // frame has no x (null), and asking the base chart there throws, which
+      // aborts the whole layer (every drawing and primitive vanishes).
+      if (host.isBuilding()) return host.timeToX(toSeconds(time) * 1000);
+      return baseTimeToCoordinate(time);
     },
     // The app maps a time to its logical index (drawings, crosshair lock);
     // outside a frame the chart API answers. A primitive draws inside one,
