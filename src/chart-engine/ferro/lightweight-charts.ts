@@ -2740,7 +2740,11 @@ export function createChart(container: HTMLElement | string, options?: base.Char
           }
           return;
         }
-        const values = entry.rows.map((row) => view.priceValueBuilder(row.data));
+        // A whitespace slot (an empty bucket) keeps its time on the axis but
+        // has no values to build: asking the view for them throws.
+        const values = entry.rows.map((row) =>
+          view.isWhitespace?.(row.data) ? [] : view.priceValueBuilder(row.data),
+        );
         const count = values.reduce((n, v) => Math.max(n, v.length), 0);
         while (columns.length < count) {
           columns.push(
@@ -2754,9 +2758,12 @@ export function createChart(container: HTMLElement | string, options?: base.Char
         for (let c = 0; c < columns.length; c++) {
           columns[c].setData(
             c < count
-              ? entry.rows
-                  .map((row, i) => ({ time: row.time as base.Time, value: values[i][c] }))
-                  .filter((bar) => typeof bar.value === "number" && Number.isFinite(bar.value))
+              ? entry.rows.map((row, i) => {
+                  const value = values[i][c];
+                  return typeof value === "number" && Number.isFinite(value)
+                    ? { time: row.time as base.Time, value }
+                    : { time: row.time as base.Time };
+                })
               : [],
           );
         }
