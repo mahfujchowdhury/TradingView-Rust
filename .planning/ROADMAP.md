@@ -192,7 +192,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8.
 | 4. Strategy Tester on Pine | 3/4 | In progress (sessions done) | - |
 | 5. Convert the 50 strategies | 2/3 | In progress (50/50 converted; parity baseline pending) | - |
 | 6. Remaining surfaces | 4/4 | Complete (CI 46273991527) | 2026-11-29 |
-| 7. Remove OakScript, archive JS | 2/4 | In progress (engine/worker/profiler gone, UI renamed; declarations and guard pending) | - |
+| 7. Remove OakScript, archive JS | 3/4 | In progress (engine/worker/profiler/request plumbing gone, static declarations, UI renamed; helper split and guard pending) | - |
 | 8. Harden and release | 3/4 | In progress (web, datasets, sessions, docs) | - |
 
 ## Risk References

@@ -5,8 +5,8 @@ progress:
   total_phases: 8
   completed_phases: 4
   total_plans: 29
-  completed_plans: 27
-  percent: 93
+  completed_plans: 25
+  percent: 90
 ---
 
 # Project State
@@ -17,18 +17,18 @@ See: .planning/PROJECT.md (updated 2026-11-29)
 
 **Core value:** A user can write Pine Script v6, run it as an indicator or a strategy, and get the same
 chart/report experience — while every shipped built-in indicator keeps working.
-**Current focus:** Phase 7 — remove OakScript, finish Pine runtime metadata
+**Current focus:** Phase 7 — remove OakScript, finish the Pine parity baseline
 
 ## Current Position
 
 Phase: 7 — remove OakScript, archive JS
-Plan: 07-01/07-03 landed (editor engine, worker, profiler, import hints gone; UI says Pine);
-07-02/07-04 and strategy declaration metadata remain
+Plan: 07-01/07-02/07-03 landed (editor engine, worker, profiler, import hints, strategy request plumbing gone;
+catalog declarations are static; UI says Pine); 07-04 and the Pine parity baseline remain
 Status: Executing with CI verification only (GitHub Actions)
-Last activity: 2026-11-30 — removed the OakScript editor engine, worker, profiler and import hints,
-renamed the editor UI to Pine; CI run 46402598441 green (commit 3bb0ed24)
+Last activity: 2026-11-30 — catalog strategies now read static declarations instead of running legacy JavaScript;
+CI run 46405483628 green (commit abdbd6a3), script-request removal pushed as eada2348
 
-Progress: [███████░░░] 93%
+Progress: [█████████░] 90%
 
 ## Performance Metrics
 
@@ -72,9 +72,11 @@ None yet.
 - Builds/verification must run in GitHub Actions, not on the developer's PC (user instruction). The existing
   `ci.yml` runs the Rust workspace, `candlecraft-pine` strategy sources, `tsc` and Vitest on `windows-latest`; push a
   branch to trigger it.
-- Catalog strategy declarations still run the archived OakScript JavaScript bodies on zero bars
-  (`strategy-entries.ts` `scriptDeclaration`) to read titles/inputs/properties. Replacing that with static or Pine
-  metadata is the remaining Phase 7 runtime work.
+- Catalog strategy titles, inputs, properties and drawing configs now come from
+  `backtester/pine-scripts/declarations.json`; no app path runs the archived JavaScript bodies. The bodies remain
+  only for the Vitest golden parity tests and the one-off declaration export.
+- `backtester/oakscript.ts` is still imported for `scriptBars`/`restoreTimes`/`symbolOf`; splitting those helpers
+  is the remaining CLEAN-01 step before the engine file can be deleted.
 - The `port.*` golden snapshots and the legacy JavaScript strategy bodies are still the numeric parity oracle; the
   Pine baseline (Phase 4-04 / 5-03) is pending.
 - `request.security` external symbols remain host-lane based; the fallback/limitation behavior is documented in
@@ -90,9 +92,10 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-30 10:45
-Stopped at: CI green (`46402598441`, commit `3bb0ed24`) after removing the OakScript editor engine, worker,
-profiler, import hints and heavy-script warning; the editor/UI now say Pine and dictionaries are 100% covered.
-Next: move catalog strategy declarations off the archived JavaScript bodies, then the dependency guard and Pine
-parity baseline. No local builds; verification is GitHub Actions only.
+Last session: 2026-11-30 11:10
+Stopped at: CI green (`46405483628`, commit `abdbd6a3`). The editor OakScript engine/worker/profiler, import hints,
+heavy-script warning and strategy request plumbing are gone; catalog declarations are static; the worker runs only
+the TypeScript ports; the editor/UI say Pine and dictionaries are 100% covered.
+Next: split `scriptBars`/`restoreTimes`/`symbolOf` out of `backtester/oakscript.ts`, delete the file, add the
+`oakscriptjs` dependency guard and the Pine parity baseline. No local builds; verification is GitHub Actions only.
 Resume file: None
