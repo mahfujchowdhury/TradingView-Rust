@@ -17,6 +17,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 const BINANCE_BASE: &str = "https://data-api.binance.vision";
+const BINANCE_FUTURES_BASE: &str = "https://fapi.binance.com";
 const HYPERLIQUID_INFO: &str = "https://api.hyperliquid.xyz/info";
 /// Binance returns at most 1000 bars per request; the pager stops here so a
 /// bad range cannot loop forever.
@@ -84,18 +85,13 @@ fn interval_step_ms(interval: &str) -> Option<i64> {
 
 // ── Binance ──────────────────────────────────────────────────────────────────
 
-async fn binance_page(symbol: &str, interval: &str, start_ms: i64, end_ms: i64) -> Result<Vec<Candle>> {
-    let url = format!(
-        "{BINANCE_BASE}/api/v3/klines?symbol={symbol}&interval={interval}&startTime={start_ms}&endTime={end_ms}&limit=1000"
-    );
-    let rows = get_json(&url).await?;
-    let rows = rows.as_array().ok_or_else(|| anyhow!("Binance klines: expected an array"))?;
+fn parse_binance_klines(rows: &Value, what: &str) -> Result<Vec<Candle>> {
+    let rows = rows.as_array().ok_or_else(|| anyhow!("{what}: expected an array"))?;
     let mut out = Vec::with_capacity(rows.len());
     for row in rows {
-        let r = row.as_array().ok_or_else(|| anyhow!("Binance kline row: expected an array"))?;
-        let open_ms = r.first().map(num).unwrap_or(0.0);
+        let r = row.as_array().ok_or_else(|| anyhow!("{what} row: expected an array"))?;
         out.push(Candle {
-            time: (open_ms / 1000.0).floor(),
+            time: (num_at(r, 0) / 1000.0).floor(),
             open: num_at(r, 1),
             high: num_at(r, 2),
             low: num_at(r, 3),
@@ -104,6 +100,13 @@ async fn binance_page(symbol: &str, interval: &str, start_ms: i64, end_ms: i64) 
         });
     }
     Ok(out)
+}
+
+async fn binance_page(symbol: &str, interval: &str, start_ms: i64, end_ms: i64) -> Result<Vec<Candle>> {
+    let url = format!(
+        "{BINANCE_BASE}/api/v3/klines?symbol={symbol}&interval={interval}&startTime={start_ms}&endTime={end_ms}&limit=1000"
+    );
+    parse_binance_klines(&get_json(&url).await?, "Binance klines")
 }
 
 /// Klines of `interval` over `[start_ms, end_ms]`, paged at Binance's limit.
@@ -181,6 +184,56 @@ pub async fn binance_quotes(symbols: &[String]) -> Result<HashMap<String, Quote>
     for row in rows {
         if let Some(symbol) = row["symbol"].as_str() {
             out.insert(symbol.to_string(), quote_from_ticker(&row));
+        }
+    }
+    Ok(out)
+}
+
+// ── Binance USDⓈ-M futures ───────────────────────────────────────────────────
+
+async fn binance_futures_page(symbol: &str, interval: &str, start_ms: i64, end_ms: i64) -> Result<Vec<Candle>> {
+    let url = format!(
+        "{BINANCE_FUTURES_BASE}/fapi/v1/klines?symbol={symbol}&interval={interval}&startTime={start_ms}&endTime={end_ms}&limit=1000"
+    );
+    parse_binance_klines(&get_json(&url).await?, "Binance futures klines")
+}
+
+/// Klines of `interval` over `[start_ms, end_ms]`, paged at Binance's limit.
+pub async fn binance_futures_candles(symbol: &str, interval: &str, start_ms: i64, end_ms: i64) -> Result<Vec<Candle>> {
+    let step = interval_step_ms(interval).ok_or_else(|| anyhow!("unknown Binance interval: {interval}"))?;
+    let mut cursor = start_ms;
+    let mut out = Vec::new();
+    for _ in 0..MAX_PAGES {
+        if cursor > end_ms {
+            break;
+        }
+        let page = binance_futures_page(symbol, interval, cursor, end_ms).await?;
+        if page.is_empty() {
+            break;
+        }
+        let last_open_ms = (page.last().map(|b| b.time).unwrap_or(0.0) * 1000.0) as i64;
+        out.extend(page);
+        let next = last_open_ms.saturating_add(step);
+        if next <= cursor {
+            break;
+        }
+        cursor = next;
+    }
+    out.sort_by(|a, b| a.time.total_cmp(&b.time));
+    out.dedup_by(|a, b| a.time == b.time);
+    Ok(out)
+}
+
+/// The futures ticker endpoint ignores the `symbols` batch parameter, so ask
+/// one symbol per request (the chart's futures subscriptions are few).
+pub async fn binance_futures_quotes(symbols: &[String]) -> Result<HashMap<String, Quote>> {
+    let mut out = HashMap::new();
+    for symbol in symbols {
+        let url = format!("{BINANCE_FUTURES_BASE}/fapi/v1/ticker/24hr?symbol={symbol}");
+        if let Ok(row) = get_json(&url).await {
+            if let Some(s) = row["symbol"].as_str() {
+                out.insert(s.to_string(), quote_from_ticker(&row));
+            }
         }
     }
     Ok(out)
@@ -350,6 +403,23 @@ async fn binance_catalog() -> Result<Vec<CatalogEntry>> {
     Ok(out)
 }
 
+async fn binance_futures_catalog() -> Result<Vec<CatalogEntry>> {
+    let value = get_json(&format!("{BINANCE_FUTURES_BASE}/fapi/v1/exchangeInfo")).await?;
+    let symbols = value["symbols"].as_array().ok_or_else(|| anyhow!("Binance futures exchangeInfo: no symbols"))?;
+    let mut out = Vec::new();
+    for s in symbols {
+        if s["contractType"].as_str() != Some("PERPETUAL") || s["status"].as_str() != Some("TRADING") {
+            continue;
+        }
+        if s["quoteAsset"].as_str() != Some("USDT") {
+            continue;
+        }
+        let (Some(base), Some(ticker)) = (s["baseAsset"].as_str(), s["symbol"].as_str()) else { continue };
+        out.push(CatalogEntry { exchange: "BINANCEFUT", ticker: ticker.to_string(), name: format!("{base}/USDT") });
+    }
+    Ok(out)
+}
+
 async fn hyperliquid_catalog() -> Result<Vec<CatalogEntry>> {
     let value = post_json(HYPERLIQUID_INFO, &json!({ "type": "meta" })).await?;
     let mut out = hl_catalog_entries(&value, None)?;
@@ -400,11 +470,15 @@ pub async fn catalog() -> Vec<CatalogEntry> {
             return cached.rows.clone();
         }
     }
-    let (binance, hyperliquid) = tokio::join!(binance_catalog(), hyperliquid_catalog());
+    let (binance, futures, hyperliquid) = tokio::join!(binance_catalog(), binance_futures_catalog(), hyperliquid_catalog());
     let mut rows = Vec::new();
     match binance {
         Ok(mut r) => rows.append(&mut r),
         Err(e) => eprintln!("[crypto] Binance catalog: {e:#}"),
+    }
+    match futures {
+        Ok(mut r) => rows.append(&mut r),
+        Err(e) => eprintln!("[crypto] Binance futures catalog: {e:#}"),
     }
     match hyperliquid {
         Ok(mut r) => rows.append(&mut r),

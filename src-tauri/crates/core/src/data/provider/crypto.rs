@@ -50,12 +50,14 @@ const MIN_GAP: Duration = Duration::from_secs(1);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Source {
     Binance,
+    BinanceFutures,
     Hyperliquid,
 }
 
 impl Source {
     fn of(sym: &SymbolRef) -> Self {
         match sym.exchange.as_str() {
+            "BINANCEFUT" | "BINANCE-FUTURES" | "BINANCE_FUTURES" => Self::BinanceFutures,
             "HYPERLIQUID" | "HL" => Self::Hyperliquid,
             _ => Self::Binance,
         }
@@ -64,6 +66,7 @@ impl Source {
     fn name(self) -> &'static str {
         match self {
             Self::Binance => "BINANCE",
+            Self::BinanceFutures => "BINANCEFUT",
             Self::Hyperliquid => "HYPERLIQUID",
         }
     }
@@ -71,7 +74,7 @@ impl Source {
     /// The source's own symbol for an app symbol.
     fn ticker(self, sym: &SymbolRef) -> String {
         match self {
-            Self::Binance => binance_ticker(&sym.ticker),
+            Self::Binance | Self::BinanceFutures => binance_ticker(&sym.ticker),
             Self::Hyperliquid => hyperliquid_coin(&sym.ticker),
         }
     }
@@ -130,7 +133,7 @@ fn hyperliquid_coin(ticker: &str) -> String {
 
 fn display_name(source: Source, ticker: &str) -> String {
     match source {
-        Source::Binance => {
+        Source::Binance | Source::BinanceFutures => {
             for quote in ["FDUSD", "USDT", "USDC", "TUSD"] {
                 if let Some(base) = ticker.strip_suffix(quote) {
                     if !base.is_empty() {
@@ -155,7 +158,7 @@ fn display_name(source: Source, ticker: &str) -> String {
 
 fn quote_currency(source: Source, ticker: &str) -> String {
     match source {
-        Source::Binance => {
+        Source::Binance | Source::BinanceFutures => {
             for quote in ["FDUSD", "USDT", "USDC", "TUSD"] {
                 if ticker.ends_with(quote) {
                     return quote.to_string();
@@ -193,6 +196,7 @@ fn end_ms(d: NaiveDate) -> i64 {
 async fn fetch_candles(source: Source, ticker: &str, interval: &str, from_ms: i64, to_ms: i64) -> Result<Vec<Candle>> {
     match source {
         Source::Binance => crypto_rest::binance_candles(ticker, interval, from_ms, to_ms).await,
+        Source::BinanceFutures => crypto_rest::binance_futures_candles(ticker, interval, from_ms, to_ms).await,
         Source::Hyperliquid => crypto_rest::hyperliquid_candles(ticker, interval, from_ms, to_ms).await,
     }
 }
@@ -200,6 +204,7 @@ async fn fetch_candles(source: Source, ticker: &str, interval: &str, from_ms: i6
 async fn fetch_quotes(source: Source, tickers: &[String]) -> Result<HashMap<String, Quote>> {
     match source {
         Source::Binance => crypto_rest::binance_quotes(tickers).await,
+        Source::BinanceFutures => crypto_rest::binance_futures_quotes(tickers).await,
         Source::Hyperliquid => crypto_rest::hyperliquid_quotes(tickers).await,
     }
 }
@@ -379,12 +384,15 @@ fn row_of((_, entry): (u8, &crypto_rest::CatalogEntry)) -> SymbolSearchResult {
 /// The rows an empty search box shows: a short, recognizable list rather than
 /// thousands of pairs.
 fn popular(rows: &[crypto_rest::CatalogEntry]) -> Vec<SymbolSearchResult> {
-    const POPULAR: [(&str, &str); 12] = [
+    const POPULAR: [(&str, &str); 15] = [
         ("BINANCE", "BTCUSDT"),
         ("BINANCE", "ETHUSDT"),
         ("BINANCE", "SOLUSDT"),
         ("BINANCE", "BNBUSDT"),
         ("BINANCE", "XRPUSDT"),
+        ("BINANCEFUT", "BTCUSDT"),
+        ("BINANCEFUT", "ETHUSDT"),
+        ("BINANCEFUT", "SOLUSDT"),
         ("HYPERLIQUID", "BTC"),
         ("HYPERLIQUID", "ETH"),
         ("HYPERLIQUID", "SOL"),
@@ -535,15 +543,21 @@ async fn poll(host: &HostRef, state: &SubscriptionState) {
         by_source.entry(g.source).or_default().push(g.ticker.clone());
     }
     let binance = by_source.remove(&Source::Binance).unwrap_or_default();
+    let futures = by_source.remove(&Source::BinanceFutures).unwrap_or_default();
     let hyperliquid = by_source.remove(&Source::Hyperliquid).unwrap_or_default();
-    let (binance, hyperliquid) = tokio::join!(
+    let (binance, futures, hyperliquid) = tokio::join!(
         crypto_rest::binance_quotes(&binance),
+        crypto_rest::binance_futures_quotes(&futures),
         crypto_rest::hyperliquid_quotes(&hyperliquid),
     );
     let mut quotes: HashMap<(Source, String), Quote> = HashMap::new();
     match binance {
         Ok(rows) => quotes.extend(rows.into_iter().map(|(t, q)| ((Source::Binance, t), q))),
         Err(e) => eprintln!("[crypto] Binance quotes: {e:#}"),
+    }
+    match futures {
+        Ok(rows) => quotes.extend(rows.into_iter().map(|(t, q)| ((Source::BinanceFutures, t), q))),
+        Err(e) => eprintln!("[crypto] Binance futures quotes: {e:#}"),
     }
     match hyperliquid {
         Ok(rows) => quotes.extend(rows.into_iter().map(|(t, q)| ((Source::Hyperliquid, t), q))),
