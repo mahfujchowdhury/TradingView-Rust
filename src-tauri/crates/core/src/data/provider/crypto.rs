@@ -108,6 +108,13 @@ fn binance_ticker(ticker: &str) -> String {
 /// ("PURR/USDC") is kept as the exchange writes it.
 fn hyperliquid_coin(ticker: &str) -> String {
     let t = ticker.trim().to_uppercase();
+    // A HIP-3 builder-deployed market (tokenized shares: "xyz:AAPL") keeps its
+    // DEX prefix, which the exchange writes in lower case.
+    if let Some((dex, coin)) = t.split_once(':') {
+        if !dex.is_empty() && !coin.is_empty() {
+            return format!("{}:{}", dex.to_ascii_lowercase(), coin);
+        }
+    }
     if t.contains('/') || t.contains('-') {
         return t;
     }
@@ -136,6 +143,9 @@ fn display_name(source: Source, ticker: &str) -> String {
         Source::Hyperliquid => {
             if ticker.contains('/') {
                 ticker.to_string()
+            } else if let Some((_, coin)) = ticker.split_once(':') {
+                // A builder-deployed market ("xyz:AAPL"): show the share's ticker.
+                format!("{coin}/USD")
             } else {
                 format!("{ticker}/USD")
             }
@@ -369,7 +379,7 @@ fn row_of((_, entry): (u8, &crypto_rest::CatalogEntry)) -> SymbolSearchResult {
 /// The rows an empty search box shows: a short, recognizable list rather than
 /// thousands of pairs.
 fn popular(rows: &[crypto_rest::CatalogEntry]) -> Vec<SymbolSearchResult> {
-    const POPULAR: [(&str, &str); 9] = [
+    const POPULAR: [(&str, &str); 12] = [
         ("BINANCE", "BTCUSDT"),
         ("BINANCE", "ETHUSDT"),
         ("BINANCE", "SOLUSDT"),
@@ -379,6 +389,10 @@ fn popular(rows: &[crypto_rest::CatalogEntry]) -> Vec<SymbolSearchResult> {
         ("HYPERLIQUID", "ETH"),
         ("HYPERLIQUID", "SOL"),
         ("HYPERLIQUID", "HYPE"),
+        // Tokenized shares (HIP-3 "xyz" DEX).
+        ("HYPERLIQUID", "xyz:AAPL"),
+        ("HYPERLIQUID", "xyz:TSLA"),
+        ("HYPERLIQUID", "xyz:NVDA"),
     ];
     POPULAR
         .iter()
@@ -664,6 +678,8 @@ mod tests {
         assert_eq!(hyperliquid_coin("ethusdt"), "ETH");
         assert_eq!(hyperliquid_coin("BTC-USD"), "BTC-USD");
         assert_eq!(hyperliquid_coin("PURR/USDC"), "PURR/USDC");
+        assert_eq!(hyperliquid_coin("xyz:AAPL"), "xyz:AAPL");
+        assert_eq!(hyperliquid_coin("XYZ:AAPL"), "xyz:AAPL");
     }
 
     #[test]
