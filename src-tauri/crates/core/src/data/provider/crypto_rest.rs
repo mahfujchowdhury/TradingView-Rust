@@ -266,22 +266,42 @@ fn hl_quote(mark: f64, prev: f64, volume: f64) -> Quote {
     }
 }
 
-/// Quotes of several Hyperliquid perpetuals from one `metaAndAssetCtxs` call.
+/// Quotes of several Hyperliquid perpetuals from one `metaAndAssetCtxs` call
+/// per DEX: the main book, plus each builder-deployed DEX ("xyz:AAPL").
 pub async fn hyperliquid_quotes(coins: &[String]) -> Result<HashMap<String, Quote>> {
     let mut out = HashMap::new();
     if coins.is_empty() {
         return Ok(out);
     }
-    let value = post_json(HYPERLIQUID_INFO, &json!({ "type": "metaAndAssetCtxs" })).await?;
-    let parts = value.as_array().ok_or_else(|| anyhow!("Hyperliquid meta: expected an array"))?;
-    let universe = parts.first().and_then(|m| m["universe"].as_array());
-    let ctxs = parts.get(1).and_then(|c| c.as_array());
+    let mut main = Vec::new();
+    let mut dexs: HashMap<String, Vec<String>> = HashMap::new();
+    for coin in coins {
+        match coin.split_once(':') {
+            Some((dex, _)) => dexs.entry(dex.to_string()).or_default().push(coin.clone()),
+            None => main.push(coin.clone()),
+        }
+    }
+    if !main.is_empty() {
+        let value = post_json(HYPERLIQUID_INFO, &json!({ "type": "metaAndAssetCtxs" })).await?;
+        hl_read_ctxs(&value, &main, &mut out);
+    }
+    for (dex, wanted) in dexs {
+        let value = post_json(HYPERLIQUID_INFO, &json!({ "type": "metaAndAssetCtxs", "dex": dex })).await?;
+        hl_read_ctxs(&value, &wanted, &mut out);
+    }
+    Ok(out)
+}
+
+/// Read the `[meta, assetCtxs]` reply for the wanted coins.
+fn hl_read_ctxs(value: &serde_json::Value, wanted: &[String], out: &mut HashMap<String, Quote>) {
+    let Some(parts) = value.as_array() else { return };
+    let (universe, ctxs) = (parts.first().and_then(|m| m["universe"].as_array()), parts.get(1).and_then(|c| c.as_array()));
     let (Some(universe), Some(ctxs)) = (universe, ctxs) else {
-        return Ok(out);
+        return;
     };
     for (i, asset) in universe.iter().enumerate() {
         let Some(name) = asset["name"].as_str() else { continue };
-        if !coins.iter().any(|c| c == name) {
+        if !wanted.iter().any(|c| c == name) {
             continue;
         }
         let Some(ctx) = ctxs.get(i) else { continue };
@@ -291,7 +311,6 @@ pub async fn hyperliquid_quotes(coins: &[String]) -> Result<HashMap<String, Quot
         }
         out.insert(name.to_string(), hl_quote(mark, num(&ctx["prevDayPx"]), num(&ctx["dayBaseVlm"])));
     }
-    Ok(out)
 }
 
 // ── Symbol catalogs ──────────────────────────────────────────────────────────
@@ -333,6 +352,27 @@ async fn binance_catalog() -> Result<Vec<CatalogEntry>> {
 
 async fn hyperliquid_catalog() -> Result<Vec<CatalogEntry>> {
     let value = post_json(HYPERLIQUID_INFO, &json!({ "type": "meta" })).await?;
+    let mut out = hl_catalog_entries(&value, None)?;
+    // Builder-deployed perps (HIP-3): the tokenized shares are the "xyz" DEX
+    // (its assets are named "xyz:AAPL"). The other builder DEXes hold separate
+    // markets; asking only for "xyz" keeps the first catalog load quick.
+    if let Ok(dexs) = post_json(HYPERLIQUID_INFO, &json!({ "type": "perpDexs" })).await {
+        if let Some(dexs) = dexs.as_array() {
+            for dex in dexs {
+                if dex["name"].as_str() != Some("xyz") {
+                    continue;
+                }
+                let Ok(meta) = post_json(HYPERLIQUID_INFO, &json!({ "type": "meta", "dex": "xyz" })).await else { continue };
+                if let Ok(mut entries) = hl_catalog_entries(&meta, Some("xyz")) {
+                    out.append(&mut entries);
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn hl_catalog_entries(value: &serde_json::Value, dex: Option<&str>) -> Result<Vec<CatalogEntry>> {
     let universe = value["universe"].as_array().ok_or_else(|| anyhow!("Hyperliquid meta: no universe"))?;
     let mut out = Vec::new();
     for asset in universe {
@@ -340,7 +380,12 @@ async fn hyperliquid_catalog() -> Result<Vec<CatalogEntry>> {
             continue;
         }
         let Some(name) = asset["name"].as_str() else { continue };
-        out.push(CatalogEntry { exchange: "HYPERLIQUID", ticker: name.to_string(), name: format!("{name}/USD") });
+        let display = match dex {
+            // A builder market's name is "dex:COIN"; show the share's ticker.
+            Some(_) => format!("{}/USD", name.split_once(':').map_or(name, |(_, coin)| coin)),
+            None => format!("{name}/USD"),
+        };
+        out.push(CatalogEntry { exchange: "HYPERLIQUID", ticker: name.to_string(), name: display });
     }
     Ok(out)
 }
