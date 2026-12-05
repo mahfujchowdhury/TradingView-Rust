@@ -9,7 +9,7 @@ name: Dev bundle (no local build)
 on:
   workflow_dispatch:
   push:
-    branches: [dev-server]
+    branches: [stable]
     paths:
       - 'src-tauri/**'
       - '.github/workflows/dev-bundle.yml'

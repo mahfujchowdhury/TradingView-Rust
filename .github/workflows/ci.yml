@@ -8,7 +8,7 @@ name: CI
 # Windows runner, like the development machines (no extra system libraries).
 on:
   push:
-    branches: [main, 'pinewasm/**']
+    branches: [main, stable]
   pull_request:
   workflow_dispatch:
 
