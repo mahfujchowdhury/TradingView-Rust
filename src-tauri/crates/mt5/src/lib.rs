@@ -8,11 +8,14 @@
 //! The port is staged: the data path (login, symbols, quotes, candles,
 //! account) comes first, then the broker/trading surface.
 
+pub mod client;
 pub mod cryptox;
 pub mod errors;
 pub mod search;
 pub mod types;
 pub mod wire;
+
+pub use client::{Client, Config};
 
 pub use errors::{Error, Result};
 pub use types::{
