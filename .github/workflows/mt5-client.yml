@@ -3,6 +3,8 @@ name: MT5 client build
 # Builds the read-only native MT5 smoke test for Windows. The test is run
 # locally with an account: no credentials ever enter this workflow.
 on:
+  push:
+    branches: [mt5-native]
   workflow_dispatch:
 
 jobs:
