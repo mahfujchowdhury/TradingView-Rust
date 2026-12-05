@@ -92,6 +92,7 @@ export function setData(id: string, raw: RawSeries): void {
 
 /** The badge: the demo again supplied the data. */
 export function isMockData(): boolean {
+  revision();
   return CONFIG.source === "mock" || CONFIG.failed;
 }
 
