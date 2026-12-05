@@ -14,7 +14,7 @@ export type RailGroup = "top" | "bottom";
 const KEY = "ot:right-rail:layout";
 
 /** Buttons that start in the bottom group. */
-const BOTTOM_DEFAULT = new Set(["products-button", "help-button"]);
+const BOTTOM_DEFAULT = new Set(["pine-dialog-button", "products-button", "help-button"]);
 
 /** Default layout of `ids` (toolbar order). */
 export function defaultLayout(ids: string[]): RailLayout {
