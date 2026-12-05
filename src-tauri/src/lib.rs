@@ -1,4 +1,4 @@
-mod agent;
+﻿mod agent;
 mod alerts;
 mod app_menu;
 mod assistant;
@@ -10,6 +10,7 @@ mod deep_link;
 mod host;
 mod network;
 mod plugins;
+mod mt5;
 mod window_session;
 
 // The data side lives in the core crate, shared with the web server.
@@ -63,6 +64,13 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::meta::get_data_provider,
             commands::meta::get_provider_capabilities,
             commands::meta::server_clock,
+            mt5::mt5_accounts,
+            mt5::mt5_add_account,
+            mt5::mt5_connect,
+            mt5::mt5_disconnect,
+            mt5::mt5_remove_account,
+            mt5::mt5_search,
+            mt5::mt5_subscribe,
             commands::meta::open_snapshot,
             commands::images::save_drawing_image,
             commands::images::read_drawing_image,
@@ -218,7 +226,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Load .env into the environment, for DATA_PROVIDER (see `provider::build`)
-    // — the only setting still read from there at run time. The gateway token
+    // â€” the only setting still read from there at run time. The gateway token
     // is compiled in instead (`data::gateway`, `build.rs`), so a packaged build,
     // where no `.env` resolves, has the same single source as a dev run.
     //
@@ -251,7 +259,7 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         // A destroyed window can no longer clear its own subscription slots
-        // (its webview is gone) — drop everything it owned so its symbols
+        // (its webview is gone) â€” drop everything it owned so its symbols
         // don't stay subscribed forever.
         .on_window_event(|window, event| {
             // Window bounds / maximized / focus for the restart (window_session).
@@ -311,6 +319,7 @@ pub fn run() {
             let token_file = app.path().app_local_data_dir().unwrap_or_else(|_| data::cache_root()).join("gateway-install.json");
             app.manage(candlecraft_core::start(&host, &provider, token_file));
             app.manage(provider);
+    app.manage(mt5::Mt5Manager::default());
             let screener = screener::Screener::default();
             screener.start_prefetch();
             app.manage(screener);
@@ -396,3 +405,4 @@ mod tests {
         assert_eq!((r.status().as_u16(), r.body().as_slice()), (502, b"gone".as_slice()));
     }
 }
+

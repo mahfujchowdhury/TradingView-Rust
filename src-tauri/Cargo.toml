@@ -26,6 +26,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 candlecraft-core = { path = "crates/core", features = ["tauri"] }
+candlecraft-mt5 = { path = "crates/mt5" }
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 # Durable, file-backed persistence for UI prefs + user data (drawings, layouts,

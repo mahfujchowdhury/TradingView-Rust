@@ -1,8 +1,9 @@
-//! Direct MT5 session: WebSocket transport, auth/login, request/response and
+﻿//! Direct MT5 session: WebSocket transport, auth/login, request/response and
 //! the datafeed surface (account, symbols, quotes, candles).
 
 use std::collections::HashMap;
 use std::io::Read;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
@@ -59,6 +60,7 @@ struct Inner {
     symbol_by_id: RwLock<HashMap<i64, String>>,
     quotes: RwLock<HashMap<String, Quote>>,
     quote_tx: broadcast::Sender<Quote>,
+    closed: AtomicBool,
     login: u64,
     server: String,
 }
@@ -114,6 +116,7 @@ impl Client {
             symbol_by_id: RwLock::new(HashMap::new()),
             quotes: RwLock::new(HashMap::new()),
             quote_tx,
+            closed: AtomicBool::new(false),
             login: config.login,
             server: config.server.clone(),
         });
@@ -222,6 +225,15 @@ impl Client {
         self.inner.quote_tx.subscribe()
     }
 
+    /// Closes the WebSocket; the receive and heartbeat tasks end.
+    pub async fn close(&self) {
+        if self.inner.closed.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let mut sink = self.inner.sink.lock().await;
+        let _ = sink.close().await;
+    }
+
     pub fn login(&self) -> u64 {
         self.inner.login
     }
@@ -231,6 +243,9 @@ impl Client {
     }
 
     async fn request(&self, cmd: u16, payload: &[u8], expected: u16) -> Result<Response> {
+        if self.inner.closed.load(Ordering::SeqCst) {
+            return Err(Error::Connection("the MT5 session is closed".into()));
+        }
         let _guard = self.inner.request_lock.lock().await;
         let (tx, rx) = oneshot::channel();
         self.inner.pending.lock().unwrap().insert(expected, tx);
@@ -248,6 +263,9 @@ impl Client {
     }
 
     async fn send_command(&self, cmd: u16, payload: &[u8]) -> Result<()> {
+        if self.inner.closed.load(Ordering::SeqCst) {
+            return Err(Error::Connection("the MT5 session is closed".into()));
+        }
         let mut random = [0u8; 2];
         rand::thread_rng().fill_bytes(&mut random);
         let plain = wire::build_command(random, cmd, payload);
@@ -353,7 +371,8 @@ async fn receive_loop(
     inner: Arc<Inner>,
     mut stream: futures_util::stream::SplitStream<Socket>,
 ) {
-    while let Some(message) = stream.next().await {
+    while !inner.closed.load(Ordering::SeqCst) {
+        let Some(message) = stream.next().await else { break };
         let message = match message {
             Ok(message) => message,
             Err(_) => break,
@@ -434,6 +453,9 @@ async fn heartbeat_loop(inner: Arc<Inner>) {
     let mut ticker = tokio::time::interval(Duration::from_secs(3));
     loop {
         ticker.tick().await;
+        if inner.closed.load(Ordering::SeqCst) {
+            return;
+        }
         let mut random = [0u8; 2];
         rand::thread_rng().fill_bytes(&mut random);
         let plain = wire::build_command(random, wire::CMD_HEARTBEAT, &[]);
@@ -548,3 +570,4 @@ fn i32_at(body: &[u8], offset: usize) -> i32 {
     }
     i32::from_le_bytes([body[offset], body[offset + 1], body[offset + 2], body[offset + 3]])
 }
+
