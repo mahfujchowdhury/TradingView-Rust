@@ -1,0 +1,20 @@
+name: MT5 client build
+
+# Builds the read-only native MT5 smoke test for Windows. The test is run
+# locally with an account: no credentials ever enter this workflow.
+on:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the MT5 live example
+        run: cargo build -p candlecraft-mt5 --example live --release --manifest-path src-tauri/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mt5-live-windows
+          path: src-tauri/target/release/examples/live.exe
+          if-no-files-found: error
