@@ -73,7 +73,7 @@ export function ExtrasList(props: Props) {
             </div>
             <div class="ev">
               <b class="ot-value">{props.format(row.value)}</b>
-              <span class="ed">{props.month}</span>
+              <span class="ed ot-value">{props.month}</span>
             </div>
           </div>
         )}

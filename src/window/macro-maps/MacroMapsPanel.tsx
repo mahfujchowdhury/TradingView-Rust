@@ -92,7 +92,7 @@ function InfoBody(props: { id: string; ind: MacroIndicator; at: number; series: 
         </Show>
       </div>
       <div>
-        <span>{monthLabel(props.at)}</span>
+        <span class="ot-value">{monthLabel(props.at)}</span>
         <Show when={meta().c}>
           {(city) => (
             <span>
@@ -315,6 +315,11 @@ export function MacroMapsPanel() {
         setDialogOpen(false);
         return;
       }
+      if (macroMapsPanel.fullscreen()) {
+        e.preventDefault();
+        macroMapsPanel.setFullscreen(false);
+        return;
+      }
       if (overlay()) {
         e.preventDefault();
         macroMapsPanel.setOpen(false);
@@ -421,7 +426,7 @@ export function MacroMapsPanel() {
               <Show when={isMockData()}>
                 <span id="badge">MOCK DATA</span>
               </Show>
-              <span id="dt">{monthLabel(t())}</span>
+              <span id="dt" class="ot-value">{monthLabel(t())}</span>
               <div id="setw">
                 <button
                   id="stb"
@@ -561,7 +566,7 @@ export function MacroMapsPanel() {
                 </div>
               </Show>
               <div id="tk">
-                <For each={TICKS}>{(k) => <span>{monthLabel(Math.round((k * (N - 1)) / 4))}</span>}</For>
+                <For each={TICKS}>{(k) => <span class="ot-value">{monthLabel(Math.round((k * (N - 1)) / 4))}</span>}</For>
               </div>
               <input id="sl" type="range" min="0" max={N - 1} value={t()} onInput={(e) => setT(+e.currentTarget.value)} />
             </div>

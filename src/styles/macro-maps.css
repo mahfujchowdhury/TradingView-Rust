@@ -175,6 +175,9 @@
 .card span {
   color: var(--mm-mut);
 }
+.card b > span {
+  color: var(--mm-fg);
+}
 .card .mm-flag,
 .card .pf {
   width: 20px;
@@ -190,7 +193,7 @@
   z-index: 5;
 }
 #info {
-  left: 0;
+  inset-inline-start: 0;
   bottom: 8px;
   display: block;
   min-width: 200px;
@@ -199,7 +202,7 @@
 #info button {
   position: absolute;
   top: 4px;
-  right: 6px;
+  inset-inline-end: 6px;
   border: 0;
   background: none;
   font-size: 18px;
