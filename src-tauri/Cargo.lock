@@ -578,6 +578,7 @@ dependencies = [
  "base64 0.22.1",
  "flate2",
  "futures-util",
+ "hex",
  "md-5",
  "native-tls",
  "rand 0.8.6",

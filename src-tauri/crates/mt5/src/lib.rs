@@ -10,6 +10,7 @@
 
 pub mod cryptox;
 pub mod errors;
+pub mod search;
 pub mod types;
 pub mod wire;
 
