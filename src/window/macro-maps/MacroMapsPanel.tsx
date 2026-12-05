@@ -122,13 +122,27 @@ export function MacroMapsPanel() {
 
   const [indicator, setIndicator] = createSignal<MacroIndicator>(IND[0]);
   const [t, setT] = createSignal(N - 1);
-  const [hovered, setHovered] = createSignal<{ id: string; x: number; y: number } | null>(null);
+  const [hoveredId, setHoveredId] = createSignal<string | null>(null);
+  const [tip, setTip] = createSignal<{ x: number; y: number } | null>(null);
   const [selected, setSelected] = createSignal<string | null>(null);
   const [extrasGroup, setExtrasGroup] = createSignal("G20");
   const [settingsOpen, setSettingsOpen] = createSignal(false);
   const [dialogOpen, setDialogOpen] = createSignal(false);
   const [panelWidth, setPanelWidth] = createSignal(Number.POSITIVE_INFINITY);
   const [transform, setTransform] = createSignal<ZoomTransform>(zoomIdentity);
+
+  const hover = createMemo(() => {
+    const id = hoveredId();
+    const pos = tip();
+    return id && pos ? { id, x: pos.x, y: pos.y } : null;
+  });
+  /** The hovered or selected country is drawn last, so its wider border stays above its neighbours. */
+  const orderedFeatures = createMemo(() => {
+    const raised = hoveredId() ?? selected();
+    if (!raised) return FEATURES;
+    const feature = FEATURES.find((f) => String(f.id) === raised);
+    return feature ? [...FEATURES.filter((f) => f !== feature), feature] : FEATURES;
+  });
 
   const overlay = () => macroMapsPanel.mode() === "overlay";
   const compact = () => panelWidth() < 760;
@@ -192,7 +206,13 @@ export function MacroMapsPanel() {
     const rect = mapEl.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
-    setHovered({ id, x: Math.max(6, Math.min(x + 16, rect.width - 250)), y: Math.max(y - 80, 6) });
+    if (hoveredId() !== id) setHoveredId(id);
+    setTip({ x: Math.max(6, Math.min(x + 16, rect.width - 250)), y: Math.max(y - 80, 6) });
+  }
+
+  function clearHover(): void {
+    setHoveredId(null);
+    setTip(null);
   }
 
   function pick(id: string, zoomToCountry: boolean): void {
@@ -489,10 +509,15 @@ export function MacroMapsPanel() {
 
           <div id="main">
             <div id="left">
-              <div id="map" ref={mapEl} classList={{ nb: !settings().borders }}>
+              <div
+                id="map"
+                ref={mapEl}
+                classList={{ nb: !settings().borders }}
+                style={`--hl: ${indicator().colors[indicator().colors.length - 1]}`}
+              >
                 <svg ref={svgEl} viewBox="0 0 960 500" preserveAspectRatio="xMidYMid meet">
                   <g transform={`translate(${transform().x},${transform().y}) scale(${transform().k})`}>
-                    <For each={FEATURES}>
+                    <For each={orderedFeatures()}>
                       {(f) => {
                         const id = String(f.id);
                         const value = () => valueOf(id);
@@ -500,10 +525,10 @@ export function MacroMapsPanel() {
                           <path
                             d={pathOf(f)}
                             style={{ fill: value() == null ? "var(--mm-nod)" : colorOf(value()!) }}
-                            classList={{ hl: hovered()?.id === id, sel: selected() === id }}
+                            classList={{ hl: hoveredId() === id, sel: selected() === id }}
                             onPointerEnter={(e) => updateHover(e, id)}
                             onPointerMove={(e) => updateHover(e, id)}
-                            onPointerLeave={() => setHovered(null)}
+                            onPointerLeave={clearHover}
                             onClick={() => pick(id, false)}
                           />
                         );
@@ -511,7 +536,7 @@ export function MacroMapsPanel() {
                     </For>
                   </g>
                 </svg>
-                <Show when={hovered()}>
+                <Show when={hover()}>
                   {(hover) => (
                     <div id="tip" class="card" style={{ left: `${hover().x}px`, top: `${hover().y}px`, opacity: 1 }}>
                       <InfoBody id={hover().id} ind={indicator()} at={t()} series={series()} />

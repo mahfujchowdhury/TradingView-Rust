@@ -3,10 +3,10 @@
  * the indicator list on the right, each with its favorite star.
  */
 import { For, Show, createMemo, createSignal, onMount } from "solid-js";
+import { Tooltip } from "../../components/Tooltip";
 import type { MacroIndicator } from "../../data/macro-maps/indicators";
 import { CAT } from "../../data/macro-maps/indicators";
 import { isFavorite, toggleFavorite } from "../../data/macro-maps/settings";
-import { StarIcon } from "./parts";
 
 type Props = {
   initialCategory: string;
@@ -78,19 +78,30 @@ export function IndicatorDialog(props: Props) {
                     class={"row" + (item.id === props.currentId ? " cur" : "")}
                     onClick={() => props.onPick(item.id)}
                   >
-                    <span
-                      class={"st" + (fav() ? " f" : "")}
-                      title={fav() ? "Remove from favorites" : "Add to favorites"}
-                      role="button"
-                      aria-label={fav() ? "Remove from favorites" : "Add to favorites"}
-                      aria-pressed={fav()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleFavorite(item.id);
-                      }}
-                    >
-                      <StarIcon filled={fav()} />
-                    </span>
+                    <Tooltip text={fav() ? "Remove from favorites" : "Add to favorites"} side="bottom">
+                      <span
+                        class={`indicators-favorite${fav() ? " is-active" : ""}`}
+                        role="button"
+                        aria-label={fav() ? "Remove from favorites" : "Add to favorites"}
+                        aria-pressed={fav()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleFavorite(item.id);
+                        }}
+                      >
+                        <svg
+                          viewBox="0 0 18 18"
+                          width="16"
+                          height="16"
+                          fill={fav() ? "currentColor" : "none"}
+                          stroke="currentColor"
+                          stroke-width={fav() ? 0 : 1.2}
+                          aria-hidden="true"
+                        >
+                          <path d="M9 2.2l1.96 4.02 4.44.62-3.22 3.1.78 4.44L9 12.78 5.26 14.4l.78-4.44-3.22-3.1 4.44-.62z" />
+                        </svg>
+                      </span>
+                    </Tooltip>
                     <span data-no-translate>{item.name}</span>
                   </div>
                 );

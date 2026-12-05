@@ -151,11 +151,11 @@
   transition: fill 0.12s;
 }
 #map path.hl {
-  stroke: var(--mm-fg);
+  stroke: var(--hl, var(--mm-fg));
   stroke-width: 1.4;
 }
 #map path.sel {
-  stroke: var(--mm-fg);
+  stroke: var(--hl, var(--mm-fg));
   stroke-width: 1.8;
 }
 #map.nb path {
@@ -431,22 +431,10 @@
 .row.cur {
   font-weight: 600;
 }
-.st {
-  position: relative;
-  width: 28px;
-  height: 28px;
-  border-radius: 4px;
-  display: grid;
-  place-items: center;
-  color: var(--mm-fg);
-  opacity: 0;
-}
-.st:hover {
-  background-color: var(--mm-hov);
-}
-.row:hover .st,
-.st.f {
-  opacity: 1;
+/* The same favorite star as the Indicators dialog: shown on row hover (or
+ * while active), with its own hover background. */
+.row:not(:hover) .indicators-favorite:not(.is-active) {
+  visibility: hidden;
 }
 .none {
   padding: 20px;
