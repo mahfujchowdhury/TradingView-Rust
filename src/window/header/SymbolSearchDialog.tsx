@@ -47,10 +47,65 @@ type Props = SymbolSearchProps;
 /** What each operator button shows. */
 const OPERATOR_GLYPHS: Record<string, string> = { "/": "÷", "-": "−", "+": "+", "*": "×", "^": "^", "1/": "1/" };
 
+const CRYPTO_SOURCES = [
+  { value: "all", label: "All sources" },
+  { value: "BINANCE", label: "Binance" },
+  { value: "BINANCEFUT", label: "Binance Futures" },
+  { value: "HYPERLIQUID", label: "Hyperliquid" },
+];
+const CRYPTO_INSTRUMENTS = [
+  { value: "all", label: "All types" },
+  { value: "spot", label: "Spot" },
+  { value: "futures", label: "Futures" },
+];
+const CRYPTO_VENUES = [
+  { value: "all", label: "All exchanges" },
+  { value: "cex", label: "CEX" },
+  { value: "dex", label: "DEX" },
+];
+
+/** The Stocks Type chip's look for any value: a chip plus its dropdown menu. */
+function ChipSelect(props: { label: string; value: () => string; options: { value: string; label: string }[]; onChange: (v: string) => void }) {
+  const [open, setOpen] = createSignal(false);
+  const wrap = createPopover(undefined, { onClose: () => setOpen(false), placement: false, active: open, press: "mousedown", escape: "none" });
+  const label = () => props.options.find((o) => o.value === props.value())?.label ?? props.label;
+  return (
+    <div class="symbol-search-filter-wrap" ref={wrap}>
+      <button type="button" class="symbol-search-filter" aria-haspopup="listbox" aria-expanded={open()} onClick={() => setOpen((o) => !o)}>
+        <span>{label()}</span>
+        <svg class="symbol-search-filter-caret" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="12" height="12">
+          <path fill="currentColor" d="M3 6l5 5 5-5z" />
+        </svg>
+      </button>
+      <Show when={open()}>
+        <div class="symbol-search-type-menu" role="listbox">
+          <For each={props.options}>
+            {(o) => (
+              <button
+                type="button"
+                role="option"
+                aria-selected={o.value === props.value()}
+                class={"symbol-search-type-option" + (o.value === props.value() ? " selected" : "")}
+                onClick={() => {
+                  props.onChange(o.value);
+                  setOpen(false);
+                }}
+              >
+                {o.label}
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
+    </div>
+  );
+}
+
 export function SymbolSearchDialog(props: Props) {
   const s = createSymbolSearch(props);
   const { category, setCategory, query, setQuery, caret, setCaret, multiMode, formulaMode, searchText, highlightIdx, setHighlightIdx } = s;
   const { typeCode, setTypeCode, typeMenuOpen, setTypeMenuOpen, typeLabel, searching, economy, sources, setCountryPanel, setCountryQuery } = s;
+  const { cryptoSource, setCryptoSource, cryptoInstrument, setCryptoInstrument, cryptoVenue, setCryptoVenue } = s;
   const { rows, otherCount, categoryLabel, dialogTitle, compareHome, listRows } = s;
 
   let input!: HTMLInputElement;
@@ -431,6 +486,15 @@ export function SymbolSearchDialog(props: Props) {
                 </div>
               </Show>
             </div>
+          </div>
+        </Show>
+
+        {/* Filter chips — Crypto tab: source, market type and exchange type. */}
+        <Show when={!props.compare && category() === "crypto"}>
+          <div class="symbol-search-filters">
+            <ChipSelect label="Source" value={cryptoSource} options={CRYPTO_SOURCES} onChange={setCryptoSource} />
+            <ChipSelect label="Type" value={cryptoInstrument} options={CRYPTO_INSTRUMENTS} onChange={setCryptoInstrument} />
+            <ChipSelect label="Exchange" value={cryptoVenue} options={CRYPTO_VENUES} onChange={setCryptoVenue} />
           </div>
         </Show>
 

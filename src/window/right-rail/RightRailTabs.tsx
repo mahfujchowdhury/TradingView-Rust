@@ -15,6 +15,7 @@ import { Portal } from "solid-js/web";
 import { ChartContextMenu, type CtxNode } from "../chart/ChartContextMenu";
 import { Icon } from "../../components/Icon";
 import { Tooltip } from "../../components/Tooltip";
+import { translate, translateWith } from "../../i18n/translator";
 import { TOP_TABS, type Tab } from "../../data/right-rail-tabs";
 import { COMMUNITY_ENABLED } from "../../data/community/api";
 import { unread as communityUnread } from "../../data/community/notifications";
@@ -88,6 +89,7 @@ export function RightRailTabs(props: Props) {
 
   const select = (id: string) => {
     if (swallowClick) return;
+    if (TAB_BY_ID.get(id)?.comingSoon) return;
     props.setActive(props.active === id ? null : id);
   };
 
@@ -161,16 +163,19 @@ export function RightRailTabs(props: Props) {
 
   const renderTab = (t: Tab) => {
     const isActive = () => props.active === t.id || !!props.pressed?.(t.id);
+    const comingSoon = () => !!t.comingSoon;
+    const label = () => (comingSoon() ? translateWith("{0} — coming soon", translate(t.label)) : t.label);
     return (
-      <Tooltip text={t.label} side="left">
+      <Tooltip text={label()} side="left">
         <button
           type="button"
           data-name={t.id}
           data-rail-id={t.id}
-          aria-label={t.label}
+          aria-label={label()}
           aria-pressed={isActive()}
+          aria-disabled={comingSoon()}
           class={"ot-toolbar-button right-rail-tab" + (isActive() ? " active" : "")}
-          classList={{ "is-collapsed": !!props.collapsed?.(t.id) }}
+          classList={{ "is-collapsed": !!props.collapsed?.(t.id), "is-coming-soon": comingSoon() }}
           onPointerDown={(e) => onPointerDown(e, t.id)}
           onClick={() => select(t.id)}
         >

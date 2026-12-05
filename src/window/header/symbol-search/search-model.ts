@@ -20,7 +20,7 @@ import type { EconomicCountry } from "../../../bindings";
 import { LOCAL_EXCHANGE, localSeriesList, localSymbol } from "../../../data/local-series";
 import { recentSymbols } from "../../../data/recent-symbols";
 import type { SymbolSearchResult } from "../../../bindings";
-import { searchResultToRow } from "../../../data/providers";
+import { activeProvider, popularSymbols, searchResultToRow } from "../../../data/providers";
 import * as kv from "../../../data/kv";
 import type { SymbolSearchProps } from "./types";
 import { isSpreadSymbol, spreadLegs, spreadShortName, spreadTokenAt } from "../../../data/spread-symbol";
@@ -56,6 +56,9 @@ export function persistTypeCode(code: string | null): void {
 /** Live search runs only inside the Tauri shell (the Rust command hits
  *  the gateway); elsewhere (browser / offline) we fall back to the static list. */
 export const HAS_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+/** The web build (mode "web") is served by candlecraft-server, which answers
+ *  search_tickers too, so live search must run there as well. */
+const HAS_BACKEND = HAS_TAURI || import.meta.env.MODE === "web";
 
 /** Symbol tokens of a comma list (tokenizer subset): a
  *  token runs from its first non-space character to the next comma, so it
@@ -138,7 +141,9 @@ export const econCountryName = (code: string) => econCountries().find((c) => c.c
 export type SymbolSearch = ReturnType<typeof createSymbolSearch>;
 
 export function createSymbolSearch(props: SymbolSearchProps) {
-  const [category, setCategoryRaw] = createSignal<SymbolCategoryId>(props.compare ? "all" : props.watchlist ? "stocks" : loadCategory());
+  const [category, setCategoryRaw] = createSignal<SymbolCategoryId>(
+    props.compare ? "all" : props.watchlist ? (activeProvider().popular ? "all" : "stocks") : loadCategory(),
+  );
   const setCategory = (c: SymbolCategoryId) => {
     setCategoryRaw(c);
     if (!props.compare && !props.watchlist) kv.setItem(CATEGORY_KEY, c);
@@ -148,6 +153,9 @@ export function createSymbolSearch(props: SymbolSearchProps) {
     // the user started typing a new lookup, so don't pre-fill the old symbol.
     if (props.seedQuery != null) return props.seedQuery;
     if (props.watchlist || props.compare) return ""; // the Add-symbol / Compare dialogs open empty
+    // A provider with its own default list (the crypto source: majors and the
+    // Hyperliquid tokenized shares) opens on it instead of the charted symbol.
+    if (activeProvider().popular) return "";
     const a = props.activeSymbol;
     if (!a) return "";
     if (isSpreadSymbol(a)) return spreadShortName(a);
@@ -167,6 +175,10 @@ export function createSymbolSearch(props: SymbolSearchProps) {
       : formulaMode()
         ? (spreadTokenAt(query(), caret())?.name ?? "")
         : query();
+  // Crypto tab selectors: source, market type and venue (CEX/DEX).
+  const [cryptoSource, setCryptoSource] = createSignal("all");
+  const [cryptoInstrument, setCryptoInstrument] = createSignal("all");
+  const [cryptoVenue, setCryptoVenue] = createSignal("all");
   const [highlightIdx, setHighlightIdx] = createSignal(0);
   // Active "All types" filter — null = no type filter (the `type` parameter of the search).
   // Seeded from the persisted value so it survives reopen / reload.
@@ -239,8 +251,16 @@ export function createSymbolSearch(props: SymbolSearchProps) {
     const q = searchText().trim();
     const type = activeType();
     // On the Economy tab too: its empty state counts the symbols of the other markets.
-    if (!HAS_TAURI || q.length < 1) {
+    if (q.length < 1) {
       reqSeq++; // cancel any in-flight request
+      // The crypto provider has its own short default list (majors and the
+      // Hyperliquid tokenized shares); others keep the static catalogue.
+      setLiveRaw(popularSymbols());
+      setSearching(false);
+      return;
+    }
+    if (!HAS_BACKEND) {
+      reqSeq++;
       setLiveRaw(null);
       setSearching(false);
       return;
@@ -301,11 +321,33 @@ export function createSymbolSearch(props: SymbolSearchProps) {
     const raw = liveRaw();
     // All tab: the imported series that match come first.
     const local = cat === "all" && q.length > 0 ? localRows(q) : [];
-    if (!HAS_TAURI || q.length < 1 || raw == null) {
-      const base = filterSymbols(cat, q);
-      return q.length < 1 && cat === "all" ? [...historyRows(), ...base] : [...local, ...base];
+    const typeOk = (r: SymbolRow) => !type || r.marketType === type;
+    // The crypto source categorises its own rows (tokenized shares → Stocks,
+    // Hyperliquid perps → Futures, Binance spot → Crypto), so the stock
+    // catalogue is shown alongside them. The gateway keeps its own results.
+    if (!activeProvider().popular) {
+      const base = filterSymbols(cat, q).filter(typeOk);
+      if (!HAS_BACKEND || raw == null) {
+        return q.length < 1 && cat === "all" ? [...historyRows(), ...base] : [...local, ...base];
+      }
+      const live = liveResultsToRows(raw, type ? "all" : cat, q);
+      return q.length < 1 && cat === "all" ? [...historyRows(), ...live] : [...local, ...live];
     }
-    return [...local, ...liveResultsToRows(raw, type ? "all" : cat, q)];
+    // Crypto tab: spot and perpetual markets from every source, narrowed by
+    // the Source / Type / Exchange-type selectors.
+    if (cat === "crypto") {
+      const all = raw ? liveResultsToRows(raw, "all", q) : [];
+      return all
+        .filter((r) => r.category === "crypto" || r.category === "futures")
+        .filter((r) => cryptoSource() === "all" || r.exchange === cryptoSource())
+        .filter((r) => cryptoInstrument() === "all" || (r.exchange === "BINANCE" ? "spot" : "futures") === cryptoInstrument())
+        .filter((r) => cryptoVenue() === "all" || (r.exchange === "HYPERLIQUID" ? "dex" : "cex") === cryptoVenue());
+    }
+    const base = filterSymbols(cat, q).filter(typeOk);
+    const live = raw ? liveResultsToRows(raw, cat, q).filter(typeOk) : [];
+    const head = cat === "all" && q.length < 1 ? historyRows() : [];
+    const seen = new Set<string>();
+    return [...local, ...head, ...base, ...live].filter((r) => (seen.has(r.symbolName) ? false : (seen.add(r.symbolName), true)));
   });
 
   // Empty state of a tab other than All (reference app): "<query> not found in
@@ -315,7 +357,7 @@ export function createSymbolSearch(props: SymbolSearchProps) {
     const q = searchText().trim();
     if (!q || category() === "all") return 0;
     const raw = liveRaw();
-    if (HAS_TAURI && raw == null) return 0;
+    if (HAS_BACKEND && raw == null) return 0;
     return raw ? liveResultsToRows(raw, "all", q).length : filterSymbols("all", q).length;
   });
   const categoryLabel = () => CATEGORIES.find((c) => c.id === category())?.label ?? "";
@@ -346,6 +388,7 @@ export function createSymbolSearch(props: SymbolSearchProps) {
   return {
     category, setCategory, query, setQuery, caret, setCaret, multiMode, formulaMode, searchText, highlightIdx, setHighlightIdx,
     typeCode, setTypeCode, typeMenuOpen, setTypeMenuOpen, typeLabel, searching, economy, sources,
+    cryptoSource, setCryptoSource, cryptoInstrument, setCryptoInstrument, cryptoVenue, setCryptoVenue,
     countryPanel, setCountryPanel, countryQuery, setCountryQuery, countryRegions,
     rows, otherCount, categoryLabel, dialogTitle, compareHome, listRows,
   };

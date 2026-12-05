@@ -38,6 +38,9 @@ export interface FrontendProvider {
   /** A saved Type filter code in this adapter's values (translates the code
    *  an earlier version saved; anything else is returned as it is). */
   migrateTypeCode(code: string): string;
+  /** Rows the empty search box shows (a short default list). Adapters without
+   *  one keep the static catalogue. */
+  popular?: () => SymbolSearchResult[];
 }
 
 /** Frontend adapters keyed by provider name. Add a sibling adapter + entry here
@@ -68,6 +71,9 @@ export const searchResultToRow = (r: SymbolSearchResult): SymbolRow => active.se
 export const defaultExchange = (): string => active.defaultExchange;
 export const typeFilters = (): TypeFilter[] => active.typeFilters;
 export const migrateTypeCode = (code: string): string => active.migrateTypeCode(code);
+/** The active adapter's default rows for an empty search (null: use the static
+ *  catalogue). */
+export const popularSymbols = (): SymbolSearchResult[] | null => active.popular?.() ?? null;
 
 /** Select the adapter matching the backend's active provider. Best-effort: when
  *  the backend reports a provider we have no adapter for (or we're running
