@@ -14,6 +14,15 @@
   flex-direction: column;
   align-items: center;
   padding: 2px 0;
+  /* A narrow window can be shorter than the whole set of buttons: the strip
+   * scrolls instead of pushing the bottom group out of the window. */
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+.right-rail-tabs::-webkit-scrollbar {
+  width: 0;
+  height: 0;
 }
 
 /* An open panel is parted from the strip by a 1 px seam of the window background, like the reference app. Drawn
@@ -26,6 +35,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  flex-shrink: 0;
 }
 
 /* Right-rail tab — dimensions only; the rounded pill comes from the shared
@@ -36,6 +46,13 @@
   height: 44px;
   --ot-tb-pill-inset: 3px;
   --ot-tb-pill-radius: 8px;
+}
+/* A function still to come: dimmed, its tooltip says "— coming soon". */
+.right-rail-tab.is-coming-soon {
+  opacity: 0.45;
+}
+.right-rail-tab.is-coming-soon:hover {
+  opacity: 0.65;
 }
 /* A collapsed panel's button: a 4 px dot at its left edge (the reference app). */
 .right-rail-tab.is-collapsed {
