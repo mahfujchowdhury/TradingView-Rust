@@ -381,7 +381,8 @@ type MakeTabPartial = Partial<PaneChart> & { layout?: LayoutId; isChart?: boolea
 export const DEFAULT_INDICATORS: string[] = ["volume"];
 
 /** Symbol and interval of a brand-new chart. */
-export const DEFAULT_SYMBOL = "NASDAQ:AAPL";
+export const DEFAULT_SYMBOL =
+  (import.meta.env as Record<string, string | undefined>).VITE_DEFAULT_SYMBOL || "NASDAQ:AAPL";
 export const DEFAULT_INTERVAL = "1D";
 
 export function makeTab(partial: MakeTabPartial = {}): TabChart {

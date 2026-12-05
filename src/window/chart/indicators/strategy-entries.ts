@@ -193,7 +193,22 @@ function makeCalculate(
     const kept = rt.visualsSeries === seriesOf(chart) ? rt.visuals : null;
     if (!read) return kept ?? PENDING_RESULT;
     const { symbols, key: symbolsKey } = read;
-    const key = `${stalenessKey(bars, typedInputs)}:${JSON.stringify(chart)}:${heikinAshi}${symbolsKey}`;
+    // A report belongs to a chart configuration, not to its live bars: a
+    // ticking `now` or a new bar used to re-run the whole Pine backtest every
+    // update (the strategy report flickered and hit backtest timeouts). Keep
+    // the live key only for alerts and "On realtime bar tick".
+    const properties = typedInputs[PROPERTIES_INPUT] as Partial<StrategyProperties> | undefined;
+    const liveKey = chartId === "alerts" || properties?.calcOnEveryTick === true;
+    let key: string;
+    if (liveKey) {
+      key = `${stalenessKey(bars, typedInputs)}:${JSON.stringify(chart)}:${heikinAshi}${symbolsKey}`;
+    } else {
+      const config = { ...(chart as Record<string, unknown>) };
+      for (const field of ["now", "realtime", "lastBarConfirmed", "lastBarNew", "leftVisibleBarTime", "rightVisibleBarTime", "chartId", "studyId", "bars"]) {
+        delete config[field];
+      }
+      key = `${JSON.stringify(config)}:${JSON.stringify(typedInputs)}:${heikinAshi}${symbolsKey}`;
+    }
     if (bars.length && rt.key !== key && rt.queued?.key !== key) {
       // Snapshot: ChartView mutates its bar array in place on live ticks.
       const snapshot = bars.map((b) => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume }));

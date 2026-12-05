@@ -24,3 +24,8 @@ export function loadFerroChart(): Promise<void> {
   }
   return started;
 }
+
+// Start the app's loader at module load. FerroChart's own loader resolves
+// the wasm next to its Vite chunk, which the dev server answers with HTML;
+// starting ours first makes wasm-bindgen use the correct URL.
+void loadFerroChart();

@@ -437,7 +437,9 @@ export function createPointer(cx: ChartCx): PointerApi {
       const box = cx.paneBoxes().find((b) => b.index === pane);
       const shown = param.point && cx.pointerOverHost && !props.armedTool && (pane === cx.mainPane() || (!!box && !cx.collapsedPanes().has(pane)));
       cx.setPlusPane(pane);
-      cx.setPlusY(shown ? (box?.top ?? 0) + param.point!.y : null);
+      // `param.point.y` is already relative to the canvas; adding the pane top
+      // put the icon a pane height too low.
+      cx.setPlusY(shown ? param.point!.y : null);
     };
     cx.chart!.subscribeCrosshairMove(onPlusCrosshair);
     // Latest news and event lollipops: hover state + crosshair lines hidden on hover.

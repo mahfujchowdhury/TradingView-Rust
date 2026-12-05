@@ -35,8 +35,9 @@ export type SortKey = "default" | `${SortField}-asc` | `${SortField}-desc`;
 
 // Default watchlist for a new profile (the "Watchlist" list): broad index
 // ETFs and large caps. Quote fields are placeholders; the live feed fills
-// them in.
-export const GROUPS: Group[] = [
+// them in. local main.py seeds the crypto list instead when its backend
+// serves only the public crypto provider (VITE_CRYPTO_WATCHLIST=1).
+const STOCK_GROUPS: Group[] = [
   {
     name: "INDEX",
     rows: [
@@ -59,6 +60,28 @@ export const GROUPS: Group[] = [
     ],
   },
 ];
+
+const CRYPTO_GROUPS: Group[] = [
+  {
+    name: "CRYPTO",
+    rows: [
+      { ticker: "BINANCE:BTCUSDT", short: "BTC", last: "—", changePercent: "", prePostChange: "" },
+      { ticker: "BINANCE:ETHUSDT", short: "ETH", last: "—", changePercent: "", prePostChange: "" },
+      { ticker: "BINANCE:BNBUSDT", short: "BNB", last: "—", changePercent: "", prePostChange: "" },
+      { ticker: "BINANCE:SOLUSDT", short: "SOL", last: "—", changePercent: "", prePostChange: "" },
+      { ticker: "BINANCE:XRPUSDT", short: "XRP", last: "—", changePercent: "", prePostChange: "" },
+      { ticker: "BINANCE:DOGEUSDT", short: "DOGE", last: "—", changePercent: "", prePostChange: "" },
+      { ticker: "BINANCE:ADAUSDT", short: "ADA", last: "—", changePercent: "", prePostChange: "" },
+      { ticker: "BINANCE:AVAXUSDT", short: "AVAX", last: "—", changePercent: "", prePostChange: "" },
+      { ticker: "BINANCE:LINKUSDT", short: "LINK", last: "—", changePercent: "", prePostChange: "" },
+    ],
+  },
+];
+
+export const GROUPS: Group[] =
+  (import.meta.env as Record<string, string | undefined>).VITE_CRYPTO_WATCHLIST === "1"
+    ? CRYPTO_GROUPS
+    : STOCK_GROUPS;
 
 // ── Watchlist settings (gear popover) ────────────────────────────────────────
 

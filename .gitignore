@@ -27,6 +27,9 @@ target/
 src-tauri/target/
 src-tauri/gen/schemas/
 
+# Local dev bundle: prebuilt server + bindings from the dev-bundle workflow
+dev-runtime/
+
 # Python / uv
 .venv/
 __pycache__/

@@ -187,6 +187,31 @@ export function createReplay(cx: ChartCx): ReplayApi {
     cx.paintLive(null, true);
   };
 
+  /** Center the last shown bar once, after a cut (app-space logical range).
+   *  Do not do this per update: it would fight the pointer while cutting. */
+  const centerCut = () => {
+    const ts = cx.chart?.timeScale();
+    const last = cx.raw.length - 1;
+    if (!ts || last < 0) return;
+    const range = ts.getVisibleLogicalRange();
+    if (!range) return;
+    const width = Math.max(1, range.to - range.from);
+    ts.setVisibleLogicalRange({ from: last - width / 2, to: last + width / 2 });
+  };
+
+  /** Back to live: frame the last bar at the right edge in app space (the
+   *  library's `scrollToPosition` uses another index space and jumped). */
+  const frameLast = () => {
+    const ts = cx.chart?.timeScale();
+    const last = cx.raw.length - 1;
+    if (!ts || last < 0) return;
+    const range = ts.getVisibleLogicalRange();
+    if (!range) return;
+    const width = Math.max(1, range.to - range.from);
+    const right = Math.max(cx.currentTokens().rightOffset, 0);
+    ts.setVisibleLogicalRange({ from: last - width + right, to: last + right });
+  };
+
   /** Bars per update are shorter than the chart's. */
   const isSub = (upd: string) => {
     // Ticks build the bars of a second / minute / hour chart (#378).
@@ -321,7 +346,7 @@ export function createReplay(cx: ChartCx): ReplayApi {
     feed = f;
     cx.raw = f.shown;
     repaint();
-    cx.chart?.timeScale().scrollToPosition(Math.max(cx.currentTokens().rightOffset, 0), false);
+    centerCut();
     await loadTicks(f);
     if (g !== gen || f !== feed) return false;
     // Nothing before the replay time nor after it: nothing to replay.
@@ -389,7 +414,7 @@ export function createReplay(cx: ChartCx): ReplayApi {
     feed = f;
     cx.raw = f.shown;
     repaint();
-    cx.chart.timeScale().scrollToPosition(Math.max(cx.currentTokens().rightOffset, 0), false);
+    centerCut();
     if (sub) {
       const from = f.subStart;
       if (/^\d+D$/.test(upd)) {
@@ -418,6 +443,7 @@ export function createReplay(cx: ChartCx): ReplayApi {
       }
       cx.raw = f.shown;
       repaint();
+      centerCut();
     }
     return true;
   };
@@ -447,6 +473,9 @@ export function createReplay(cx: ChartCx): ReplayApi {
   const advanceTo = (time: number) => {
     const f = feed;
     if (!f || !cx.series) return;
+    const ts = cx.chart?.timeScale();
+    const before = ts?.getVisibleLogicalRange() ?? null;
+    const lastBefore = f.shown.length - 1;
     const changes = f.advanceTo(time);
     cx.raw = f.shown;
     if (changes.length === 0) return;
@@ -454,6 +483,15 @@ export function createReplay(cx: ChartCx): ReplayApi {
     cx.controller?.setReplayCutoff(time);
     if (changes.length === 1) cx.paintLive(changes[0].bar, changes[0].appended);
     else cx.paintLive(null, true);
+    // Follow like live data only once the replay point reaches the right
+    // edge; if the user scrolled back, leave the view where it is.
+    if (before && ts) {
+      const right = Math.max(cx.currentTokens().rightOffset, 0);
+      const added = f.shown.length - 1 - lastBefore;
+      if (added > 0 && lastBefore >= before.to - right - 0.5) {
+        ts.setVisibleLogicalRange({ from: before.from + added, to: before.to + added });
+      }
+    }
   };
 
   /** Back to live data: the bars are read again and the view goes to the
@@ -536,7 +574,7 @@ export function createReplay(cx: ChartCx): ReplayApi {
     }
     if (exitScroll && cx.chart) {
       exitScroll = false;
-      cx.chart.timeScale().scrollToPosition(Math.max(cx.currentTokens().rightOffset, 0), false);
+      frameLast();
     }
   };
 

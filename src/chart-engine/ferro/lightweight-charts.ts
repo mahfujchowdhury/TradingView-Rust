@@ -1703,22 +1703,12 @@ function extendSeries<T extends base.SeriesType>(
       host.remove(histogram);
     }
   };
-  /** The series' pane now (indices shift when a pane above it is removed). */
-  const paneIndex = () => {
-    const id = internals._s?.pane;
-    if (typeof id === "number") {
-      // The chart API refuses calls while a layer builds: the last layer pass
-      // cached each pane id's index, which is enough there.
-      const cached = host.paneIndexOf(id);
-      if (cached !== undefined) return cached;
-      if (!host.isBuilding()) {
-        const list = chart.ferrochart?.panes();
-        const i = list ? list.indexOf(id) : -1;
-        if (i >= 0) return i;
-      }
-    }
-    return pane;
-  };
+  /** The series' pane now (indices shift when a pane above it is removed).
+   *  Read the WASM pane id once, outside a build: `_s.pane` is a getter that
+   *  throws while FerroChart draws (the overlay would then never paint). */
+  let seriesPaneId: number | undefined;
+  try { seriesPaneId = internals._s?.pane; } catch { /* not laid out yet */ }
+  const paneIndex = () => (seriesPaneId === undefined ? pane : host.paneIndexOf(seriesPaneId) ?? pane);
 
   // FerroChart has no `visible` series flag: a hidden series still draws and
   // still scales the pane. The app keeps helper series hidden (its own time
@@ -2702,18 +2692,18 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       const columns: base.ISeriesApi<base.SeriesType>[] = [];
       const listeners = new Set<() => void>();
       const primitives = new Set<ISeriesPrimitive<any>>();
-      // The columns' pane id, so the entry follows a renumbered pane.
+      // The columns' pane id, so the entry follows a renumbered pane. Read it
+      // outside a build: the WASM getter throws while FerroChart draws.
+      let columnPaneId: number | undefined;
       const paneNow = () => {
-        const id = (columns[0] as unknown as { _s?: { pane?: number } } | undefined)?._s?.pane;
-        if (typeof id === "number") {
-          const cached = host.paneIndexOf(id);
-          if (cached !== undefined) return cached;
-          if (!host.isBuilding()) {
-            const i = chart.ferrochart?.panes().indexOf(id) ?? -1;
-            if (i >= 0) return i;
+        if (columnPaneId === undefined && !host.isBuilding()) {
+          try {
+            columnPaneId = (columns[0] as unknown as { _s?: { pane?: number } } | undefined)?._s?.pane;
+          } catch {
+            /* not laid out yet */
           }
         }
-        return entry.pane;
+        return columnPaneId === undefined ? entry.pane : host.paneIndexOf(columnPaneId) ?? entry.pane;
       };
       entry.paneAt = paneNow;
       // Price lines draw on the first price column: a custom series has no

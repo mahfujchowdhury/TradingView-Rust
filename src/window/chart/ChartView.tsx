@@ -656,12 +656,14 @@ export function ChartView(props: ChartViewProps) {
   // and re-seed the series so candle/grid/crosshair/scale/margin colours take
   // effect live. Skips the first run — createChart already seeded both on mount.
   let firstTheme = true;
+  let lastRightOffset: number | undefined;
   createEffect(() => {
     void props.theme;
     appearance(); // subscribe: re-run when this pane's committed settings change
     const t = currentTokens();
     if (firstTheme) {
       firstTheme = false;
+      lastRightOffset = t.rightOffset;
       return;
     }
     const { chart } = cx;
@@ -671,8 +673,13 @@ export function ChartView(props: ChartViewProps) {
     // effect and rebuilt the series and the studies mid-scroll.
     untrack(() => {
       chart.applyOptions(appearanceOptions(t));
-      // Right margin (bars) nudges the view, so apply it off the initial mount.
-      chart.timeScale().applyOptions({ rightOffset: t.rightOffset });
+      // The Right margin nudges the view. Apply it only when the setting
+      // itself moved: a theme toggle re-runs this effect and used to snap the
+      // chart back to the latest bar.
+      if (t.rightOffset !== lastRightOffset) {
+        lastRightOffset = t.rightOffset;
+        chart.timeScale().applyOptions({ rightOffset: t.rightOffset });
+      }
       cx.rebuildSeries();
       // Compared symbols: scale sides and visibility follow the placement.
       cx.syncCompare();
