@@ -90,8 +90,7 @@ export const TOP_TABS: Tab[] = [
   {
     "id": "macro-maps-builder-dialog-button",
     "label": "Macro Maps",
-    "iconName": "rr-macro-maps-builder-dialog-button",
-    "comingSoon": true
+    "iconName": "rr-macro-maps-builder-dialog-button"
   },
   {
     // Discussion communities per ticker and per theme (deploy/community).

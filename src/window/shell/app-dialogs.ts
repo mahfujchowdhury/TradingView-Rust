@@ -11,6 +11,7 @@ import { createSignal } from "solid-js";
 import * as kv from "../../data/kv";
 import type { OpenAlertDialogDetail } from "../../data/app-events";
 import { screenerPanel } from "../../data/screener-store";
+import { macroMapsPanel } from "../../data/macro-maps-store";
 import { tradeJournal } from "../../data/trade-journal";
 import type { AppSettingsTabId } from "../header/AppSettingsDialog";
 import type { TabPanels } from "./tabs";
@@ -140,7 +141,15 @@ export const onRailTabSelect = (id: string | null): void => {
   }
   // Screeners: toggles the stock screener split view (right of the layout).
   if (id === "screener-dialog-button") {
+    if (!screenerPanel.open()) macroMapsPanel.setOpen(false);
     screenerPanel.toggle();
+    return;
+  }
+  // Macro Maps: the same right split view (or overlay) as the screener; one
+  // of the two panels is open at a time.
+  if (id === "macro-maps-builder-dialog-button") {
+    if (!macroMapsPanel.open()) screenerPanel.setOpen(false);
+    macroMapsPanel.toggle();
     return;
   }
   setActiveRailTab(id);

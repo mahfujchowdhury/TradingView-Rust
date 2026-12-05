@@ -53,7 +53,9 @@ import { StrategyTesterPanel } from "./window/strategy-tester/StrategyTesterPane
 import { intervalSeconds } from "./window/strategy-tester/equity-data";
 import { PROPERTIES_INPUT, isStrategyId } from "./window/chart/indicators/strategy-entries";
 import { ScreenerPanel } from "./window/screener/ScreenerPanel";
+import { MacroMapsPanel } from "./window/macro-maps/MacroMapsPanel";
 import { screenerPanel, type ScreenerPlacement } from "./data/screener-store";
+import { macroMapsPanel } from "./data/macro-maps-store";
 import { SCREENER_PLACE_EVENT } from "./window/screener/ScreenerPanel";
 import { SCREENER_PICK_EVENT } from "./window/screener/ScreenerWindow";
 import { listen } from "@tauri-apps/api/event";
@@ -679,6 +681,7 @@ function App() {
   // The screener in its own window: opening it (the rail button) opens or raises the window; its row picks change
   // this window's chart (the main window only).
   createEffect(() => {
+    if (screenerPanel.open() && macroMapsPanel.open()) screenerPanel.setOpen(false);
     if (screenerPanel.open() && screenerPanel.placement() === "window") {
       openScreenerWindow();
       screenerPanel.setOpen(false);
@@ -952,7 +955,7 @@ function App() {
           "min-height": 0,
           "min-width": 0,
           overflow: "hidden",
-          display: screenerPanel.open() && screenerPanel.placement() === "right" && screenerPanel.fullscreen() ? "none" : undefined,
+          display: (screenerPanel.open() && screenerPanel.placement() === "right" && screenerPanel.fullscreen()) || (macroMapsPanel.open() && macroMapsPanel.fullscreen()) ? "none" : undefined,
         }}
       >
       <Show when={!embed?.hideTopToolbar}>
@@ -1224,9 +1227,13 @@ function App() {
           cloneDrawing={cloneDrawing}
           pressedTab={(id) =>
             (id === "screener-dialog-button" && screenerPanel.open()) ||
+            (id === "macro-maps-builder-dialog-button" && macroMapsPanel.open()) ||
             (id === "trade-journal-button" && tradeJournal.open())
           }
-          collapsedTab={(id) => id === "screener-dialog-button" && screenerPanel.collapsed()}
+          collapsedTab={(id) =>
+            (id === "screener-dialog-button" && screenerPanel.collapsed()) ||
+            (id === "macro-maps-builder-dialog-button" && macroMapsPanel.collapsed())
+          }
           onOpenAlertSettings={() => setAppSettingsTab("alerts")}
         />
         </Show>
@@ -1234,6 +1241,9 @@ function App() {
       </div>
       <Show when={screenerPanel.open() && screenerPanel.placement() === "right"}>
         <ScreenerPanel windowLabel={windowLabel} onSymbolPicked={onSymbolPicked} />
+      </Show>
+      <Show when={macroMapsPanel.open()}>
+        <MacroMapsPanel />
       </Show>
       </div>
       <Show when={openMenu() && currentMenuDef() && anchorRect()}>
