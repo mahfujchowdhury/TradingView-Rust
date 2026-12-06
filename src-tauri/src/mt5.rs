@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Native MetaTrader 5 connections.
  *
  * Each added account is a real MT5 login on the broker's own access servers
@@ -58,7 +58,7 @@ pub struct Mt5AccountView {
     pub login: String,
     pub demo: bool,
     pub connected: bool,
-    pub symbols: usize,
+    pub symbols: u32,
 }
 
 #[derive(Clone, Debug, Serialize, specta::Type)]
@@ -216,7 +216,7 @@ fn view(saved: &SavedAccount, inner: &Inner) -> Mt5AccountView {
         login: saved.login.clone(),
         demo: saved.demo,
         connected,
-        symbols,
+        symbols: symbols as u32,
     }
 }
 
