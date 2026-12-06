@@ -364,11 +364,15 @@ export async function resolveSymbol(symbol: string): Promise<SymbolInfo> {
   }
   const { ticker } = splitSymbol(symbol);
   const info = await getTickerInfo(symbol);
-  const code = isFullSymbol(symbol) ? splitSymbol(symbol).exchange.toUpperCase() : exchangeCode(info.exchange);
+  const full = isFullSymbol(symbol);
+  const code = full ? splitSymbol(symbol).exchange.toUpperCase() : exchangeCode(info.exchange);
   return {
     exchange: exchangeName(info.exchange) || code,
     ticker,
-    fullName: `${code}:${ticker.toUpperCase()}`,
+    // A broker's own symbol may be case-sensitive (MT5's XAUUSDm/XAUUSDc);
+    // keep the ticker as the search row returned it. Bare provider tickers
+    // keep the app's uppercase convention.
+    fullName: `${code}:${full ? ticker : ticker.toUpperCase()}`,
     description: info.name ?? "",
     currency: info.currency,
   };
@@ -380,9 +384,14 @@ const fullNames = new Map<string, Promise<string>>();
  *  else its primary listing from the provider's reference data (one lookup
  *  per ticker per run). Rejects when the lookup fails. */
 export function toFullSymbol(symbol: string): Promise<string> {
-  const s = symbol.trim().toUpperCase();
-  const spread = isSpreadSymbol(s);
-  if (!spread && isFullSymbol(s)) return Promise.resolve(s);
+  const raw = symbol.trim();
+  const spread = isSpreadSymbol(raw);
+  if (!spread && isFullSymbol(raw)) {
+    const { exchange, ticker } = splitSymbol(raw);
+    // The exchange is a code (uppercase); the ticker keeps the broker's case.
+    return Promise.resolve(`${exchange.toUpperCase()}:${ticker}`);
+  }
+  const s = raw.toUpperCase();
   let p = fullNames.get(s);
   if (!p) {
     // A formula: each leg's full name (see ./spread-symbol).
