@@ -1,25 +1,6 @@
 {
   "plugins": [
     {
-      "id": "mt5",
-      "name": "MetaTrader 5",
-      "version": "0.4.1",
-      "publisher": "CandleCraft",
-      "description": "Your MetaTrader 5 broker in CandleCraft: its symbols and live prices on the charts, your account and trading from the charts.",
-      "provides": [
-        "datafeed",
-        "broker"
-      ],
-      "api": 1,
-      "platforms": [
-        "windows"
-      ],
-      "homepage": "https://candlecraft.markets/plugin-metatrader.html",
-      "url": "https://github.com/mahfujchowdhury/TradingView-Rust/releases/download/plugin-mt5-v0.4.1/mt5-0.4.1.zip",
-      "sha256": "7d994769dbd7e24d3b3f12111d3527a45ab08c12cc6d4254dc3a7a4c0abf5578",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdGx6RUJ3cGVSM3RESEtBbUZ0dnpwOGpkdUFzbnRFY09uMFEvSWp5UHJ3a3M2ay9mZXlGcm04Y3ZmUFZjRktOTHo5dHNyZ3Radm12eUJBM2ZLSDN3eUc1K21zOFZObFFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1NjI2MTc0CWZpbGU6bXQ1LTAuNC4xLnppcAo2bXFQUDh2bnAvN0h6cVQvb0wxNEhvdjUzd2dsTmlBYUFDZ21KK0hjSXAzaHF3MzJQeEZSZGdZNDBXMFV1eEFtUzZ6MkExVmx2clpEOElwMnd6eFhDQT09Cg=="
-    },
-    {
       "id": "ibkr",
       "name": "Interactive Brokers",
       "version": "0.6.1",
