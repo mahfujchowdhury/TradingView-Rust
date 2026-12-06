@@ -1,4 +1,4 @@
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 import { barUpDn } from './bar-up-dn';
 import { bollingerBands, bollingerBandsDirected } from './bollinger-bands';
 import { greedy } from './greedy';
@@ -18,7 +18,7 @@ import { rsi, stochasticSlow } from './oscillators';
 import { supertrend } from './supertrend';
 import { voltyExpanClose } from './volty-expan-close';
 
-/** The reference app's built-in strategies (Built-In > Technicals > Strategies), written as OakScript scripts from
+/** The reference app's built-in strategies (Built-In > Technicals > Strategies), written as legacy JavaScript scripts from
  *  their Pine sources and validated against its reports (.tmp/issue47). In the reference app's list order. */
 export const BUILTIN_STRATEGIES: ScriptStrategy[] = [
   barUpDn,

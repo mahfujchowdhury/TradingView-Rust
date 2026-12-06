@@ -1,10 +1,10 @@
 ﻿/*
  * PineWASM declarations -> the declarative surface the chart, settings and
- * alerts already understand (`OakCompiledMeta`). The ids are ours and stay
+ * alerts already understand (`ScriptCompiledMeta`). The ids are ours and stay
  * stable across compiles: `plot-<slot>`, `fill-<slot>`, `visual-<slot>`, and
  * the numeric input declaration id for inputs.
  */
-import type { OakCompiledMeta } from '../oakscript/engine-types';
+import type { ScriptCompiledMeta } from '../pine-editor/engine-types';
 import type {
   PineCompileWire,
   PineDisplayStyleWire,
@@ -193,7 +193,7 @@ function shapeConfigOf(visual: PineVisualWire, slot: number) {
 function strategyPropertiesOf(strategy: NonNullable<PineCompileWire['meta']>['metadata']['strategy']) {
   if (!strategy) return undefined;
   return {
-    // The Strategy Tester reads this through `brokerProperties`, which expects the OakScript/Pine
+    // The Strategy Tester reads this through `brokerProperties`, which expects the PineScript/Pine
     // `ScriptStrategyProperties` spelling (snake_case).
     initial_capital: strategy.initial_capital,
     default_qty_type: strategy.default_qty_type,
@@ -225,7 +225,7 @@ function strategyPropertiesOf(strategy: NonNullable<PineCompileWire['meta']>['me
  * Build the compiled surface for the registry. `undefined` when compilation
  * failed; diagnostics travel separately.
  */
-export function pineMetaToOakMeta(wire: PineCompileWire): OakCompiledMeta | undefined {
+export function pineMetaToOakMeta(wire: PineCompileWire): ScriptCompiledMeta | undefined {
   if (!wire.success || !wire.meta) return undefined;
   const { metadata, inputs, plots, visuals, fills } = wire.meta;
   const indicator = metadata.indicator;

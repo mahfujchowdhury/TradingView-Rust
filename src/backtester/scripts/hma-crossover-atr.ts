@@ -2,7 +2,7 @@
  *  risk-sized entries and a trailing stop in ticks. */
 import { compare } from 'oakscriptjs';
 import { close, color, eachBar, input, plotshape, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

@@ -16,7 +16,7 @@
  * User strategies (editor panel scripts that declare strategy()) use the same
  * pipeline with key `user:<scriptId>` (id `strategy:user:<scriptId>`): a Pine
  * script runs on PineWASM; a legacy JavaScript one is read-only and reports
- * `legacy_javascript_read_only` instead of reaching the OakScript worker.
+ * `legacy_javascript_read_only` instead of reaching the legacy JavaScript worker.
  *
  * `calculate(bars, inputs, { chartId })` is synchronous; the backtest runs in
  * a worker. Same stale-while-revalidate scheme as user-scripts.ts, but the
@@ -35,16 +35,16 @@ import { catalogDeclaration, catalogDeclarations, type CatalogStrategyDeclaratio
 import { STRATEGIES } from "../../../backtester/strategies";
 import { DEFAULT_PROPERTIES, type Bar, type StrategyProperties } from "../../../backtester/types";
 import type { BacktestError, BacktestOutput } from "../../../backtester/worker-types";
-import * as scripts from "../../../data/oakscript-store";
+import * as scripts from "../../../data/script-store";
 import { strategyTester } from "../../../data/strategy-tester-store";
-import { OakEngineError } from "../../oakscript/engine-error";
+import { ScriptEngineError } from "../../pine-editor/engine-error";
 import { pineEngineHost } from "../../pine/engine";
 import { catalogStrategyTarget, runCatalogStrategy, runPineCatalogStrategy } from "../../pine/catalog-strategy";
 import { pineStrategyOutput } from "../../pine/strategy";
 import { typeIdOf } from "./study-id";
 import { addRequests, enterScope, noRequests, readRequests, seriesOf, type SymbolRequests } from "./symbol-requests";
 import { emitAppEvent, type AppEvents } from "../../../data/app-events";
-import type { OakCompiledMeta } from "../../oakscript/engine-types";
+import type { ScriptCompiledMeta } from "../../pine-editor/engine-types";
 import { onPluginScriptsChanged } from "../../../data/plugin-scripts";
 
 export const STRATEGY_PREFIX = "strategy:";
@@ -68,10 +68,10 @@ export const strategyKeyOf = (id: string): string => id.slice(STRATEGY_PREFIX.le
 /** Definition key of a strategy study (instance suffix dropped). */
 export const strategyDefKeyOf = (id: string): string => strategyKeyOf(typeIdOf(id));
 
-/** A non-Pine user strategy is read-only at runtime: only Pine runs, so its error never reaches the OakScript worker. */
+/** A non-Pine user strategy is read-only at runtime: only Pine runs, so its error never reaches the legacy JavaScript worker. */
 const LEGACY_JAVASCRIPT_READ_ONLY = "legacy_javascript_read_only";
 
-/** OakScript strategies: key `user:<scriptId>`, id `strategy:user:<scriptId>`. */
+/** legacy JavaScript strategies: key `user:<scriptId>`, id `strategy:user:<scriptId>`. */
 const USER_KEY_PREFIX = "user:";
 export const userStrategyId = (scriptId: string): string => strategyId(USER_KEY_PREFIX + scriptId);
 const userScriptIdOf = (key: string): string | null => (key.startsWith(USER_KEY_PREFIX) ? key.slice(USER_KEY_PREFIX.length) : null);
@@ -86,7 +86,7 @@ type Runtime = {
   key: string | null;
   running: boolean;
   queued: { bars: Bar[]; inputs: Record<string, unknown>; chart: ChartContext | undefined; heikinAshi: boolean; symbols: OtherSymbolData | undefined; key: string } | null;
-  /** Drawing output of the last finished run (OakScript strategies), what calculate() returns. */
+  /** Drawing output of the last finished run (legacy JavaScript strategies), what calculate() returns. */
   visuals: unknown;
   /** The series `visuals` was calculated on (seriesOf): on another one it is not drawn. */
   visualsSeries: string | null;
@@ -144,7 +144,7 @@ async function run(
     }
   } catch (err) {
     const error: BacktestError =
-      err instanceof BacktestFailed || err instanceof OakEngineError ? err.detail : { message: String(err) };
+      err instanceof BacktestFailed || err instanceof ScriptEngineError ? err.detail : { message: String(err) };
     if (error.missing?.length) {
       // The script reads other symbols: the chart loads them and the run starts again with them (the run stays
       // "running" meanwhile).
@@ -228,7 +228,7 @@ function makeCalculate(
  *  cache moves with the source). */
 const pineSource = new Map<string, string>();
 
-function applyUserMeta(entry: IndicatorRegistryEntry, name: string, meta: OakCompiledMeta | undefined): void {
+function applyUserMeta(entry: IndicatorRegistryEntry, name: string, meta: ScriptCompiledMeta | undefined): void {
   const e = entry as unknown as Record<string, unknown>;
   e.name = name;
   e.shortName = meta?.shortTitle ?? name;
@@ -270,12 +270,12 @@ type DrawingConfigs = {
 };
 
 function userExecute(scriptId: string, entry: IndicatorRegistryEntry): Execute {
-  return async (_channel, bars, inputs, properties) => {
+  return async (_channel, bars, inputs, properties, chart) => {
     const script = scripts.loadScript(scriptId);
-    if (!script) throw new OakEngineError({ message: "Script no longer exists." });
-    // Legacy JavaScript is read-only at runtime: never reach the OakScript worker or the legacy backtest path.
+    if (!script) throw new ScriptEngineError({ message: "Script no longer exists." });
+    // Legacy JavaScript is read-only at runtime: never reach the legacy JavaScript worker or the legacy backtest path.
     if (scripts.scriptLanguage(script) !== "pine") {
-      throw new OakEngineError({ message: LEGACY_JAVASCRIPT_READ_ONLY });
+      throw new ScriptEngineError({ message: LEGACY_JAVASCRIPT_READ_ONLY });
     }
     // The Pine host keeps the last compiled surface of each script: compile
     // again only when the stored source moved.
@@ -290,7 +290,9 @@ function userExecute(scriptId: string, entry: IndicatorRegistryEntry): Execute {
       applyUserMeta(entry, script.name, compiled.meta);
     }
     const startedAt = performance.now();
-    const run = await pineEngineHost.backtest(scriptId, script.source, bars, inputs, properties);
+    const run = chart
+      ? await pineEngineHost.backtest(scriptId, script.source, bars, inputs, properties, chart)
+      : await pineEngineHost.backtest(scriptId, script.source, bars, inputs, properties);
     const out = pineStrategyOutput(run, bars, script.name, properties, performance.now() - startedAt);
     noteDrawingKinds(entry, out.visuals);
     return out;
@@ -320,7 +322,7 @@ function userStrategyEntry(id: string, scriptId: string): IndicatorRegistryEntry
 
 /** Editor-side hook: the panel compiled `scriptId`. Refreshes its strategy
  *  entry (name, inputs) and reruns its backtest on every chart holding it. */
-export function notifyUserStrategyCompiled(scriptId: string, meta: OakCompiledMeta): void {
+export function notifyUserStrategyCompiled(scriptId: string, meta: ScriptCompiledMeta): void {
   // The next run compiles the Pine source again: an edit may have moved it.
   pineSource.delete(scriptId);
   const entry = entries.get(userStrategyId(scriptId));
@@ -359,7 +361,7 @@ onPluginScriptsChanged((ids) => {
   for (const id of ids) dropUserStrategy(id);
 });
 
-// â”€â”€ Built-in OakScript strategies â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// â”€â”€ Built-in legacy JavaScript strategies â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function scriptStrategyEntry(id: string, key: string, d: CatalogStrategyDeclaration): IndicatorRegistryEntry {
   const target = catalogStrategyTarget(key);
@@ -377,9 +379,9 @@ function scriptStrategyEntry(id: string, key: string, d: CatalogStrategyDeclarat
     calculate: makeCalculate(
       key,
       () => d.defaultInputs,
-      async (_channel, bars, inputs, properties) => {
+      async (_channel, bars, inputs, properties, chart) => {
         // The catalog id, title, inputs and properties stay its own; the source runs on PineWASM.
-        const out = await runPineCatalogStrategy(pineEngineHost, target, { title: d.title, bars, inputs, properties });
+        const out = await runPineCatalogStrategy(pineEngineHost, target, { title: d.title, bars, inputs, properties, chart });
         noteDrawingKinds(entry as unknown as IndicatorRegistryEntry, out.visuals);
         return out;
       },
@@ -405,7 +407,7 @@ export function hasHistoryTickOption(id: string): boolean {
 }
 
 /** strategy() properties of a strategy study before overrides: the port's
- *  declaration, or the compiled OakScript declaration (undefined when not
+ *  declaration, or the compiled PineScript declaration (undefined when not
  *  compiled yet or not supported by the broker). */
 export function strategyDefaults(id: string): StrategyProperties | undefined {
   if (!isStrategyId(id)) return undefined;
@@ -475,7 +477,7 @@ export function getStrategyEntry(studyId: string): IndicatorRegistryEntry | unde
         runCatalogStrategy(
           pineEngineHost,
           target,
-          { title: def.title, bars, inputs, properties },
+          { title: def.title, bars, inputs, properties, chart },
           () => getBacktestClient().run(channel, { strategy: def.key, bars, inputs, properties, chart, heikinAshi }, { magnify: magnifies(def.key, properties), live: true }),
         ),
     ),

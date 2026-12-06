@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PluginScripts } from "../../bindings";
 import { changedScripts, isPluginScriptId, pluginScriptId, scriptsById } from "../plugin-scripts";
-import { loadScript, saveCompiledMeta } from "../oakscript-store";
+import { loadScript, saveCompiledMeta } from "../script-store";
 
 const set = (scripts: PluginScripts["scripts"]): PluginScripts[] => [{ plugin: "algo", pluginName: "OpenAlgo", scripts }];
 

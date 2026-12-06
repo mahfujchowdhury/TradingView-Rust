@@ -1,7 +1,7 @@
 /** Gaussian Channel Strategy (RezzoRedPriest): N-pole Gaussian filter channel, close then reverse. */
 import { callsite, compare } from 'oakscriptjs';
 import { barcolor, color, eachBar, fill, input, nz, plot, strategy, ta, time, timestamp } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { ge, gt, le, lt } = compare;
 

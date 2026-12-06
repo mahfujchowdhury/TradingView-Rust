@@ -4,7 +4,7 @@ import { calculateTechnicalRatingsStandard } from "lightweight-charts-indicators
 import { strategy } from "oakscriptjs/script";
 import { BUILTIN_STRATEGIES } from "../builtins";
 import { provideTechnicalRatings } from "../builtins/technical-ratings";
-import { BrokerEngine, createStrategyRun, runOakScriptStrategy, type OakScriptRunOptions } from "../oakscript";
+import { BrokerEngine, createStrategyRun, runLegacyStrategy, type LegacyRunOptions } from "../legacy-script";
 import { SCRIPT_STRATEGIES } from "../scripts";
 import { DEFAULT_PROPERTIES, DEFAULT_SYMBOL, type Bar } from "../types";
 import { datasets } from "./golden";
@@ -13,7 +13,7 @@ import { liveFeed } from "./live-feed";
 provideTechnicalRatings(calculateTechnicalRatingsStandard);
 
 /** The report without its run time. */
-function comparable(out: ReturnType<typeof runOakScriptStrategy>) {
+function comparable(out: ReturnType<typeof runLegacyStrategy>) {
   return { report: out.report && { ...out.report, elapsedMs: 0 }, result: out.script.result };
 }
 
@@ -60,14 +60,14 @@ describe("createStrategyRun", () => {
         strategy.exit("XL", { from_entry: "L", profit: 200, loss: 150 });
       });
     };
-    const opts: OakScriptRunOptions = { chart: ds.chart };
+    const opts: LegacyRunOptions = { chart: ds.chart };
     const run = createStrategyRun(body, { verify: 0 });
     let resumed = 0;
     for (const feed of liveFeed(bars, 600, 30)) {
       const live = run.update(feed, opts);
       expect(live.fullRunReason).toBeNull();
       if ((live.script as { incremental?: boolean }).incremental) resumed++;
-      expect(comparable(live)).toEqual(comparable(runOakScriptStrategy(body, feed, opts)));
+      expect(comparable(live)).toEqual(comparable(runLegacyStrategy(body, feed, opts)));
     }
     expect(resumed).toBeGreaterThan(80);
   });
@@ -83,8 +83,8 @@ describe("createStrategyRun", () => {
     const run = createStrategyRun(body, { verify: 0 });
     const feeds = liveFeed(bars, 650, 10);
     feeds.forEach((feed, k) => {
-      const opts: OakScriptRunOptions = { chart: { ...ds.chart, realtime: true }, properties: k > 20 ? { slippage: 2 } : {} };
-      expect(comparable(run.update(feed, opts))).toEqual(comparable(runOakScriptStrategy(body, feed, opts)));
+      const opts: LegacyRunOptions = { chart: { ...ds.chart, realtime: true }, properties: k > 20 ? { slippage: 2 } : {} };
+      expect(comparable(run.update(feed, opts))).toEqual(comparable(runLegacyStrategy(body, feed, opts)));
     });
   });
 
@@ -92,12 +92,12 @@ describe("createStrategyRun", () => {
   // full runs' results.
   for (const s of [...BUILTIN_STRATEGIES, ...SCRIPT_STRATEGIES]) {
     it(`${s.key}: live updates equal full runs`, () => {
-      const opts: OakScriptRunOptions = { chart: ds.chart };
+      const opts: LegacyRunOptions = { chart: ds.chart };
       const run = createStrategyRun(s.body);
       for (const feed of liveFeed(bars, 640, 5)) {
         let full: ReturnType<typeof comparable> | Error;
         try {
-          full = comparable(runOakScriptStrategy(s.body, feed, opts));
+          full = comparable(runLegacyStrategy(s.body, feed, opts));
         } catch (err) {
           full = err as Error;
         }

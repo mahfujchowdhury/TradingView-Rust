@@ -1,7 +1,7 @@
 /** EMA & MA Crossover Strategy (HPotter): SMA of the previous close against its EMA, always in the market. */
 import { compare } from 'oakscriptjs';
 import { barcolor, close, color, eachBar, input, nz, plot, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

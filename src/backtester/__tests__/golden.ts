@@ -10,7 +10,7 @@ import { NEW_YORK, dailySeries, intradaySeries, pennySeries } from "./synthetic"
 export interface Dataset {
   name: string;
   bars: Bar[];
-  /** Chart context of the OakScript runs (the app's: exchange zone, regular session, tick). */
+  /** Chart context of the PineScript runs (the app's: exchange zone, regular session, tick). */
   chart: ChartContext;
   /** Symbol of the TypeScript ports (runBacktest). */
   symbol: Partial<SymbolInfo>;

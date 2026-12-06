@@ -2,7 +2,7 @@
  *  opens below it; 10 % of equity; trading stops for the day after the maximum intraday loss. */
 import { compare } from 'oakscriptjs';
 import { close, input, strategy } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

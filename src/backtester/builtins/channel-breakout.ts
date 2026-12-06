@@ -1,6 +1,6 @@
 /** Channel breakout strategy (built-in): stop entries one tick beyond the highest high / lowest low of `length` bars. */
 import { close, high, input, low, strategy, syminfo, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 function body(): void {
   strategy('Channel breakout strategy', { shorttitle: 'Channel break str', overlay: true });

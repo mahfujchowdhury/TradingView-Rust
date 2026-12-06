@@ -17,7 +17,7 @@ const LEFT_OUT = [
   /\.d\.ts$/,
 ];
 
-/** A built-in strategy (an OakScript script of src/backtester/builtins): its name and inputs are read (study-texts.ts). */
+/** A built-in strategy (an legacy JavaScript script of src/backtester/builtins): its name and inputs are read (study-texts.ts). */
 export function builtInStrategy(path: string): boolean {
   return /^src\/backtester\/builtins\/[\w-]+\.ts$/.test(path) && !path.endsWith("/index.ts");
 }

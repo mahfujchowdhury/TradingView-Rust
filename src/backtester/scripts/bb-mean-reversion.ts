@@ -1,7 +1,7 @@
 /** Bollinger Bands Mean Reversion using RSI (thechadyogi): strategy.order sized from the net profit, stacked positions. */
 import { compare } from 'oakscriptjs';
 import { close, fill, input, math, plot, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, le, lt } = compare;
 

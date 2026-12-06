@@ -7,7 +7,7 @@
  * `request.*`/timeframe metadata keeps milliseconds, never a chart point.
  */
 import type { IndicatorResult } from 'oakscriptjs';
-import type { OakCompiledMeta } from '../oakscript/engine-types';
+import type { ScriptCompiledMeta } from '../pine-editor/engine-types';
 import {
   pineBarId,
   pineCandleId,
@@ -418,7 +418,7 @@ function drawingsOf(wire: PineDrawingsWire | undefined, bars: PineBarTime[]) {
  */
 export function pineRunToIndicatorResult(
   envelope: PineRunEnvelopeWire,
-  meta: OakCompiledMeta | undefined,
+  meta: ScriptCompiledMeta | undefined,
   bars: PineBarTime[],
 ): PineMappedRun {
   const wire = envelope.result;

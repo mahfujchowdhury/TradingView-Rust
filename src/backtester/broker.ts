@@ -96,7 +96,7 @@
  * it. Trades see the level, not the price beyond it.
  *
  * Margin (margin_long / margin_short above 0, the Pine v6 default of 100;
- * rules matched on .tmp/oakscript-strategies):
+ * rules matched on .tmp/pine-editor-strategies):
  *   - a market entry is checked twice against the equity at the last script
  *     run. Its own quantity at the close it was placed on (no slippage): when
  *     it does not fit, the order only closes an opposite position. Then its

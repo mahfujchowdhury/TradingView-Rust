@@ -11,7 +11,7 @@ import { isIntradayResolution, isSecondResolution } from "../../../data/datafeed
 import { layoutSync } from "../layout-sync";
 import { utcToWall, wallTimeToUtc, type WallDate, type WallTime } from "../day-key";
 import type { GotoQuery } from "../goto-query";
-import { OAKSCRIPT_UPDATED_EVENT, scriptIdOfStudy, userIndicatorId, type OakScriptUpdatedDetail } from "../indicators/user-scripts";
+import { PINE_EDITOR_UPDATED_EVENT, scriptIdOfStudy, userIndicatorId, type ScriptUpdatedDetail } from "../indicators/user-scripts";
 import { onPluginScriptsChanged } from "../../../data/plugin-scripts";
 import { STRATEGY_UPDATED_EVENT, type StrategyUpdatedDetail } from "../indicators/strategy-entries";
 import { emitAppEvent, onAppEvent, type AppEventName, type AppEvents } from "../../../data/app-events";
@@ -291,11 +291,11 @@ export function createWindowEvents(cx: ChartCx): WindowEventsApi {
       onCleanup(onAppEvent("chart-reload-data", onReload));
     });
 
-    // OakScript indicators: the editor recompiled a script, or its async worker
+    // legacy JavaScript indicators: the editor recompiled a script, or its async worker
     // run produced a fresh result — redraw the affected study. Structural means
     // the overlay flag flipped, so the study's pane assignment must be rebuilt.
     onMount(() => {
-      const onOakScriptUpdated = (detail: OakScriptUpdatedDetail | undefined) => {
+      const onPineScriptUpdated = (detail: ScriptUpdatedDetail | undefined) => {
         if (!detail) return;
         const uid = userIndicatorId(detail.scriptId);
         // Every instance of the script on this chart (a re-added one is "#2"…).
@@ -310,7 +310,7 @@ export function createWindowEvents(cx: ChartCx): WindowEventsApi {
         });
         refreshIndicatorLegend();
       };
-      onCleanup(onAppEvent(OAKSCRIPT_UPDATED_EVENT, onOakScriptUpdated));
+      onCleanup(onAppEvent(PINE_EDITOR_UPDATED_EVENT, onPineScriptUpdated));
     });
     // A plugin's scripts came (a layout restored before the plugin connected), changed or went: their studies are
     // drawn again from the new source, or no longer drawn (the layout keeps them, as for a deleted script).

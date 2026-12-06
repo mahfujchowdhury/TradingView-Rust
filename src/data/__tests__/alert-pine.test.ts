@@ -10,8 +10,8 @@ const mocks = vi.hoisted(() => ({
   chartBars: vi.fn(),
 }));
 
-vi.mock("../oakscript-store", async (orig) => {
-  const actual = await orig<typeof import("../oakscript-store")>();
+vi.mock("../script-store", async (orig) => {
+  const actual = await orig<typeof import("../script-store")>();
   return { ...actual, loadScript: (id: string) => mocks.scripts.get(id) ?? null };
 });
 vi.mock("../../window/pine/engine", () => ({
@@ -107,7 +107,13 @@ describe("a Pine script's alert alerts", () => {
     expect(run?.given).toBe(BARS);
     expect(mocks.compile).toHaveBeenCalledTimes(1);
     expect(mocks.update).toHaveBeenCalledTimes(1);
-    expect(mocks.update).toHaveBeenCalledWith("p1", expect.any(String), BARS, { 0: 20 });
+    expect(mocks.update).toHaveBeenCalledWith(
+      "p1",
+      expect.any(String),
+      BARS,
+      { 0: 20 },
+      expect.objectContaining({ timeframe: "5" }),
+    );
 
     // The same bars: the run is read again, not made again.
     expect(studyAlertCallsNow("NASDAQ:AAPL", op, "5", "RTH", 10)?.calls).toHaveLength(1);
@@ -181,7 +187,7 @@ describe("a Pine script's alert alerts", () => {
   });
 });
 
-describe("a legacy OakScript still follows the OakScript path", () => {
+describe("a legacy JavaScript still follows the legacy JavaScript path", () => {
   it("calculates through the study adapter, not the Pine host", () => {
     legacyScript("l1");
     const calculate = vi.fn(() => ({ alertCalls: [{ time: BARS[1].time, message: "legacy", freq: "all" }] }));

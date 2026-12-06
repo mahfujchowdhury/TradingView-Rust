@@ -1,7 +1,7 @@
 /** Moving average crossover and Two moving averages crossover strategies (built-in). */
 import { compare } from 'oakscriptjs';
 import { close, eachBar, input, nz, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

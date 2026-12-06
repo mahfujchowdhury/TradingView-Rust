@@ -1,7 +1,7 @@
 /** EWO, RSI advanced Signals Strategy - Exhaustion Filter (Pridarasx): MFI, breakout barrier, reversal entries. */
 import { compare } from 'oakscriptjs';
 import { close, color, high, hl2, hlc3, input, plot, plotshape, seriesOf, strategy, ta, volume } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

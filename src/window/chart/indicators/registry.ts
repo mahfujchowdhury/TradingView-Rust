@@ -67,7 +67,7 @@ export function isLibraryIndicatorId(id: string): boolean {
 export function getIndicatorEntry(studyId: string): IndicatorRegistryEntry | undefined {
   // A study instance ("rsi#2") resolves to its type's entry.
   const id = typeIdOf(studyId);
-  // `user:<scriptId>` — OakScript indicators written in the editor panel.
+  // `user:<scriptId>` — legacy JavaScript indicators written in the editor panel.
   if (isUserIndicatorId(id)) return getUserIndicatorEntry(id);
   // `strategy:<key>` — backtester strategy ports (Strategy Tester).
   if (isStrategyId(id)) return getStrategyEntry(id);

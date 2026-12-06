@@ -82,7 +82,7 @@ type Props = {
   onShownRows?: (rows: () => ScriptRow[], columns: () => ScriptColumn[], names: () => ReadonlyMap<string, string>) => void;
 };
 
-/** The screener can run an indicator of the library or one of the user's OakScript indicators that draws something
+/** The screener can run an indicator of the library or one of the user's legacy JavaScript indicators that draws something
  *  it can read (plots, conditions, marks) and does not depend on the chart's visible range. Strategies cannot. */
 export function scriptScreenerSupports(id: string): boolean {
   const user = isUserIndicatorId(id);

@@ -306,7 +306,7 @@ The Watchlists dialog (Open list…) shows the lists under the plugin's name. A 
 
 ### `data.scripts` (plugin → app, notification)
 
-A plugin's studies and strategies, with their source (Plugin API 8): the user adds them to a chart from the Indicators dialog, where they are listed under the plugin's name. A script is OakScript (JavaScript) or Pine, as its `lang` says (Plugin API 13).
+A plugin's studies and strategies, with their source (Plugin API 8): the user adds them to a chart from the Indicators dialog, where they are listed under the plugin's name. A script is PineScript (JavaScript) or Pine, as its `lang` says (Plugin API 13).
 
 ```json
 {"scripts":[
@@ -321,9 +321,9 @@ Send the whole set once you know it (after `plugin.configure`, or once logged in
 |---|---|
 | `id` | Your id of the script: letters, digits, `.`, `_` and `-`, up to 64 characters. The same id sent again is the same script: a chart showing it runs the new source. A chart keeps the script by this id, so keep it when you change the source. |
 | `name` | Shown in the Indicators dialog and the editor (the id when left out). |
-| `lang` | `"pine"` or `"javascript"` (Plugin API 13). Left out: `"javascript"`, as for a plugin of an earlier version. A Pine script is run by the Pine engine on charts, in alerts, in the Strategy Tester and in the screener; a JavaScript one by the OakScript engine. `language` is accepted as another name for this field. |
+| `lang` | `"pine"` or `"javascript"` (Plugin API 13). Left out: `"javascript"`, as for a plugin of an earlier version. A Pine script is run by the Pine engine on charts, in alerts, in the Strategy Tester and in the screener; a JavaScript one by the legacy JavaScript engine. `language` is accepted as another name for this field. |
 | `kind` | `indicator` or `strategy`: how it goes on a chart before it was ever compiled (left out: a script whose line starts with `strategy(` is a strategy). |
-| `source` | The script, as the OakScript editor or the Pine engine takes it, up to 512 KB. Both are sent as written: the app does not change the source. |
+| `source` | The script, as the Pine editor or the Pine engine takes it, up to 512 KB. Both are sent as written: the app does not change the source. |
 
 A set holds at most 50 scripts; a script without an id or a source, or with an id already in the set, is dropped. A script whose `lang` is neither `"pine"` nor `"javascript"` is a protocol error: it is not stored, the rest of the set still reads, and the app writes `-32602 Unsupported script language "<value>": use "pine" or "javascript".` to the plugin's log. A script runs like the user's own: on charts, in alerts, in the Strategy Tester and the screener. It is read-only: the editor shows its source (Source code… on its study) and offers "Make a copy" to change a copy. Studies of a script the plugin no longer sends stay in the user's layouts and draw nothing until it is sent again. Coding agents read the scripts through `list_scripts` and `read_script`.
 

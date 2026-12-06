@@ -28,8 +28,8 @@ import { flagUrl } from "../../../data/country-flags";
 import { CHART_TYPE_ICON, isTransformType, transformBarsOf, type OHLC } from "../chart-types";
 import { ChartLegend } from "../ChartLegend";
 import { IndicatorLegend } from "../IndicatorLegend";
-import { OAKSCRIPT_OPEN_EVENT } from "../indicators/user-scripts";
-import { editorScriptOfStudy, isOpenedInEditor } from "../../oakscript/editor-state";
+import { PINE_EDITOR_OPEN_EVENT } from "../indicators/user-scripts";
+import { editorScriptOfStudy, isOpenedInEditor } from "../../pine-editor/editor-state";
 import { publishDataWindow, type DataWindowState } from "../../../data/data-window-store";
 import { type ChartCx } from "./context";
 import { buildLegend } from "./helpers";
@@ -99,7 +99,7 @@ export function createLegend(cx: ChartCx): LegendApi {
       hasSource={(id) => editorScriptOfStudy(id) !== null}
       onSource={(id) => {
         const scriptId = editorScriptOfStudy(id);
-        if (scriptId) emitAppEvent(OAKSCRIPT_OPEN_EVENT, { scriptId });
+        if (scriptId) emitAppEvent(PINE_EDITOR_OPEN_EVENT, { scriptId });
       }}
       openedInEditor={isOpenedInEditor}
       onIntervalSettings={(id) => {

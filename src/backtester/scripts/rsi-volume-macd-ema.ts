@@ -1,7 +1,7 @@
 /** RSI, Volume, MACD, EMA Combo (Ashhabx): trend + momentum + volume entries, RSI 50 cross exits. */
 import { compare } from 'oakscriptjs';
 import { close, color, input, plot, strategy, ta, volume } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

@@ -1,7 +1,7 @@
 /** Parabolic SAR strategy (built-in): a stop entry against the trend at the next bar's SAR, the other side cancelled. */
 import { compare } from 'oakscriptjs';
 import { barstate, close, high, input, low, plot, seriesOf, strategy } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

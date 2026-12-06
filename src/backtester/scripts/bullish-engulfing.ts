@@ -1,7 +1,7 @@
 /** Buy&Sell Bullish Engulfing (thequantscience): limit entry, exits when the equity crosses a target. */
 import { callsite, compare } from 'oakscriptjs';
 import { bgcolor, close, color, eachBar, input, open, plotshape, seriesOf, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { ge, gt, le, lt } = compare;
 

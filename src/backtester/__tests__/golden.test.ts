@@ -1,5 +1,5 @@
 /**
- * Regression net of the backtester: every built-in strategy, every TypeScript port and every OakScript strategy
+ * Regression net of the backtester: every built-in strategy, every TypeScript port and every legacy JavaScript strategy
  * script runs with its default inputs and properties on three synthetic series (daily, 5-minute regular session,
  * penny stock), and once more on the daily and penny series with commission and slippage set; the summary of each run (performance, trades, filled orders, or the runtime error) is compared
  * with its file snapshot in __snapshots__/golden.
@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import { calculateTechnicalRatingsStandard } from "lightweight-charts-indicators";
 import { BUILTIN_STRATEGIES } from "../builtins";
 import { provideTechnicalRatings } from "../builtins/technical-ratings";
-import { runOakScriptStrategy, type ScriptStrategy } from "../oakscript";
+import { runLegacyStrategy, type ScriptStrategy } from "../legacy-script";
 import { runBacktest } from "../run";
 import { SCRIPT_STRATEGIES } from "../scripts";
 import { STRATEGIES } from "../strategies";
@@ -30,7 +30,7 @@ function header(ds: Dataset, family: string, key: string): string[] {
 
 function runScript(s: ScriptStrategy, ds: Dataset): string[] {
   try {
-    const run = runOakScriptStrategy(s.body, ds.bars, { chart: ds.chart, properties: ds.properties });
+    const run = runLegacyStrategy(s.body, ds.bars, { chart: ds.chart, properties: ds.properties });
     if (!run.report) return ["no report (the script did not run as a strategy)"];
     return summarize(run.report);
   } catch (e) {

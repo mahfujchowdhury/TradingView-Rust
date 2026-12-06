@@ -1,5 +1,5 @@
 /*
- * The chart context studies see: the oakscriptjs ChartContext of OakScript
+ * The chart context studies see: the oakscriptjs ChartContext of PineScript
  * scripts, which is also the optional third argument of the library
  * indicators' calculate(). Chart timeframe (timeframe.period), exchange time
  * zone and session of the bars (time(tf, session), session.*, calendar,

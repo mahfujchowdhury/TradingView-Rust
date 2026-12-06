@@ -1,6 +1,6 @@
 /** MACD strategy (built-in): long when the MACD histogram crosses above 0, short when it crosses below. */
 import { close, input, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 function body(): void {
   strategy('MACD strategy', { overlay: true });

@@ -1,10 +1,10 @@
 /*
  * Script screener scan: one indicator of the Indicators dialog (a built-in, a
- * Pine script or the user's own OakScript) run over every symbol of a list,
+ * Pine script or the user's own PineScript) run over every symbol of a list,
  * read on the newest bar (./script-screen). A Pine script is compiled once
  * through the PineWASM host and run on every symbol; the compile is reused
  * while the source does not change. A legacy JavaScript script is read-only:
- * every row gets the read-only error instead of reaching the OakScript worker.
+ * every row gets the read-only error instead of reaching the legacy JavaScript worker.
  *
  * Bars and gateway load:
  *  - daily, weekly, monthly: the daily history comes from the same command
@@ -22,14 +22,14 @@
  */
 import type { Bar } from "oakscriptjs";
 import { seedSymbol } from "./symbol-name";
-import { MissingSymbolDataError } from "oakscriptjs/script";
+import { MissingSymbolDataError, type ChartContext } from "oakscriptjs/script";
 import type { IndicatorRegistryEntry } from "lightweight-charts-indicators";
 import { commands, type Candle } from "../bindings";
 import { getBars, isAdjusted } from "./datafeed";
 import { isLocalSymbol, localDailyBars } from "./local-series";
 import { symbolSessions } from "./session";
 import { screenerScan } from "./screener-api";
-import * as scripts from "./oakscript-store";
+import * as scripts from "./script-store";
 import { aggregateCandles, periodStart, type AggregatePeriod } from "../window/chart/chart-aggregate";
 import { scriptChartContext } from "../window/chart/indicators/script-chart";
 import { OtherSymbolBars } from "../window/chart/indicators/other-symbols";
@@ -39,7 +39,7 @@ import {
   isUserIndicatorId,
 } from "../window/chart/indicators/user-scripts";
 import { pineEngineHost, type PineRunResult } from "../window/pine/engine";
-import type { OakCompiledMeta } from "../window/oakscript/engine-types";
+import type { ScriptCompiledMeta } from "../window/pine-editor/engine-types";
 import { scriptBars } from "../backtester/script-data";
 import { localDay } from "./session/zone";
 import {
@@ -194,7 +194,7 @@ export async function runScriptScan(spec: ScanSpec, ev: ScanEvents): Promise<voi
 
 /** Compile a user script: Pine in the PineWASM host. A legacy JavaScript script is read-only, so its compile fails
  *  with the stable read-only code before any engine is asked to compile or run it. */
-function compileUser(baseEntry: IndicatorRegistryEntry, scriptId: string, script: scripts.OakScript): Promise<UserPlan> {
+function compileUser(baseEntry: IndicatorRegistryEntry, scriptId: string, script: scripts.PineScript): Promise<UserPlan> {
   if (scripts.scriptLanguage(script) === "pine") return compilePine(baseEntry, scriptId, script.source);
   return Promise.reject(new Error(LEGACY_JAVASCRIPT_READ_ONLY));
 }
@@ -223,7 +223,7 @@ function pineDiagnosticText(diagnostics: readonly { severity: string; message: s
 }
 
 /** The entry a Pine run is read with: the plain surface the compile just declared. */
-function pineEntry(base: IndicatorRegistryEntry, meta: OakCompiledMeta): IndicatorRegistryEntry {
+function pineEntry(base: IndicatorRegistryEntry, meta: ScriptCompiledMeta): IndicatorRegistryEntry {
   return {
     ...base,
     plotConfig: meta.plotConfig ?? [],
@@ -297,8 +297,9 @@ async function scanSymbol(
     const dense: Bar[] = recent.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume ?? 0 }) as Bar);
     const given = scriptBars(dense, context);
     const run = user
-      ? await runUserScript(spec, given, user)
+      ? await runUserScript(spec, given, user, context)
       : { entry: spec.entry, result: await runBuiltIn(spec, given, context, others, arrivals, ev) };
+
     const before = marks.size;
     const cells = readRun(run.entry, run.result, given, dense.map((b) => b.time as number), spec.inputs, marks);
     if (marks.size > before) for (const [k, t] of marks) ev.onMark(k, t);
@@ -334,9 +335,16 @@ async function runUserScript(
   spec: ScanSpec,
   given: Bar[],
   user: Promise<UserPlan>,
+  context: ChartContext,
 ): Promise<{ entry: IndicatorRegistryEntry; result: unknown }> {
   const plan = await user;
-  const out = await pineEngineHost.run(plan.scriptId, plan.source, given, structuredClone(spec.inputs));
+  const out = await pineEngineHost.run(
+    plan.scriptId,
+    plan.source,
+    given,
+    structuredClone(spec.inputs),
+    context,
+  );
   const error = pineRunError(out);
   if (error) throw new Error(error);
   return { entry: plan.entry, result: out.result };

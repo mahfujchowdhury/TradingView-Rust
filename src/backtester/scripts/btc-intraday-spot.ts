@@ -1,7 +1,7 @@
 /** BTC Intraday Advanced Spot PRO V6 (rogernina): EMA cross + RSI entries, half out at TP1, TP2, break even stop. */
 import { compare } from 'oakscriptjs';
 import { close, color, eachBar, input, plot, plotshape, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

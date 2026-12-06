@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Capability for the main window, detached chart windows, the screener window and the editor windows",
-  "windows": ["main", "chart-*", "screener", "oakscript-*"],
+  "windows": ["main", "chart-*", "screener", "pine-editor-*"],
   "permissions": [
     "core:default",
     "opener:default",

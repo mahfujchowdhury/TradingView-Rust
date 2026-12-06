@@ -3,7 +3,7 @@
  *
  * The Strategy Tester catalog keeps each strategy's id, title, inputs and
  * properties. A key with a converted source in `backtester/pine-scripts` runs
- * that source instead of the OakScript / TypeScript body: the existing Pine
+ * that source instead of the PineScript / TypeScript body: the existing Pine
  * strategy path (`pineEngineHost.backtest`, then `pineStrategyOutput` /
  * `mapPineStrategy`) produces a `BacktestOutput` in the same shape a legacy run
  * gives, so the Strategy Tester report and its views stay the same.
@@ -12,6 +12,7 @@
  * testable without a Tauri window. Compiled sources are cached per host; a
  * source that moved is compiled again.
  */
+import type { ChartContext } from "oakscriptjs/script";
 import type { Bar, StrategyProperties } from "../../backtester/types";
 import type { BacktestOutput } from "../../backtester/worker-types";
 import { pineStrategyScript } from "../../backtester/pine-scripts/lookup";
@@ -30,6 +31,9 @@ export type CatalogStrategyRun = {
   bars: Bar[];
   inputs: Record<string, unknown>;
   properties?: Partial<StrategyProperties>;
+  /** The chart the run is for (timeframe, symbol): the VM answers its
+   *  `timeframe.*`/`syminfo.*` builtins. */
+  chart?: ChartContext;
 };
 
 /** The host surface the Pine path needs (`pineEngineHost` in the window). */
@@ -41,6 +45,7 @@ export type PineCatalogHost = {
     bars: Bar[],
     inputs?: PineInputs,
     properties?: Partial<StrategyProperties>,
+    chart?: ChartContext,
   ): Promise<PineRunResult>;
 };
 
@@ -77,13 +82,15 @@ export async function runPineCatalogStrategy(
 ): Promise<BacktestOutput> {
   await ensureCompiled(host, target.key, target.source);
   const startedAt = performance.now();
-  const run = await host.backtest(target.key, target.source, req.bars, req.inputs, req.properties);
+  const run = req.chart
+    ? await host.backtest(target.key, target.source, req.bars, req.inputs, req.properties, req.chart)
+    : await host.backtest(target.key, target.source, req.bars, req.inputs, req.properties);
   return pineStrategyOutput(run, req.bars, req.title, req.properties, performance.now() - startedAt);
 }
 
 /**
  * Run a resolved catalog strategy target: its converted Pine source, or
- * `legacy()` (the existing OakScript / TypeScript body). `catalogStrategyTarget`
+ * `legacy()` (the existing PineScript / TypeScript body). `catalogStrategyTarget`
  * resolves the target from the same `PINE_SCRIPTS` list the catalog metadata
  * uses; the catalog entry keeps the same key/source for the run.
  */

@@ -1,7 +1,7 @@
 /** RSI strategy and Stochastic slow strategy (built-in): oscillator crosses out of the oversold / overbought zones. */
 import { compare } from 'oakscriptjs';
 import { close, high, input, low, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

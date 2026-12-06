@@ -1,7 +1,7 @@
 /** Bollinger Bands strategy and Bollinger Bands strategy directed (built-in): a close crossing back inside a band
  *  places a stop entry at that band, the two entries in one OCA group; the directed one allows one side only. */
 import { close, input, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 function run(direction: number | null): void {
   const length = input.int(20, 'length', { minval: 1 });

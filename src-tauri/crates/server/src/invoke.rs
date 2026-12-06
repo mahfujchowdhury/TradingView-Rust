@@ -551,7 +551,7 @@ async fn pine_run(state: &Shared, _: &HeaderMap, body: &Bytes) -> Answer {
         // Held by the blocking task, not the caller: a disconnected request
         // cannot free a slot while its run is still going.
         let _permit = permit;
-        engine.run(a.script_id.as_deref(), a.source.as_deref(), &a.bars, a.inputs)
+        engine.run_with_context(a.script_id.as_deref(), a.source.as_deref(), &a.bars, a.inputs, a.context.as_ref())
     })
     .await
     .map_err(pine_task)?;
@@ -566,7 +566,7 @@ async fn pine_run_json(state: &Shared, _: &HeaderMap, body: &Bytes) -> Answer {
     let engine = state.pine.engine.clone();
     let json = tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        engine.run_json(a.script_id.as_deref(), a.source.as_deref(), &a.bars, a.inputs)
+        engine.run_json_with_context(a.script_id.as_deref(), a.source.as_deref(), &a.bars, a.inputs, a.context.as_ref())
     })
     .await
     .map_err(pine_task)?;
@@ -581,7 +581,7 @@ async fn pine_update(state: &Shared, _: &HeaderMap, body: &Bytes) -> Answer {
     let engine = state.pine.engine.clone();
     let outcome = tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        engine.update(a.script_id.as_deref(), a.source.as_deref(), &a.bars, a.inputs)
+        engine.update_with_context(a.script_id.as_deref(), a.source.as_deref(), &a.bars, a.inputs, a.context.as_ref())
     })
     .await
     .map_err(pine_task)?;
@@ -596,7 +596,7 @@ async fn pine_update_json(state: &Shared, _: &HeaderMap, body: &Bytes) -> Answer
     let engine = state.pine.engine.clone();
     let json = tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        engine.update_json(a.script_id.as_deref(), a.source.as_deref(), &a.bars, a.inputs)
+        engine.update_json_with_context(a.script_id.as_deref(), a.source.as_deref(), &a.bars, a.inputs, a.context.as_ref())
     })
     .await
     .map_err(pine_task)?;
@@ -611,12 +611,13 @@ async fn pine_backtest(state: &Shared, _: &HeaderMap, body: &Bytes) -> Answer {
     let engine = state.pine.engine.clone();
     let outcome = tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        engine.backtest(
+        engine.backtest_with_context(
             a.script_id.as_deref(),
             a.source.as_deref(),
             &a.bars,
             a.inputs,
             a.strategy,
+            a.context.as_ref(),
         )
     })
     .await
@@ -632,12 +633,13 @@ async fn pine_backtest_json(state: &Shared, _: &HeaderMap, body: &Bytes) -> Answ
     let engine = state.pine.engine.clone();
     let json = tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        engine.backtest_json(
+        engine.backtest_json_with_context(
             a.script_id.as_deref(),
             a.source.as_deref(),
             &a.bars,
             a.inputs,
             a.strategy,
+            a.context.as_ref(),
         )
     })
     .await

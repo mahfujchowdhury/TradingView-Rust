@@ -1,7 +1,7 @@
 /** Trend Reversal Alerts Strategy [4H/3M] (sequentialvision): candle body ratio, long only. */
 import { compare } from 'oakscriptjs';
 import { close, eachBar, input, plot, strategy } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

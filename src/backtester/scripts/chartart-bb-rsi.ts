@@ -2,7 +2,7 @@
  *  and RSI crosses 50 on the same bar; each entry reverses the other (Pine v2 source, its defaults: 100,000, 1 contract
  *  per order, no margin). The community's Backtests post of it opens here. */
 import { close, input, plot, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 function body(): void {
   strategy('Bollinger + RSI, Double Strategy (by ChartArt) v1.1', {

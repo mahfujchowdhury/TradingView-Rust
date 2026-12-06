@@ -1,7 +1,7 @@
 /** UT Bot v2 (QuantNomad): ATR trailing stop, reversal entries. */
 import { compare } from 'oakscriptjs';
 import { barcolor, barstate, color, eachBar, input, nz, plot, plotshape, strategy, ta, time, timestamp } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

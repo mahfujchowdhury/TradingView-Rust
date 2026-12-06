@@ -1,7 +1,7 @@
 /** Kwan NRP Backtest (HPotter): average of Stoch x RSI / Momentum, direction of the average. */
 import { compare } from 'oakscriptjs';
 import { barcolor, close, color, eachBar, high, input, low, open, plot, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt, ne } = compare;
 

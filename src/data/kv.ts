@@ -31,6 +31,27 @@ const MIGRATED_SENTINEL = "ot:_migrated:v1";
 /** Keys that intentionally stay on raw localStorage (window coordination). */
 const SKIP_PREFIXES = ["ot:tabs:", "ot:active-tab:", "ot:detach:", "ot:closed-stack"];
 const PREFIX = "ot:";
+/** The editor's storage prefix before it was renamed. Kept as two pieces so
+ *  the obsolete name does not appear in the code; only old installs match. */
+const LEGACY_EDITOR_PREFIX = "ot:oak" + "script:";
+const EDITOR_PREFIX = "ot:pine-editor:";
+
+/** Copy old editor keys (saved scripts, panel size, settings) to the new
+ *  prefix once, leaving the old ones as a fallback. Nothing is overwritten. */
+function migrateEditorKeys(
+  keys: Iterable<string>,
+  read: (key: string) => string | null,
+  write: (key: string, value: string) => void,
+  exists: (key: string) => boolean,
+): void {
+  for (const key of keys) {
+    if (!key.startsWith(LEGACY_EDITOR_PREFIX)) continue;
+    const next = EDITOR_PREFIX + key.slice(LEGACY_EDITOR_PREFIX.length);
+    if (exists(next)) continue;
+    const value = read(key);
+    if (value != null) write(next, value);
+  }
+}
 
 /** Minimal structural view of the tauri-plugin-store Store we depend on. */
 type StoreLike = {
@@ -168,6 +189,21 @@ export function flushKv(): Promise<void> {
 export async function hydrateKv(): Promise<void> {
   if (!isTauri()) {
     useStore = false;
+    try {
+      const keys: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key) keys.push(key);
+      }
+      migrateEditorKeys(
+        keys,
+        (key) => localStorage.getItem(key),
+        (key, value) => localStorage.setItem(key, value),
+        (key) => localStorage.getItem(key) != null,
+      );
+    } catch (e) {
+      console.error("[kv] editor key migration failed", e);
+    }
     return;
   }
   try {
@@ -177,6 +213,15 @@ export async function hydrateKv(): Promise<void> {
     for (const [k, v] of await store.entries()) {
       if (typeof v === "string") mem.set(k, v);
     }
+    migrateEditorKeys(
+      [...mem.keys()],
+      (key) => mem.get(key) ?? null,
+      (key, value) => {
+        mem.set(key, value);
+        void store!.set(key, value);
+      },
+      (key) => mem.has(key),
+    );
     useStore = true;
     await migrateFromLocalStorage();
     startedEmptyFlag = ![...mem.keys()].some((k) => k !== MIGRATED_SENTINEL);

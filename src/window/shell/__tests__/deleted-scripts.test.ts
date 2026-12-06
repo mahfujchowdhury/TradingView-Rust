@@ -16,7 +16,7 @@ vi.mock("../../../components/Dialogs", () => ({ showConfirm: vi.fn() }));
 const { createUndoHistory } = await import("../undo-history");
 const { createChartEdits } = await import("../chart-edits");
 const { chartsShowingScript, reviveStudies } = await import("../tabs");
-const { createScript, deleteScript, onScriptDeleted } = await import("../../../data/oakscript-store");
+const { createScript, deleteScript, onScriptDeleted } = await import("../../../data/script-store");
 
 const chart = (indicators: string[], settings?: PaneChart["indicatorSettings"]) =>
   ({ symbol: "NASDAQ:AAPL", interval: "1D", indicators, indicatorSettings: settings }) as unknown as PaneChart;

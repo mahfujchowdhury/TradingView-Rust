@@ -1,20 +1,20 @@
 /*
  * Data plugins' scripts (#402, `data.scripts` in plugins/PROTOCOL.md): scripts a plugin ships with their source,
- * written in OakScript (JavaScript) or Pine (`lang`). Each one is the script `plugin:<plugin>:<id>`, which the script
- * store (oakscript-store loadScript) hands to the charts, alerts, the Strategy Tester and the screener as it does the
+ * written in PineScript (JavaScript) or Pine (`lang`). Each one is the script `plugin:<plugin>:<id>`, which the script
+ * store (script-store loadScript) hands to the charts, alerts, the Strategy Tester and the screener as it does the
  * user's own scripts. It is read-only: the editor shows it as it does a built-in, with "Make a copy". The Indicators
  * dialog lists them under the plugin's name. The app keeps them while the plugin reconnects; they go when it stops
  * serving data, and a chart showing one then draws nothing, as for a deleted script.
  */
 import { createSignal } from "solid-js";
 import { commands, events, type PluginScripts } from "../bindings";
-import type { OakScriptLanguage } from "./oakscript-store";
-import type { OakCompiledMeta } from "../window/oakscript/engine-types";
+import type { ScriptLanguage } from "./script-store";
+import type { ScriptCompiledMeta } from "../window/pine-editor/engine-types";
 
 export const PLUGIN_SCRIPT_PREFIX = "plugin:";
 
 /** The language a plugin script is written in: neither is missing, which means legacy JavaScript. */
-export type PluginScriptLanguage = OakScriptLanguage;
+export type PluginScriptLanguage = ScriptLanguage;
 
 /** A `data.scripts` entry as the app reads it: `lang` is the protocol's, `language` the same field under the name the
  *  stored script uses (accepted for a plugin that sends it that way). */
@@ -48,7 +48,7 @@ export type PluginScriptItem = {
   id: string;
   name: string;
   source: string;
-  /** What the source is written in: Pine scripts go to the Pine host, JavaScript ones to the OakScript engine. */
+  /** What the source is written in: Pine scripts go to the Pine host, JavaScript ones to the legacy JavaScript engine. */
   language: PluginScriptLanguage;
   kind: "indicator" | "strategy";
   plugin: string;
@@ -64,7 +64,7 @@ export function pluginScriptSets(): PluginScripts[] {
 
 let byId = new Map<string, PluginScriptItem>();
 /** The meta of each script's last compile, with the source it was compiled from. */
-const metas = new Map<string, { source: string; meta: OakCompiledMeta }>();
+const metas = new Map<string, { source: string; meta: ScriptCompiledMeta }>();
 const listeners: ((ids: Set<string>) => void)[] = [];
 
 /** A script declares itself a strategy when the plugin doesn't say: `strategy(` opens a line. */
@@ -132,12 +132,12 @@ export function pluginScriptList(): PluginScriptItem[] {
 }
 
 /** The meta of the script's last compile, while its source is the same. */
-export function pluginScriptMeta(id: string): OakCompiledMeta | undefined {
+export function pluginScriptMeta(id: string): ScriptCompiledMeta | undefined {
   const m = metas.get(id);
   return m && m.source === byId.get(id)?.source ? m.meta : undefined;
 }
 
-export function setPluginScriptMeta(id: string, meta: OakCompiledMeta): void {
+export function setPluginScriptMeta(id: string, meta: ScriptCompiledMeta): void {
   const s = byId.get(id);
   if (!s) return;
   const first = !pluginScriptMeta(id);

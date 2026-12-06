@@ -1,7 +1,7 @@
 /** Pivot Points Strategy (llbot): limit entries at the support / resistance levels, exits at the pivot. */
 import { compare } from 'oakscriptjs';
 import { close, color, eachBar, input, plot, seriesOf, strategy, timeframe } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt, ne } = compare;
 

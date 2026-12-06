@@ -17,7 +17,7 @@ quotas, the legacy policy, how the engine is tested, and the known gaps.
 | Command lists | `src-tauri/src/lib.rs`, `src-tauri/crates/core/src/commands.rs` | `specta_builder()` for bindings, `SERVED` for the web seam. |
 | Web routes | `src-tauri/crates/server/src/invoke.rs` | `POST /api/invoke/<command>`, plus the web Pine quotas. |
 | Window host | `src/window/pine/engine.ts` | Calls the commands, keeps dataset uploads and the last compiled surface, and turns failures into diagnostics. |
-| Compile mapping | `src/window/pine/meta.ts` | Pine declarations to `OakCompiledMeta`. |
+| Compile mapping | `src/window/pine/meta.ts` | Pine declarations to `ScriptCompiledMeta`. |
 | Run mapping | `src/window/pine/result.ts` | Pine run lanes to `IndicatorResult`. |
 | Strategy mapping | `src/window/pine/strategy.ts`, `src/backtester/pine-report.ts` | Pine strategy output to the Strategy Tester's `BacktestOutput` and `BacktestReport`. |
 | Wire shapes | `src/window/pine/pine-wire.ts` | The subset of PineWASM output the frontend reads. |
@@ -105,7 +105,7 @@ Compile output is mapped in `src/window/pine/meta.ts`:
   `fill-<slot>`, `visual-<slot>`, `candle-<base>` and `bar-<base>`.
 - Plot titles, styles, colours, line width and display flags are translated to the renderer's vocabulary.
 - Strategy properties keep the snake_case `ScriptStrategyProperties` spelling the Strategy Tester already reads.
-- The result is an `OakCompiledMeta`, persisted by the existing script store; the chart contract does not change.
+- The result is an `ScriptCompiledMeta`, persisted by the existing script store; the chart contract does not change.
 
 Run output is mapped in `src/window/pine/result.ts`:
 
@@ -151,14 +151,14 @@ and memory budgets and applies no web quotas.
 
 ## Legacy policy
 
-Legacy OakScript JavaScript is archived read-only: it can be shown and exported, but it is not the language of new
-or edited scripts and is never converted to Pine silently. The OakScript worker, editor engine, profiler, transforms
+Legacy JavaScript is archived read-only: it can be shown and exported, but it is not the language of new
+or edited scripts and is never converted to Pine silently. The legacy JavaScript worker, editor engine, profiler, transforms
 and strategy request plumbing are removed. A legacy script opens in the editor read-only with a migration banner
 that exports it; no app path executes it. The archived JavaScript strategy bodies remain only in the Vitest golden
 tests as the numeric oracle, and are not part of the app bundle.
 
 `oakscriptjs` remains in the dependency tree only because `lightweight-charts-indicators` imports it; the built-in
-indicator library is JavaScript and keeps its study worker. `npm run check:oakscript` runs in CI and fails if
+indicator library is JavaScript and keeps its study worker. `npm run check:pine-editor` runs in CI and fails if
 `oakscriptjs` is removed while the library still needs it. Plugin scripts declare their language (`lang`, Plugin
 API 13 in `plugins/PROTOCOL.md`): `"pine"` runs on this engine, and `"javascript"` is the legacy read-only path. No
 new plugin or user-script surface should be added on the JavaScript engine.

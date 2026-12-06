@@ -1,4 +1,4 @@
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 import { bbMeanReversion } from './bb-mean-reversion';
 import { bitcoinSuperflip } from './bitcoin-superflip';
 import { bullishEngulfing } from './bullish-engulfing';
@@ -27,8 +27,8 @@ import { auroraKama } from './aurora-kama';
 import { hmaCrossoverAtr } from './hma-crossover-atr';
 import { chartartBbRsi } from './chartart-bb-rsi';
 
-/** Strategies written as OakScript scripts (Pine v6 sources), validated against the reference app
- *  (.tmp/oakscript-strategies). */
+/** Strategies written as legacy JavaScript scripts (Pine v6 sources), validated against the reference app
+ *  (.tmp/pine-editor-strategies). */
 export const SCRIPT_STRATEGIES: ScriptStrategy[] = [
   utBotV2,
   ewoRsi,

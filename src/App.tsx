@@ -47,8 +47,8 @@ import { initShellBus } from "./window/shell/shell-bus";
 import { currentWindowLabel, initWindowStorageCleanup, isTauri, openScreenerWindow, toggleFullscreen } from "./window/shell/window-bridge";
 import { RightRail } from "./window/right-rail/RightRail";
 import { BottomBar } from "./window/bottom-bar/BottomBar";
-import { OakScriptPanel } from "./window/oakscript/OakScriptPanel";
-import { createEditorPlacements } from "./window/oakscript/editor-placements";
+import { PineEditorPanel } from "./window/pine-editor/PineEditorPanel";
+import { createEditorPlacements } from "./window/pine-editor/editor-placements";
 import { StrategyTesterPanel } from "./window/strategy-tester/StrategyTesterPanel";
 import { intervalSeconds } from "./window/strategy-tester/equity-data";
 import { PROPERTIES_INPUT, isStrategyId } from "./window/chart/indicators/strategy-entries";
@@ -71,8 +71,8 @@ import { warnListFull } from "./window/right-rail/watchlist/list-full";
 import { startLocalFolderSync } from "./data/local-folders";
 import { installDialogDrag } from "./components/dialog-drag";
 import { buildFavoriteIndicatorsMenu } from "./data/indicator-favorites";
-import { OAKSCRIPT_OPEN_EVENT } from "./window/chart/indicators/user-scripts";
-import * as oakScripts from "./data/oakscript-store";
+import { PINE_EDITOR_OPEN_EVENT } from "./window/chart/indicators/user-scripts";
+import * as scriptStore from "./data/script-store";
 import { APPLY_TEMPLATE_PREFIX, buildIndicatorTemplatesMenu, SAVE_TEMPLATE_ROW_ID } from "./data/indicator-template-store";
 import { buildSaveLoadMenu, layoutAutosave } from "./data/layout-store";
 import { emitAppEvent, onAppEvent, type AppEvents } from "./data/app-events";
@@ -160,7 +160,7 @@ import {
   indicatorsDialogOpen,
   indicatorsParent,
   intervalDialog,
-  oakPanelOpen,
+  pineEditorOpen,
   onRailTabSelect,
   openMenu,
   openMenuAt,
@@ -172,7 +172,7 @@ import {
   setIndicatorsDialogOpen,
   setIndicatorsParent,
   setIntervalDialog,
-  setOakPanelOpen,
+  setPineEditorOpen,
   setSettingsDialogOpen,
   setSettingsDialogTab,
   setActiveRailTab,
@@ -456,8 +456,8 @@ function App() {
     moveDrawingToDisplayIndex,
   } = drawingStore;
   const chartEdits = createChartEdits(appTabs, undo, drawingStore);
-  // The OakScript editor in a tab or in a window of its own (#325).
-  const editorPlacements = createEditorPlacements({ tabs: appTabs, edits: chartEdits, editorOpen: oakPanelOpen, setEditorOpen: setOakPanelOpen });
+  // The Pine editor in a tab or in a window of its own (#325).
+  const editorPlacements = createEditorPlacements({ tabs: appTabs, edits: chartEdits, editorOpen: pineEditorOpen, setEditorOpen: setPineEditorOpen });
   // Settings > About > Copy diagnostic info and the get_diagnostics agent tool read the tabs and drawings.
   setDiagnosticsHost({ tabs: appTabs, drawings: drawingStore });
   const {
@@ -540,11 +540,11 @@ function App() {
   // Legend "Source code": the script becomes the editor's current one and the
   // panel opens (an open panel switches to it itself).
   onCleanup(
-    onAppEvent(OAKSCRIPT_OPEN_EVENT, (d) => {
+    onAppEvent(PINE_EDITOR_OPEN_EVENT, (d) => {
       const id = d?.scriptId;
       if (!id) return;
-      oakScripts.setCurrentScriptId(id);
-      if (!oakPanelOpen()) setOakPanelOpen(true);
+      scriptStore.setCurrentScriptId(id);
+      if (!pineEditorOpen()) setPineEditorOpen(true);
     }),
   );
 
@@ -1130,13 +1130,13 @@ function App() {
               )}
             </For>
           </div>
-          <Show when={oakPanelOpen()}>
-            <OakScriptPanel
+          <Show when={pineEditorOpen()}>
+            <PineEditorPanel
               theme={theme()}
               indicators={indicators()}
               onToggleIndicator={toggleScriptOnChart}
               onAddIndicator={addIndicator}
-              onClose={() => setOakPanelOpen(false)}
+              onClose={() => setPineEditorOpen(false)}
               onOpenEditor={(where) => where !== "in-place" && editorPlacements.openOut(where)}
             />
           </Show>

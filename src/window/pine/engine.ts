@@ -3,19 +3,21 @@
  * their result as a JSON string (`pine_compile_json` and the run variants) or a
  * typed value (`pine_diagnostics`); this module parses those, keeps the last
  * compiled surface of each script, and maps the wire shapes to the
- * `OakCompiledMeta` / `IndicatorResult` the chart already consumes.
+ * `ScriptCompiledMeta` / `IndicatorResult` the chart already consumes.
  *
  * Failures are data here: a command error or a malformed JSON reply becomes a
  * diagnostic instead of a rejected promise, so the editor/legend can show it.
  */
+import type { ChartContext } from 'oakscriptjs/script';
 import { commands } from '../../bindings';
 import type { StrategyProperties } from '../../backtester/types';
-import type { OakBar, OakCompiledMeta } from '../oakscript/engine-types';
+import type { ScriptBar, ScriptCompiledMeta } from '../pine-editor/engine-types';
 import { pineMetaToOakMeta } from './meta';
 import { pineRunToIndicatorResult, type PineMappedRun } from './result';
 import type { PineCompileWire, PineDiagnosticWire, PineRunEnvelopeWire } from './pine-wire';
+import { pineContextKey, pineContextOf, type PineContext } from './context';
 
-export type PineBar = OakBar;
+export type PineBar = ScriptBar;
 
 /** The command's `PineBar`: `volume` is required on the wire, so a chart bar
  *  without volume reaches the engine as zero. */
@@ -46,7 +48,7 @@ function fnv1a(text: string): string {
  * sampled OHLC. The same series always uploads once, and a changed series gets
  * a new key, so the Rust side never runs over stale bars.
  */
-export function pineDatasetKey(bars: PineBar[]): string {
+export function pineDatasetKey(bars: PineBar[], chart?: ChartContext): string {
   const count = bars.length;
   if (count === 0) return "empty";
   const first = bars[0];
@@ -57,7 +59,8 @@ export function pineDatasetKey(bars: PineBar[]): string {
     const bar = bars[i];
     samples.push(`${bar.time},${bar.open},${bar.high},${bar.low},${bar.close},${bar.volume ?? 0}`);
   }
-  return `${count}:${first.time}:${last.time}:${last.close}:${last.volume ?? 0}:${fnv1a(samples.join(";"))}`;
+  const context = pineContextKey(pineContextOf(chart));
+  return `${count}:${first.time}:${last.time}:${last.close}:${last.volume ?? 0}:${fnv1a(samples.join(";"))}${context ? `:${context}` : ""}`;
 }
 
 function barIdentity(bar: PineBar): string {
@@ -81,9 +84,10 @@ function sameBar(left: PineBar | undefined, right: PineBar | undefined): boolean
 
 /** A stable identity for one bar series as it grows: the first bar stays the
  *  same while updates append, so its key names the same chart stream. */
-export function pineDatasetStreamKey(bars: PineBar[]): string {
+export function pineDatasetStreamKey(bars: PineBar[], chart?: ChartContext): string {
   const first = bars[0];
-  return first ? `${first.time}:${fnv1a(barIdentity(first))}` : "empty";
+  const context = pineContextKey(pineContextOf(chart));
+  return first ? `${first.time}:${fnv1a(barIdentity(first))}${context ? `:${context}` : ""}` : "empty";
 }
 
 /** The identity of one live session. The source and inputs are part of it in
@@ -93,8 +97,9 @@ export function pineSessionKey(
   source: string | null,
   inputs: PineInputOverride[],
   bars: PineBar[] = [],
+  chart?: ChartContext,
 ): string {
-  return JSON.stringify([scriptId, source, inputs, pineDatasetStreamKey(bars)]);
+  return JSON.stringify([scriptId, source, inputs, pineDatasetStreamKey(bars, chart)]);
 }
 
 function extendsBars(stored: PineBar[], bars: PineBar[]): boolean {
@@ -194,7 +199,7 @@ export type PineDiagnostic = {
 
 export type PineCompileResult = {
   success: boolean;
-  meta: OakCompiledMeta | undefined;
+  meta: ScriptCompiledMeta | undefined;
   diagnostics: PineDiagnosticWire[];
 };
 
@@ -213,7 +218,8 @@ type RawScriptCommand = (
   source: string | null,
   bars: PineCommandBar[],
   inputs: PineInputOverride[],
-  strategy?: PineStrategyOverrides,
+  strategyOrContext?: PineStrategyOverrides | PineContext,
+  context?: PineContext,
 ) => Promise<CommandResult<string>>;
 
 type DatasetScriptCommand = (
@@ -224,7 +230,7 @@ type DatasetScriptCommand = (
   strategy?: PineStrategyOverrides,
 ) => Promise<CommandResult<string>>;
 
-type DatasetPutCommand = (datasetId: string, bars: PineCommandBar[]) => Promise<CommandResult<unknown>>;
+type DatasetPutCommand = (datasetId: string, bars: PineCommandBar[], context?: PineContext) => Promise<CommandResult<unknown>>;
 
 type SessionOpenCommand = (
   datasetId: string,
@@ -438,7 +444,7 @@ export function pineInputOverrides(values: Record<string, unknown>, inputConfig:
   return overrides;
 }
 
-function failedRun(error: string | undefined, meta: OakCompiledMeta | undefined, bars: PineBar[], text?: string): PineRunResult {
+function failedRun(error: string | undefined, meta: ScriptCompiledMeta | undefined, bars: PineBar[], text?: string): PineRunResult {
   const envelope: PineRunEnvelopeWire = {
     fullRunReason: null,
     result: {
@@ -461,7 +467,7 @@ type PineSessionState = {
 };
 
 export class PineEngineHost {
-  private compiled = new Map<string, OakCompiledMeta>();
+  private compiled = new Map<string, ScriptCompiledMeta>();
   private datasets = new Set<string>();
   private uploads = new Map<string, Promise<boolean>>();
   private sessions = new Map<string, PineSessionState>();
@@ -494,14 +500,26 @@ export class PineEngineHost {
     return { success: wire.success, meta, diagnostics: wire.diagnostics };
   }
 
-  run(scriptId: string | null, source: string | null, bars: PineBar[], inputs: PineInputs = []): Promise<PineRunResult> {
+  run(
+    scriptId: string | null,
+    source: string | null,
+    bars: PineBar[],
+    inputs: PineInputs = [],
+    chart?: ChartContext,
+  ): Promise<PineRunResult> {
     const overrides = this.overridesFor(scriptId, inputs);
-    return this.executeScript('run', scriptId, source, bars, overrides);
+    return this.executeScript('run', scriptId, source, bars, overrides, undefined, chart);
   }
 
-  update(scriptId: string | null, source: string | null, bars: PineBar[], inputs: PineInputs = []): Promise<PineRunResult> {
+  update(
+    scriptId: string | null,
+    source: string | null,
+    bars: PineBar[],
+    inputs: PineInputs = [],
+    chart?: ChartContext,
+  ): Promise<PineRunResult> {
     const overrides = this.overridesFor(scriptId, inputs);
-    return this.executeIncremental(scriptId, source, bars, overrides);
+    return this.executeIncremental(scriptId, source, bars, overrides, chart);
   }
 
   /** Close every live session; exposed for tests and for a window that drops
@@ -518,9 +536,18 @@ export class PineEngineHost {
     bars: PineBar[],
     inputs: PineInputs = [],
     properties?: Partial<StrategyProperties>,
+    chart?: ChartContext,
   ): Promise<PineRunResult> {
     const overrides = this.overridesFor(scriptId, inputs);
-    return this.executeScript('backtest', scriptId, source, bars, overrides, pineStrategyOverrides(properties));
+    return this.executeScript(
+      'backtest',
+      scriptId,
+      source,
+      bars,
+      overrides,
+      pineStrategyOverrides(properties),
+      chart,
+    );
   }
 
   async cancel(runId: string): Promise<boolean> {
@@ -555,14 +582,16 @@ export class PineEngineHost {
     bars: PineBar[],
     overrides: PineInputOverride[],
     strategy?: PineStrategyOverrides,
+    chart?: ChartContext,
   ): Promise<PineRunResult> {
     const table = pineCommands();
     const put = table.pineDatasetPut;
     const datasetCommand = datasetCommandFor(table, kind);
     const rawCommand = rawCommandFor(table, kind);
+    const context = pineContextOf(chart);
     if (put && datasetCommand) {
-      const datasetId = pineDatasetKey(bars);
-      if (await this.ensureDataset(datasetId, bars, put)) {
+      const datasetId = pineDatasetKey(bars, chart);
+      if (await this.ensureDataset(datasetId, bars, put, context)) {
         return this.execute(
           () =>
             strategy === undefined
@@ -574,10 +603,18 @@ export class PineEngineHost {
       }
     }
     return this.execute(
-      () =>
-        strategy === undefined
-          ? rawCommand(scriptId, source, commandBars(bars), overrides)
-          : rawCommand(scriptId, source, commandBars(bars), overrides, strategy),
+      () => {
+        const call = commandBars(bars);
+        if (kind === 'backtest') {
+          if (context) return rawCommand(scriptId, source, call, overrides, strategy, context);
+          return strategy === undefined
+            ? rawCommand(scriptId, source, call, overrides)
+            : rawCommand(scriptId, source, call, overrides, strategy);
+        }
+        return context
+          ? rawCommand(scriptId, source, call, overrides, context)
+          : rawCommand(scriptId, source, call, overrides);
+      },
       scriptId,
       bars,
     );
@@ -592,17 +629,18 @@ export class PineEngineHost {
     source: string | null,
     bars: PineBar[],
     overrides: PineInputOverride[],
+    chart?: ChartContext,
   ): Promise<PineRunResult> {
     const table = pineCommands();
     const open = table.pineSessionOpen;
     const advance = table.pineSessionAdvance;
-    const fullRun = () => this.executeScript('update', scriptId, source, bars, overrides);
+    const fullRun = () => this.executeScript('update', scriptId, source, bars, overrides, undefined, chart);
     if (!open || !advance || scriptId === null || source === null) return fullRun();
 
     const id = scriptId;
     const script = source;
-    const key = pineSessionKey(id, script, overrides, bars);
-    const streamKey = pineDatasetStreamKey(bars);
+    const key = pineSessionKey(id, script, overrides, bars, chart);
+    const streamKey = pineDatasetStreamKey(bars, chart);
     let state = this.sessions.get(key);
     let resetReason: string | null = null;
     if (state && (state.streamKey !== streamKey || !extendsBars(state.bars, bars))) {
@@ -640,8 +678,8 @@ export class PineEngineHost {
     }
 
     const put = table.pineDatasetPut;
-    const datasetId = pineDatasetKey(bars);
-    if (!put || !(await this.ensureDataset(datasetId, bars, put))) return fullRun();
+    const datasetId = pineDatasetKey(bars, chart);
+    if (!put || !(await this.ensureDataset(datasetId, bars, put, pineContextOf(chart)))) return fullRun();
 
     // The local map keeps the full key (source and inputs included); the id the
     // engine sees is compact, and the sequence makes two opens distinct even if
@@ -693,11 +731,18 @@ export class PineEngineHost {
 
   /** Upload the series for `datasetId` once, even when several runs ask at the
    *  same time; a failed upload is retried by the next run. */
-  private async ensureDataset(datasetId: string, bars: PineBar[], put: DatasetPutCommand): Promise<boolean> {
+  private async ensureDataset(
+    datasetId: string,
+    bars: PineBar[],
+    put: DatasetPutCommand,
+    context: PineContext | undefined,
+  ): Promise<boolean> {
     if (this.datasets.has(datasetId)) return true;
     const pending = this.uploads.get(datasetId);
     if (pending) return pending;
-    const upload = commandStatus(() => put(datasetId, commandBars(bars)))
+    const upload = commandStatus(() =>
+      context ? put(datasetId, commandBars(bars), context) : put(datasetId, commandBars(bars)),
+    )
       .then((error) => {
         const stored = error === undefined;
         if (stored) this.datasets.add(datasetId);

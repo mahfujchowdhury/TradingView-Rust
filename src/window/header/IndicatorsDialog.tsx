@@ -43,7 +43,7 @@ import {
   toggleFavoriteIndicator,
 } from "../../data/indicator-favorites";
 import { getIndicatorEntry, indicatorName } from "../../window/chart/indicators/registry";
-import { listScripts, loadScript } from "../../data/oakscript-store";
+import { listScripts, loadScript } from "../../data/script-store";
 import { isPluginStrategy, pluginScriptList, pluginScriptSets } from "../../data/plugin-scripts";
 import { userIndicatorId } from "../../window/chart/indicators/user-scripts";
 import { isStrategyId, strategyRows, userStrategyId } from "../../window/chart/indicators/strategy-entries";
@@ -256,7 +256,7 @@ export function IndicatorsDialog(props: Props) {
         })),
       };
     }
-    // My scripts: the user's OakScript scripts (a strategy() script goes on
+    // My scripts: the user's legacy JavaScript scripts (a strategy() script goes on
     // the chart as a strategy, like the editor's Add to chart).
     if (tab === "my-scripts") {
       const mine: IndicatorRow[] = listScripts().map((m) => {

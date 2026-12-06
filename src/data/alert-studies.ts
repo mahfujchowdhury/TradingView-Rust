@@ -5,7 +5,7 @@
  * the bars they are computed from (the chart's when a chart shows them, else
  * fetched here once a minute); the series the replay of the missed bars reads.
  * A Pine script is compiled and run on the PineWASM host (see the Pine section
- * below); a legacy JavaScript script keeps the OakScript study path.
+ * below); a legacy JavaScript script keeps the PineScript study path.
  */
 import { seedSymbol } from "./symbol-name";
 import { getBars, isSupportedResolution } from "./datafeed";
@@ -28,10 +28,10 @@ import { outputByKey, outputSeries, outputValue } from "./alert-outputs";
 import { barBucket, DEFAULT_SESSION, engineRules, resolutionMs } from "./alert-bars";
 import { isDailyInterval } from "./interval";
 import { serverNow } from "./server-clock";
-import { loadScript, scriptLanguage } from "./oakscript-store";
+import { loadScript, scriptLanguage } from "./script-store";
 import { scriptIdOfStudy } from "../window/chart/indicators/script-studies";
 import { pineEngineHost, type PineBar, type PineRunResult } from "../window/pine/engine";
-import type { OakCompiledMeta } from "../window/oakscript/engine-types";
+import type { ScriptCompiledMeta } from "../window/pine-editor/engine-types";
 
 /** Chart id the strategy runs of the alerts report under (the Strategy Tester shows charts' runs only). */
 export const ALERTS_CHART = "alerts";
@@ -311,15 +311,15 @@ const callsCache = new Map<string, { sig: string; at: number; value: AlertCallsR
 export type PineScript = { id: string; source: string };
 export type PineAlertRun = { out: PineRunResult; bars: PineBar[] };
 
-type PineCompiled = { source: string; meta: OakCompiledMeta | null };
+type PineCompiled = { source: string; meta: ScriptCompiledMeta | null };
 const pineCompiled = new Map<string, PineCompiled>();
-const pineCompileJobs = new Map<string, Promise<OakCompiledMeta | null>>();
+const pineCompileJobs = new Map<string, Promise<ScriptCompiledMeta | null>>();
 const pineRuns = new Map<string, { sig: string; at: number; value: PineAlertRun | null }>();
 const pineRunning = new Set<string>();
 const pineCallsRuns = new Map<string, { result: unknown; value: AlertCallsRun }>();
 
 /** The Pine script an indicator operand reads, or null for another study (a legacy JavaScript script follows the
- *  OakScript path). */
+ *  legacy JavaScript path). */
 export function pineScriptOf(op: { indicatorId: string }): PineScript | null {
   const id = scriptIdOfStudy(op.indicatorId);
   if (id === null) return null;
@@ -330,7 +330,7 @@ export function pineScriptOf(op: { indicatorId: string }): PineScript | null {
 
 /** Compile the script once per script id and source; a failed compile is kept with its source (and its diagnostics were
  *  logged) so the next read does not compile it again. */
-function compilePine(script: PineScript): Promise<OakCompiledMeta | null> {
+function compilePine(script: PineScript): Promise<ScriptCompiledMeta | null> {
   const cached = pineCompiled.get(script.id);
   if (cached && cached.source === script.source) return Promise.resolve(cached.meta);
   const jobKey = `${script.id}\n${script.source}`;
@@ -385,15 +385,25 @@ function pineSig(script: PineScript, bars: ChartBar[]): string {
 }
 
 /** One Pine run on the given bars (compile first when needed); null when it did not compile or the run failed. */
-async function pineRun(script: PineScript, lane: "update" | "backtest", bars: ChartBar[], inputs: Record<string, unknown>): Promise<PineAlertRun | null> {
+async function pineRun(
+  script: PineScript,
+  lane: "update" | "backtest",
+  bars: ChartBar[],
+  inputs: Record<string, unknown>,
+  chart?: ChartContext,
+): Promise<PineAlertRun | null> {
   const meta = await compilePine(script);
   if (!meta) return null;
   const dense = densePineBars(bars);
   try {
     const out =
       lane === "backtest"
-        ? await pineEngineHost.backtest(script.id, script.source, dense, inputs)
-        : await pineEngineHost.update(script.id, script.source, dense, inputs);
+        ? chart
+          ? await pineEngineHost.backtest(script.id, script.source, dense, inputs, undefined, chart)
+          : await pineEngineHost.backtest(script.id, script.source, dense, inputs)
+        : chart
+          ? await pineEngineHost.update(script.id, script.source, dense, inputs, chart)
+          : await pineEngineHost.update(script.id, script.source, dense, inputs);
     return { out, bars: dense };
   } catch (e) {
     console.warn(`[alerts] pine run failed for ${script.id}`, e);
@@ -409,6 +419,7 @@ export function pineRunNow(
   sig: string,
   bars: ChartBar[],
   inputs: Record<string, unknown>,
+  chart?: ChartContext,
 ): PineAlertRun | null {
   const now = Date.now();
   const hit = pineRuns.get(key);
@@ -417,7 +428,7 @@ export function pineRunNow(
   if (hit && (hit.sig === sig || (hit.value === null && now - hit.at < INDICATOR_COMPUTE_MS))) return hit.value;
   if (!pineRunning.has(key)) {
     pineRunning.add(key);
-    void pineRun(script, lane, bars, inputs).then(
+    void pineRun(script, lane, bars, inputs, chart).then(
       (value) => {
         pineRuns.set(key, { sig: value ? sig : "", at: Date.now(), value });
         pineRunning.delete(key);
@@ -432,8 +443,14 @@ export function pineRunNow(
 }
 
 /** A fresh Pine run on the given bars (the replay waits for it). */
-export function pineRunFresh(script: PineScript, lane: "update" | "backtest", bars: ChartBar[], inputs: Record<string, unknown>): Promise<PineAlertRun | null> {
-  return pineRun(script, lane, bars, inputs);
+export function pineRunFresh(
+  script: PineScript,
+  lane: "update" | "backtest",
+  bars: ChartBar[],
+  inputs: Record<string, unknown>,
+  chart?: ChartContext,
+): Promise<PineAlertRun | null> {
+  return pineRun(script, lane, bars, inputs, chart);
 }
 
 /** How often an alert() call may trigger the alert (the Pine freq argument). */
@@ -461,7 +478,8 @@ function pineOperandValue(symbol: string, op: Extract<Operand, { kind: "indicato
   const last = bars[bars.length - 1];
   const inputs = op.inputs ?? {};
   const key = `pine|value|${symbol}|${resolution}|${session}|${op.indicatorId}|${op.output ?? plotId}|${JSON.stringify(inputs)}`;
-  const run = pineRunNow(script, "update", key, pineSig(script, bars), bars, inputs);
+  const chart = scriptChartContext(symbol, resolution, session);
+  const run = pineRunNow(script, "update", key, pineSig(script, bars), bars, inputs, chart);
   if (!run) return null;
   if (out) return outputValue(run.out.result, out, [run.bars[run.bars.length - 1]?.time ?? last.time, last.time]);
   return lastPlotValue(run.out.result, plotId!);
@@ -473,7 +491,8 @@ function pineAlertCallsNow(symbol: string, op: Extract<Operand, { kind: "indicat
   if (!bars) return null;
   const inputs = op.inputs ?? {};
   const key = `pine|calls|${symbol}|${resolution}|${session}|${op.indicatorId}|${JSON.stringify(inputs)}`;
-  const run = pineRunNow(script, "update", key, pineSig(script, bars), bars, inputs);
+  const chart = scriptChartContext(symbol, resolution, session);
+  const run = pineRunNow(script, "update", key, pineSig(script, bars), bars, inputs, chart);
   if (!run) return null;
   const cached = pineCallsRuns.get(key);
   if (cached && cached.result === run.out.result) return cached.value;
@@ -491,7 +510,8 @@ function pinePlotSeries(op: Extract<Operand, { kind: "indicator" }>, bars: Chart
   if (!entry || (op.output ? !out : !plotId)) return null;
   const inputs = op.inputs ?? {};
   const key = `pine|series|${rule.symbol}|${rule.resolution}|${session}|${op.indicatorId}|${op.output ?? plotId}|${JSON.stringify(inputs)}`;
-  const run = pineRunNow(script, "update", key, pineSig(script, bars), bars, inputs);
+  const chart = scriptChartContext(rule.symbol, rule.resolution, session);
+  const run = pineRunNow(script, "update", key, pineSig(script, bars), bars, inputs, chart);
   if (!run) return null;
   if (out) return outputSeries(run.out.result, out, bars.map((b, i) => [run.bars[i]?.time ?? b.time, b.time]));
   const series = (run.out.result as { plots?: Record<string, Array<{ time: number; value?: number | null }>> }).plots?.[plotId!];
@@ -546,7 +566,13 @@ export function studyAlertCallsNow(symbol: string, op: Extract<Operand, { kind: 
 export async function alertCallSeries(op: Extract<Operand, { kind: "indicator" }>, bars: ChartBar[], rule: AlertRule, session: string, waitMs = 30_000): Promise<StudyAlertCall[] | null> {
   const pine = pineScriptOf(op);
   if (pine) {
-    const run = await pineRunFresh(pine, "update", bars, op.inputs ?? {});
+    const run = await pineRunFresh(
+      pine,
+      "update",
+      bars,
+      op.inputs ?? {},
+      scriptChartContext(rule.symbol, rule.resolution, session),
+    );
     if (!run) return null;
     const at = new Map(run.bars.map((b, i) => [b.time as number, bars[i]?.time ?? (b.time as number)]));
     return pineCallsOf(run).flatMap((c) => (at.has(c.time) ? [{ ...c, time: at.get(c.time)! }] : []));

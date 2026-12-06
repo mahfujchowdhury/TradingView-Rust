@@ -1,7 +1,7 @@
 /** Trend State Strategy (Zomzi): ALMA-smoothed step filter, long only. */
 import { compare } from 'oakscriptjs';
 import { barcolor, close, color, eachBar, fill, high, hl2, input, low, nz, open, plot, plotshape, seriesOf, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

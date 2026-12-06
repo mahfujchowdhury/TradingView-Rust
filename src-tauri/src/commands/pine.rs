@@ -4,8 +4,8 @@
  * thread, so a long compile or run never holds the async runtime or the window.
  */
 use candlecraft_core::pine::{
-    PineBar, PineCompiled, PineDiagnostic, PineEngine, PineInputOverride, PineRunOutcome,
-    PineStrategyOverrides,
+    PineBar, PineCompiled, PineContext, PineDiagnostic, PineEngine, PineInputOverride,
+    PineRunOutcome, PineStrategyOverrides,
 };
 use tauri::State;
 
@@ -57,10 +57,17 @@ pub async fn pine_run(
     source: Option<String>,
     bars: Vec<PineBar>,
     inputs: Vec<PineInputOverride>,
+    context: Option<PineContext>,
 ) -> Result<PineRunOutcome, String> {
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        engine.run(script_id.as_deref(), source.as_deref(), &bars, inputs)
+        engine.run_with_context(
+            script_id.as_deref(),
+            source.as_deref(),
+            &bars,
+            inputs,
+            context.as_ref(),
+        )
     })
     .await
     .map_err(|error| error.to_string())
@@ -76,10 +83,17 @@ pub async fn pine_run_json(
     source: Option<String>,
     bars: Vec<PineBar>,
     inputs: Vec<PineInputOverride>,
+    context: Option<PineContext>,
 ) -> Result<String, String> {
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        engine.run_json(script_id.as_deref(), source.as_deref(), &bars, inputs)
+        engine.run_json_with_context(
+            script_id.as_deref(),
+            source.as_deref(),
+            &bars,
+            inputs,
+            context.as_ref(),
+        )
     })
     .await
     .map_err(|error| error.to_string())
@@ -93,10 +107,17 @@ pub async fn pine_update_json(
     source: Option<String>,
     bars: Vec<PineBar>,
     inputs: Vec<PineInputOverride>,
+    context: Option<PineContext>,
 ) -> Result<String, String> {
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        engine.update_json(script_id.as_deref(), source.as_deref(), &bars, inputs)
+        engine.update_json_with_context(
+            script_id.as_deref(),
+            source.as_deref(),
+            &bars,
+            inputs,
+            context.as_ref(),
+        )
     })
     .await
     .map_err(|error| error.to_string())
@@ -111,10 +132,18 @@ pub async fn pine_backtest_json(
     bars: Vec<PineBar>,
     inputs: Vec<PineInputOverride>,
     strategy: Option<PineStrategyOverrides>,
+    context: Option<PineContext>,
 ) -> Result<String, String> {
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        engine.backtest_json(script_id.as_deref(), source.as_deref(), &bars, inputs, strategy)
+        engine.backtest_json_with_context(
+            script_id.as_deref(),
+            source.as_deref(),
+            &bars,
+            inputs,
+            strategy,
+            context.as_ref(),
+        )
     })
     .await
     .map_err(|error| error.to_string())
@@ -128,10 +157,17 @@ pub async fn pine_update(
     source: Option<String>,
     bars: Vec<PineBar>,
     inputs: Vec<PineInputOverride>,
+    context: Option<PineContext>,
 ) -> Result<PineRunOutcome, String> {
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        engine.update(script_id.as_deref(), source.as_deref(), &bars, inputs)
+        engine.update_with_context(
+            script_id.as_deref(),
+            source.as_deref(),
+            &bars,
+            inputs,
+            context.as_ref(),
+        )
     })
     .await
     .map_err(|error| error.to_string())
@@ -146,10 +182,18 @@ pub async fn pine_backtest(
     bars: Vec<PineBar>,
     inputs: Vec<PineInputOverride>,
     strategy: Option<PineStrategyOverrides>,
+    context: Option<PineContext>,
 ) -> Result<PineRunOutcome, String> {
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        engine.backtest(script_id.as_deref(), source.as_deref(), &bars, inputs, strategy)
+        engine.backtest_with_context(
+            script_id.as_deref(),
+            source.as_deref(),
+            &bars,
+            inputs,
+            strategy,
+            context.as_ref(),
+        )
     })
     .await
     .map_err(|error| error.to_string())
@@ -163,10 +207,11 @@ pub async fn pine_dataset_put(
     engine: State<'_, PineEngine>,
     dataset_id: String,
     bars: Vec<PineBar>,
+    context: Option<PineContext>,
 ) -> Result<bool, String> {
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        engine.put_dataset(&dataset_id, &bars);
+        engine.put_dataset_with_context(&dataset_id, &bars, context.as_ref());
         true
     })
     .await

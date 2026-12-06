@@ -1,7 +1,7 @@
 /** EMA Cross + RSI + ADX - Autotrade Strategy V2 (varuns_back): fixed quantity, stop loss from the signal close. */
 import { compare } from 'oakscriptjs';
 import { close, color, input, plot, plotarrow, plotshape, seriesOf, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { ge, gt, le, lt } = compare;
 

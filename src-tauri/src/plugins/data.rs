@@ -14,7 +14,7 @@
  *
  * A plugin may also send ready-made watchlists of its symbols (`data.watchlists`, #381): the index members, the
  * contracts of the month. They are kept here and offered in the Watchlists dialog under the plugin's name.
- * Its scripts too (`data.scripts`, #402): OakScript studies and strategies with their source, listed in the Indicators
+ * Its scripts too (`data.scripts`, #402): PineScript studies and strategies with their source, listed in the Indicators
  * dialog under the plugin's name and run like the user's own.
  */
 use super::Plugins;

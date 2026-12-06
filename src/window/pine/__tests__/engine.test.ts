@@ -98,7 +98,7 @@ beforeEach(() => {
 });
 
 describe("PineEngineHost", () => {
-  it("maps a compile to OakCompiledMeta and keeps the ids from meta", async () => {
+  it("maps a compile to ScriptCompiledMeta and keeps the ids from meta", async () => {
     commands.pineCompileJson.mockResolvedValue({ status: "ok", data: compiledJson() });
     const host = new PineEngineHost();
 

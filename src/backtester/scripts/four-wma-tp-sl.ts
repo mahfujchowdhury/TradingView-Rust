@@ -2,7 +2,7 @@
 import { compare } from 'oakscriptjs';
 import type { Series } from 'oakscriptjs';
 import { close, color, input, plot, strategy, ta, volume } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { lt } = compare;
 

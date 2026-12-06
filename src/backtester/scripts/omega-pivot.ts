@@ -1,7 +1,7 @@
 /** Pivot Strategy [OmegaTools] (OmegaTools): pivot point level crosses, pivot level stop / target, close at each reset. */
 import { compare } from 'oakscriptjs';
 import { close as closeSeries, color, eachBar, input, plot, seriesOf, strategy, timeframe } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { ge, gt, le, lt } = compare;
 

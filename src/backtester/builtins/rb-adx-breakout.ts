@@ -5,7 +5,7 @@
  */
 import { callsite, compare } from 'oakscriptjs';
 import { bgcolor, color, eachBar, fixnan, high, input, low, plot, seriesOf, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { eq, gt, lt } = compare;
 

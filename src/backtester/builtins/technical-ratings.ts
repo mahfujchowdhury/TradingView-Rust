@@ -6,7 +6,7 @@
 import { compare } from 'oakscriptjs';
 import type { calculateTechnicalRatingsStandard } from 'lightweight-charts-indicators';
 import { close, high, input, low, open, strategy, syminfo, ta, time, timeframe, volume } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

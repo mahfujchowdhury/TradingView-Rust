@@ -18,7 +18,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check:lock": "npm ci --dry-run --ignore-scripts",
-    "check:oakscript": "node scripts/check-oakscript-dependency.mjs",
+    "check:indicators": "node scripts/check-indicators-dependency.mjs",
     "i18n:extract": "node scripts/i18n.mjs extract",
     "i18n:report": "node scripts/i18n.mjs report",
     "i18n:prune": "node scripts/i18n.mjs prune",

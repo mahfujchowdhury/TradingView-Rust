@@ -1,7 +1,7 @@
 /** Volatility expansion-close strategy (built-in): stop entries at the close plus / minus a multiple of the average
  *  true range. */
 import { close, input, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 function body(): void {
   strategy('Volatility expansion-close strategy', { shorttitle: 'Volatility exp-close str', overlay: true });

@@ -19,7 +19,7 @@ vi.mock("../../../../data/datafeed", () => ({
   }),
 }));
 vi.mock("../script-chart", () => ({ scriptChartContext: () => ({}), symbolDetails: () => ({}), symbolDetailsLoaded: async () => undefined, scriptSymbolFields: () => ({}) }));
-vi.mock("../../../../data/oakscript-store", () => ({
+vi.mock("../../../../data/script-store", () => ({
   loadScript: () => ({ id: "S1", name: "Test", source: "", meta: null }),
   saveCompiledMeta: () => undefined,
   scriptLanguage: () => "javascript",

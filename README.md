@@ -72,7 +72,7 @@ The agent acts on the chart tab you focused last; every change is an undo step. 
 
 User scripts are **Pine Script v6**. A script is compiled and executed in Rust by PineWASM, natively: the source is not translated to JavaScript and it does not run in a browser worker. The desktop app calls that Rust engine directly; the web build serves the same engine with quotas (source size, bars per run and concurrent runs) so one public server stays responsive.
 
-The built-in indicators are unchanged: they are the JavaScript study library, running on their own worker. Only the scripts you write or edit are Pine. Legacy OakScript JavaScript scripts are archived read-only: they can be read and exported, are never converted to Pine silently, and are not the language of new or edited scripts.
+The built-in indicators are unchanged: they are the JavaScript study library, running on their own worker. Only the scripts you write or edit are Pine. Legacy JavaScript scripts are archived read-only: they can be read and exported, are never converted to Pine silently, and are not the language of new or edited scripts.
 
 The engine, its commands and its known limits are in [docs/pine-engine.md](docs/pine-engine.md). PineWASM's licence and source offer are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

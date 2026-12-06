@@ -1,6 +1,6 @@
 /*
  * What Settings > Coding agents teaches an agent: the server instructions (the workflow), the reference material
- * (the Pine v6 guide; the installed libraries' own guides, kept for their APIs and legacy OakScript; the indicator
+ * (the Pine v6 guide; the installed libraries' own guides, kept for their APIs and legacy JavaScript; the indicator
  * catalogue; the drawing tools) and the prompts.
  */
 import { OVERLAY_SPECS } from "lightweight-charts-drawing/core/specs";
@@ -16,14 +16,14 @@ Writing an indicator or a strategy (Pine Script v6, compiled and run by PineWASM
    back as data, bgcolor/barcolor color lanes are mapped to the chart, request.security host lanes, the strategy
    broker) and complete examples. The user's own scripts: list_scripts / read_script.
 2. write_script saves and compiles. A new script is Pine ("language": "pine") by default; pass "javascript" only for a
-   legacy OakScript file. Fix the diagnostics it returns (1-based line and column) and write again until it compiles.
+   legacy JavaScript file. Fix the diagnostics it returns (1-based line and column) and write again until it compiles.
 3. compile_script compiles a saved script again; with source instead of scriptId it checks unsaved Pine text and does
    not save it.
 4. add_script_to_chart, then check: get_chart (run error of the study), get_chart_data (the values by bar), screenshot (the look).
    A strategy runs in the Strategy Tester: get_strategy_report.
 5. When the user's script is already on the chart, write_script on its id redraws it: don't add it twice.
 
-Legacy OakScript JavaScript: a script stored before Pine support has no language field, runs in the JavaScript worker
+Legacy JavaScript: a script stored before Pine support has no language field, runs in the JavaScript worker
 and is marked legacy by list_scripts / read_script. To keep editing one, pass "language": "javascript" to write_script;
 it stores Pine otherwise. Its API guide is candlecraft://guides/oakscriptjs/SKILL.md, kept for those files only. Use
 Pine for every new script.
@@ -78,7 +78,7 @@ const indicatorGuides = import.meta.glob("../../node_modules/lightweight-charts-
 const drawingGuides = import.meta.glob("../../../lightweight-charts-drawing/skills/**/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
 const LIBRARY_GUIDES: { lib: string; about: string; files: Record<string, string> }[] = [
-  { lib: "oakscriptjs", about: "Legacy OakScript (JavaScript) indicators and strategies", files: oakGuides },
+  { lib: "oakscriptjs", about: "Legacy JavaScript (JavaScript) indicators and strategies", files: oakGuides },
   { lib: "lightweight-charts-indicators", about: "The built-in indicators: finding, calling and adding them", files: indicatorGuides },
   { lib: "lightweight-charts-drawing", about: "Drawings: the model, the tools, their points and styles", files: drawingGuides },
 ];
@@ -189,10 +189,10 @@ const PINE_GUIDE = [
   "plot(daily, \"Daily close\")",
   "```",
   "",
-  "## Legacy OakScript JavaScript",
+  "## Legacy JavaScript",
   "",
   "Scripts stored before Pine support have no `language` field. `list_scripts` and `read_script` return",
-  "`language: \"javascript\"` and `legacy: true` for them. They keep running as OakScript JavaScript in the JavaScript",
+  "`language: \"javascript\"` and `legacy: true` for them. They keep running as legacy JavaScript in the JavaScript",
   "worker, and the same script tools work on them; pass `language: \"javascript\"` to `write_script` to keep editing one,",
   "and it stores Pine otherwise. Their API guide is `candlecraft://guides/oakscriptjs/SKILL.md`. Write new scripts in Pine.",
 ].join("\n");

@@ -1,7 +1,7 @@
 /** Futures Trading Hours RSI Strategy (TheFuturesPlaybook): RSI crosses in a time window, close all at the window end. */
 import { compare } from 'oakscriptjs';
 import { bgcolor, close, color, dayofweek, hour, input, minute, strategy, ta, time } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { ge, gt, le, lt } = compare;
 

@@ -9,7 +9,7 @@ see "Use with a coding agent" in the README.
 ```
 src/                     frontend (SolidJS, TypeScript)
   App.tsx                the window: tabs, panes, the stores below wired together
-  window/                UI by area: chart/, drawings/, pine/ (Pine engine host), oakscript/ (legacy editor), strategy-tester/, header/, shell/ …
+  window/                UI by area: chart/, drawings/, pine/ (Pine engine host), pine-editor/ (legacy editor), strategy-tester/, header/, shell/ …
   data/                  stores and data access (datafeed, kv persistence, alerts, scripts, strategy results)
   agent/                 the MCP server's tools, guide and protocol (answered in the window)
   backtester/            strategy engine (worker) and Pine strategy sources/report adapter
@@ -25,7 +25,7 @@ Indicators come from `lightweight-charts-indicators`, drawings from `lightweight
 **Pine Script v6**, not JavaScript: the engine is the `candlecraft-pine` crate (`src-tauri/crates/pine`) over a
 pinned PineWASM revision, and the app-facing DTOs, compiled-program cache and command entry points are
 `candlecraft_core::pine` (`src-tauri/crates/core/src/pine.rs`). The window-side host is `src/window/pine/`.
-`oakscriptjs` stays only because `lightweight-charts-indicators` imports it; legacy OakScript JavaScript is
+`oakscriptjs` stays only because `lightweight-charts-indicators` imports it; legacy JavaScript is
 archived read-only and is never the runtime for new or edited scripts. A change to an indicator or a drawing tool
 belongs in that library; each ships its own agent guide in `skills/`.
 

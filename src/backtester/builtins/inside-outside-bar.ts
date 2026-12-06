@@ -1,7 +1,7 @@
 /** Inside bar and Outside bar strategies (built-in): a market entry in the direction of an inside / outside bar. */
 import { compare } from 'oakscriptjs';
 import { high, low, strategy } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

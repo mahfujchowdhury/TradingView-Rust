@@ -1,7 +1,7 @@
 /** Consecutive up/down strategy (built-in): long after N closes up in a row, short after N closes down. */
 import { compare } from 'oakscriptjs';
 import { close, eachBar, input, nz, strategy } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

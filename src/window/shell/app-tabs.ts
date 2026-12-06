@@ -216,7 +216,7 @@ export function createAppTabs(windowLabel: string) {
     setTabs([...tabs(), t]);
     activateTab(t.id);
   }
-  /** "Open editor ▸ New tab" (#325): an OakScript editor tab linked to chart tab `chartTab`, after it, shown. */
+  /** "Open editor ▸ New tab" (#325): an Pine editor tab linked to chart tab `chartTab`, after it, shown. */
   function newEditorTab(chartTab: string) {
     const t: TabChart = { ...makeTab({ isChart: false }), editor: { chartTab } };
     const arr = tabs().slice();

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The agent's script tools run against the real stores and engines in the app; these tests keep one script store in
-// memory and answer for the PineWASM and legacy OakScript hosts.
+// memory and answer for the PineWASM and legacy JavaScript hosts.
 const state = vi.hoisted(() => ({
   scripts: new Map<
     string,
@@ -21,7 +21,7 @@ vi.mock("../../data/datafeed", () => ({
   supportedResolutions: () => [],
   toFullSymbol: (symbol: string) => Promise.resolve(symbol),
 }));
-vi.mock("../../data/oakscript-store", () => ({
+vi.mock("../../data/script-store", () => ({
   listScripts: () => [...state.scripts.values()].map(({ id, name }) => ({ id, name })),
   loadScript: (id: string) => state.scripts.get(id) ?? null,
   createScript: (name: string | undefined, source: string, language: "pine" | "javascript") => {
@@ -194,11 +194,11 @@ describe("agent guide resources", () => {
     const guides = libraryGuideResources();
     expect(guides[0].uri).toBe("candlecraft://guides/pine/SKILL.md");
     const text = String(guides[0].read());
-    for (const phrase of ["//@version=6", "PineWASM", "request.security", "strategy.entry", "bgcolor", "barcolor", "drawings", "Legacy OakScript"]) {
+    for (const phrase of ["//@version=6", "PineWASM", "request.security", "strategy.entry", "bgcolor", "barcolor", "drawings", "Legacy JavaScript"]) {
       expect(text).toContain(phrase);
     }
     expect(AGENT_INSTRUCTIONS).toContain("Pine Script v6");
-    expect(AGENT_INSTRUCTIONS).toContain("Legacy OakScript JavaScript");
+    expect(AGENT_INSTRUCTIONS).toContain("Legacy JavaScript");
     expect(AGENT_PROMPTS.find((p) => p.name === "new_indicator")?.description).toContain("Pine Script v6");
   });
 
@@ -260,7 +260,7 @@ describe("agent script tools", () => {
     expect(state.scripts.get(result.scriptId as string)?.language).toBe("pine");
     expect(state.compile).toHaveBeenCalledWith(result.scriptId, expect.stringContaining("//@version=6"));
     expect(state.notifyScriptCompiled).toHaveBeenCalledWith(result.scriptId, meta);
-    expect(state.emitAppEvent).toHaveBeenCalledWith("oakscript-source-changed", expect.objectContaining({ scriptId: result.scriptId }));
+    expect(state.emitAppEvent).toHaveBeenCalledWith("pine-editor-source-changed", expect.objectContaining({ scriptId: result.scriptId }));
   });
 
   it("returns Pine diagnostics with line and column from a failed compile", async () => {

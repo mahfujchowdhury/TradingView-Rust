@@ -17,7 +17,7 @@ import {
   time,
   timestamp,
 } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { eq, gt, lt } = compare;
 

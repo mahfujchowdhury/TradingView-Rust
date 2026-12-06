@@ -2,7 +2,7 @@
  *  cancelled when the source crosses back over the average or the price reaches the stop. */
 import { compare } from 'oakscriptjs';
 import { eachBar, high, input, low, nz, strategy, syminfo, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { ge, gt, le, lt } = compare;
 

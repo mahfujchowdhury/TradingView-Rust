@@ -15,6 +15,7 @@ import type { BacktestReport } from "../backtester/types";
 import { mapPineStrategy, type PineStrategyOutcomeInput } from "../backtester/pine-report";
 import { alertCallsOf, type StudyAlertCall } from "./alert-study-conditions";
 import { DEFAULT_SESSION } from "./alert-bars";
+import { scriptChartContext } from "../window/chart/indicators/script-chart";
 import {
   ALERTS_CHART,
   CLOSED_BARS,
@@ -210,7 +211,15 @@ function pineStrategyRunNow(rule: AlertRule, op: Extract<Operand, { kind: "indic
   const inputs = op.inputs ?? {};
   const key = `pine|strategy|${rule.id}|${op.indicatorId}|${JSON.stringify(inputs)}`;
   const sig = `${bars.length}|${last.time}|${last.close}|${last.high}|${last.low}|${pine.source}`;
-  const run = pineRunNow(pine, "backtest", key, sig, bars, inputs);
+  const run = pineRunNow(
+    pine,
+    "backtest",
+    key,
+    sig,
+    bars,
+    inputs,
+    scriptChartContext(rule.symbol, rule.resolution, session),
+  );
   if (!run) return null;
   const runtime = ruleRuntimes.get(rule.id);
   const calls = pineCallsOf(run);
@@ -228,7 +237,13 @@ function pineStrategyRunNow(rule: AlertRule, op: Extract<Operand, { kind: "indic
 export async function strategyReplayReport(op: Extract<Operand, { kind: "indicator" }>, bars: ChartBar[], rule: AlertRule, session: string, waitMs = 60_000): Promise<{ report: BacktestReport | null; bars: Bar[]; calls: StudyAlertCall[] | null } | null> {
   const pine = pineScriptOf(op);
   if (pine) {
-    const run = await pineRunFresh(pine, "backtest", bars, op.inputs ?? {});
+    const run = await pineRunFresh(
+      pine,
+      "backtest",
+      bars,
+      op.inputs ?? {},
+      scriptChartContext(rule.symbol, rule.resolution, session),
+    );
     if (!run) return null;
     const at = new Map(run.bars.map((b, i) => [b.time as number, bars[i]?.time ?? (b.time as number)]));
     const calls = pineCallsOf(run).flatMap((c) => (at.has(c.time) ? [{ ...c, time: at.get(c.time)! }] : []));

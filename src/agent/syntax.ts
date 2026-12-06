@@ -1,9 +1,9 @@
 /*
  * Where a script error is. Pine diagnostics come from PineWASM with their line and column; this module maps the
- * compiler's wire shape to what an agent reads. The Monaco JavaScript service is kept only for legacy OakScript
+ * compiler's wire shape to what an agent reads. The Monaco JavaScript service is kept only for legacy JavaScript
  * (JavaScript) scripts, whose engine reports a syntax error without its place. Loaded on the first such error only.
  */
-import { pineDiagnosticsFromCompile, type PineCompileDiagnostic } from "../window/oakscript/pine-diagnostics";
+import { pineDiagnosticsFromCompile, type PineCompileDiagnostic } from "../window/pine-editor/pine-diagnostics";
 
 export type ScriptDiagnostic = {
   severity: "error" | "warning" | "info" | "hint";
@@ -46,11 +46,11 @@ export function pineScriptDiagnostics(
 
 export type SyntaxPlace = { message: string; line: number; column: number };
 
-const CHECK_URI = "file:///oakscript/agent-syntax-check.js";
+const CHECK_URI = "file:///pine-editor/agent-syntax-check.js";
 
-/** Legacy OakScript (JavaScript) only: Pine errors carry their position from the compiler. */
+/** Legacy JavaScript (JavaScript) only: Pine errors carry their position from the compiler. */
 export async function locateSyntaxError(source: string): Promise<SyntaxPlace | null> {
-  const { monaco, setupMonaco } = await import("../window/oakscript/monaco-setup");
+  const { monaco, setupMonaco } = await import("../window/pine-editor/monaco-setup");
   setupMonaco();
   const uri = monaco.Uri.parse(CHECK_URI);
   const model = monaco.editor.getModel(uri) ?? monaco.editor.createModel(source, "javascript", uri);

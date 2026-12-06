@@ -3,7 +3,7 @@
  * dropdown, the symbol search (plain, seeded by a typed key, compare mode),
  * the Change interval / Indicators / Chart settings / App settings / alert
  * dialogs, the indicator template name dialog, the right rail's page and the
- * OakScript drawer. Module-level signals (one App per window), so the shell,
+ * Pine editor drawer. Module-level signals (one App per window), so the shell,
  * its keyboard shortcuts and its window-event handlers open them the same way.
  */
 import type { ChildStudyParent } from "../../data/app-events";
@@ -120,19 +120,19 @@ export function openFirstStartOnboarding(): void {
 // ── Panels ───────────────────────────────────────────────────────────────
 const [activeRailTab, setActiveRailTab] = createSignal<string | null>("base");
 export { activeRailTab, setActiveRailTab };
-// OakScript editor drawer (bottom of the chart pane). The right-rail script
+// Pine editor drawer (bottom of the chart pane). The right-rail script
 // button toggles it — it never becomes the active rail tab (the button
 // opens the drawer rather than a rail panel).
-const [oakPanelOpen, setOakPanelOpenRaw] = createSignal(kv.getItem("ot:oakscript:panelOpen") === "1");
-export { oakPanelOpen };
-export const setOakPanelOpen = (open: boolean): void => {
-  setOakPanelOpenRaw(open);
-  kv.setItem("ot:oakscript:panelOpen", open ? "1" : "0");
+const [pineEditorOpen, setPineEditorOpenRaw] = createSignal(kv.getItem("ot:pine-editor:panelOpen") === "1");
+export { pineEditorOpen };
+export const setPineEditorOpen = (open: boolean): void => {
+  setPineEditorOpenRaw(open);
+  kv.setItem("ot:pine-editor:panelOpen", open ? "1" : "0");
 };
-/** A right-rail button: a page of the rail, or a toggle of the OakScript drawer / the screener split view / the trade journal tab. */
+/** A right-rail button: a page of the rail, or a toggle of the Pine editor drawer / the screener split view / the trade journal tab. */
 export const onRailTabSelect = (id: string | null): void => {
   if (id === "pine-dialog-button") {
-    setOakPanelOpen(!oakPanelOpen());
+    setPineEditorOpen(!pineEditorOpen());
     return;
   }
   if (id === "trade-journal-button") {
@@ -159,13 +159,13 @@ export const onRailTabSelect = (id: string | null): void => {
 export const shownPanels = (): TabPanels => ({
   rail: activeRailTab(),
   screener: screenerPanel.open(),
-  editor: oakPanelOpen(),
+  editor: pineEditorOpen(),
   journal: tradeJournal.open(),
 });
 /** Show a tab's panels (a tab switch). The screener in its own window is not a tab's: it stays as it is. */
 export const showPanels = (p: TabPanels): void => {
   setActiveRailTab(p.rail);
   if (screenerPanel.placement() !== "window" && screenerPanel.open() !== p.screener) screenerPanel.setOpen(p.screener);
-  if (oakPanelOpen() !== p.editor) setOakPanelOpen(p.editor);
+  if (pineEditorOpen() !== p.editor) setPineEditorOpen(p.editor);
   if (tradeJournal.open() !== p.journal) tradeJournal.setOpen(p.journal);
 };

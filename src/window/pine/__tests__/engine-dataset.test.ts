@@ -54,6 +54,23 @@ describe("pineDatasetKey", () => {
 });
 
 describe("PineEngineHost datasets", () => {
+  it("keys and uploads the series with the chart context", async () => {
+    commands.pineRunDatasetJson.mockResolvedValue({ status: "ok", data: runEnvelope() });
+    const host = new PineEngineHost();
+    const chart = { timeframe: "5", tickerid: "NASDAQ:AAPL" };
+    const key = pineDatasetKey(bars, chart);
+
+    await host.run("sma", "src", bars, [], chart);
+
+    expect(key).not.toBe(pineDatasetKey(bars));
+    expect(commands.pineDatasetPut).toHaveBeenCalledWith(
+      key,
+      commandBars,
+      expect.objectContaining({ timeframe: "5", tickerid: "NASDAQ:AAPL", ticker: "AAPL", prefix: "NASDAQ" }),
+    );
+    expect(commands.pineRunDatasetJson).toHaveBeenCalledWith("sma", "src", key, []);
+  });
+
   it("uploads a series once and runs every dataset command over it", async () => {
     commands.pineRunDatasetJson.mockResolvedValue({ status: "ok", data: runEnvelope() });
     commands.pineUpdateDatasetJson.mockResolvedValue({

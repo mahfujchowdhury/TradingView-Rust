@@ -11,13 +11,13 @@
  */
 import type { CtxNode } from "../ChartContextMenu";
 import { emitAppEvent } from "../../../data/app-events";
-import { OAKSCRIPT_OPEN_EVENT } from "../indicators/user-scripts";
-import { editorScriptOfStudy } from "../../oakscript/editor-state";
-import { sourceUnavailable } from "../../oakscript/builtin-sources";
-import { openScriptLogs, readScriptLogs } from "../../oakscript/logs/script-logs";
+import { PINE_EDITOR_OPEN_EVENT } from "../indicators/user-scripts";
+import { editorScriptOfStudy } from "../../pine-editor/editor-state";
+import { sourceUnavailable } from "../../pine-editor/builtin-sources";
+import { openScriptLogs, readScriptLogs } from "../../pine-editor/logs/script-logs";
 import { scriptIdOfStudy } from "../indicators/user-scripts";
 
-/** The study menu's source rows for study `id` (empty when it is not a script). "OakScript logs…" (#323) follows
+/** The study menu's source rows for study `id` (empty when it is not a script). "Pine logs…" (#323) follows
  *  "Source code…" for a user's script whose last run made log messages, as the reference's study menu does. */
 export function sourceCodeMenuRows(id: string): CtxNode[] {
   const scriptId = editorScriptOfStudy(id);
@@ -28,7 +28,7 @@ export function sourceCodeMenuRows(id: string): CtxNode[] {
       id: "source-code",
       label: "Source code…",
       disabled: !scriptId,
-      onSelect: () => { if (scriptId) emitAppEvent(OAKSCRIPT_OPEN_EVENT, { scriptId }); },
+      onSelect: () => { if (scriptId) emitAppEvent(PINE_EDITOR_OPEN_EVENT, { scriptId }); },
     },
   ];
   const own = scriptIdOfStudy(id);

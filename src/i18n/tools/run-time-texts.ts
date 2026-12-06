@@ -64,7 +64,7 @@ const GROUPS: Record<string, string[]> = {
   ],
   "data/trading/replay-account.ts, order comments and rejections": ["Close position (partial)", "Invalid quantity"],
   "window/trading/AccountManager.tsx, the account bar's value explanations (a tuple)": ["The margin your open positions hold", "What is left for new orders"],
-  "window/oakscript and chart/indicators, script and study errors shown in the console and on the chart": [
+  "window/pine-editor and chart/indicators, script and study errors shown in the console and on the chart": [
     "Protocol mismatch.",
     "Script no longer exists.",
     "Script transform failed.",
@@ -137,7 +137,7 @@ const GROUPS: Record<string, string[]> = {
   ],
   // "Update" is also the verb of a button: a reply kind of a community post is a noun.
   "community-shared/post-thread.ts KIND_LABEL, the kind of a reply to a community post": ["Update|post"],
-  "data/screener-catalog.ts DEFAULT_SCREEN_TITLE and data/oakscript-store.ts DEFAULT_SCRIPT_NAME, a new screen's and script's name, translated while it is unchanged": [
+  "data/screener-catalog.ts DEFAULT_SCREEN_TITLE and data/script-store.ts DEFAULT_SCRIPT_NAME, a new screen's and script's name, translated while it is unchanged": [
     "Untitled screen",
     "Untitled script",
   ],

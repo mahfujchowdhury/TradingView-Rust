@@ -1,5 +1,5 @@
 /*
- * user-scripts — bridges kv-stored OakScript indicators into the indicator
+ * user-scripts — bridges kv-stored legacy JavaScript indicators into the indicator
  * registry as dynamic entries with id `user:<scriptId>`. registry.ts routes
  * those ids here, so the whole existing pipeline (controller, layer, settings
  * dialog, legend, object tree, alerts) treats a user script like any shipped
@@ -9,7 +9,7 @@
  * code runs in the execution worker. The adapter closes the gap with a
  * stale-while-revalidate cache: calculate() returns the last worker result
  * immediately and, when the staleness key (bars tip + inputs) has moved,
- * schedules an async worker run; a fresh result fires OAKSCRIPT_UPDATED_EVENT
+ * schedules an async worker run; a fresh result fires PINE_EDITOR_UPDATED_EVENT
  * and ChartView re-renders — now hitting the cache. Runs are serialized per
  * study instance on a chart (a newer request supersedes a queued one), so a
  * live-tick burst costs at most one in-flight run plus one queued. Each
@@ -26,10 +26,10 @@
  */
 import type { IndicatorRegistryEntry } from "lightweight-charts-indicators";
 import type { ChartContext, LogEntry } from "oakscriptjs/script";
-import * as scripts from "../../../data/oakscript-store";
-import { OakEngineError } from "../../oakscript/engine-error";
+import * as scripts from "../../../data/script-store";
+import { ScriptEngineError } from "../../pine-editor/engine-error";
 import { pineEngineHost } from "../../pine/engine";
-import type { OakBar, OakCompiledMeta } from "../../oakscript/engine-types";
+import type { ScriptBar, ScriptCompiledMeta } from "../../pine-editor/engine-types";
 import { BUILTIN_SOURCES, externalSource } from "oakscriptjs";
 import type { StudyCalcContext } from "./indicator-layer";
 import { addRequests, enterScope, noRequests, readRequests, seriesOf, type SymbolRequests } from "./symbol-requests";
@@ -39,12 +39,12 @@ import { USER_INDICATOR_PREFIX } from "./script-studies";
 
 export { scriptIdOfStudy, USER_INDICATOR_PREFIX } from "./script-studies";
 
-export const OAKSCRIPT_UPDATED_EVENT = "oakscript-script-updated" as const;
+export const PINE_EDITOR_UPDATED_EVENT = "pine-editor-updated" as const;
 
-export type OakScriptUpdatedDetail = AppEvents[typeof OAKSCRIPT_UPDATED_EVENT];
+export type ScriptUpdatedDetail = AppEvents[typeof PINE_EDITOR_UPDATED_EVENT];
 
 /** The run error of a stored non-Pine (legacy JavaScript) script: only Pine is a runtime, so the chart shows the
- *  study as blocked instead of running it in the OakScript worker. */
+ *  study as blocked instead of running it in the legacy JavaScript worker. */
 export const LEGACY_JAVASCRIPT_READ_ONLY = "legacy_javascript_read_only";
 
 export function isUserIndicatorId(id: string): boolean {
@@ -55,15 +55,15 @@ export function userIndicatorId(scriptId: string): string {
   return USER_INDICATOR_PREFIX + scriptId;
 }
 
-/** Window event: open an OakScript in the editor panel ({ scriptId }). */
-export const OAKSCRIPT_OPEN_EVENT = "oakscript-open-script" as const;
+/** Window event: open an PineScript in the editor panel ({ scriptId }). */
+export const PINE_EDITOR_OPEN_EVENT = "pine-editor-open" as const;
 
 const EMPTY_RESULT = { metadata: { title: "", overlay: true }, plots: {} };
 /** What calculate() returns while the study waits for its first result (worker run, other symbols' bars): the chart
  *  shows the study as loading. */
 const PENDING_RESULT = { ...EMPTY_RESULT, pending: true };
 
-type QueuedRun = { bars: OakBar[]; inputs: Record<string, unknown>; chart: ChartContext | undefined; key: string };
+type QueuedRun = { bars: ScriptBar[]; inputs: Record<string, unknown>; chart: ChartContext | undefined; key: string };
 
 /** Run state of one study instance on one chart. */
 type Run = {
@@ -94,19 +94,19 @@ const runtimes = new Map<string, Runtime>();
 
 /** Cheap change detector: history loads/prepends move length, live ticks move
  *  the tip's time/close, settings move the inputs. */
-function stalenessKey(bars: OakBar[], inputs: Record<string, unknown>): string {
+function stalenessKey(bars: ScriptBar[], inputs: Record<string, unknown>): string {
   const last = bars[bars.length - 1];
   const first = bars[0];
   return `${bars.length}:${first?.time}:${last?.time}:${last?.close}:${JSON.stringify(inputs)}`;
 }
 
 function dispatchUpdated(scriptId: string, structural: boolean): void {
-  emitAppEvent(OAKSCRIPT_UPDATED_EVENT, { scriptId, structural });
+  emitAppEvent(PINE_EDITOR_UPDATED_EVENT, { scriptId, structural });
 }
 
 /** Mutate the shared entry object to the given compiled meta (or the stored
  *  fallback when a script has never compiled). */
-function applyMeta(entry: IndicatorRegistryEntry, name: string, meta: OakCompiledMeta | undefined): void {
+function applyMeta(entry: IndicatorRegistryEntry, name: string, meta: ScriptCompiledMeta | undefined): void {
   const e = entry as unknown as Record<string, unknown>;
   e.name = name;
   e.shortName = meta?.shortTitle ?? name;
@@ -139,7 +139,7 @@ async function runInWorker(
   run: Run,
   runKey: string,
   scriptId: string,
-  bars: OakBar[],
+  bars: ScriptBar[],
   inputs: Record<string, unknown>,
   chart: ChartContext | undefined,
   key: string,
@@ -149,7 +149,7 @@ async function runInWorker(
   // The first compile of the script may move its study to or from a pane of its own.
   let structural = false;
   try {
-    if (!script) throw new OakEngineError({ message: "Script no longer exists." });
+    if (!script) throw new ScriptEngineError({ message: "Script no longer exists." });
     if (scripts.scriptLanguage(script) === "pine") {
       const engine = pineEngineHost;
       if (rt.pineSource !== script.source) {
@@ -163,7 +163,9 @@ async function runInWorker(
         structural = (rt.entry.overlay ?? true) !== compiled.meta.overlay;
         applyMeta(rt.entry, script.name, compiled.meta);
       }
-      const out = await engine.update(scriptId, script.source, bars, inputs);
+      const out = chart
+        ? await engine.update(scriptId, script.source, bars, inputs, chart)
+        : await engine.update(scriptId, script.source, bars, inputs);
       run.result = out.result;
       run.resultSeries = seriesOf(chart);
       run.fullRunReason = out.fullRunReason;
@@ -171,7 +173,7 @@ async function runInWorker(
       run.key = key;
       run.error = null;
     } else {
-      // Legacy JavaScript is read-only at runtime: the OakScript engine is never asked to run it. The empty,
+      // Legacy JavaScript is read-only at runtime: the legacy JavaScript engine is never asked to run it. The empty,
       // non-pending result replaces any stale plots and the structured error tells the study why it is blocked.
       run.result = EMPTY_RESULT;
       run.resultSeries = seriesOf(chart);
@@ -180,7 +182,7 @@ async function runInWorker(
       run.error = LEGACY_JAVASCRIPT_READ_ONLY;
     }
   } catch (err) {
-    const missing = err instanceof OakEngineError ? err.detail.missing : undefined;
+    const missing = err instanceof ScriptEngineError ? err.detail.missing : undefined;
     if (missing?.length) {
       // The script reads other symbols: ask the chart for them and run again once they are loaded.
       addRequests(requests, missing);
@@ -192,7 +194,7 @@ async function runInWorker(
     run.result = null;
     run.key = key;
     run.error = err instanceof Error ? err.message : String(err);
-    console.warn(`[oakscript] "${scriptId}" run failed:`, err instanceof Error ? err.message : err);
+    console.warn(`[pine-editor] "${scriptId}" run failed:`, err instanceof Error ? err.message : err);
   } finally {
     run.running = false;
     const next = run.queued;
@@ -221,7 +223,7 @@ function makeCalculate(scriptId: string): IndicatorRegistryEntry["calculate"] {
   return (bars: unknown, inputs?: unknown, ctx?: unknown) => {
     const rt = runtimes.get(scriptId);
     if (!rt) return EMPTY_RESULT;
-    const typedBars = bars as OakBar[];
+    const typedBars = bars as ScriptBar[];
     const typedInputs = (inputs ?? {}) as Record<string, unknown>;
     // The chart context without the app's own fields and the accessors (functions do not cross to the worker: the
     // lower-timeframe bars and chart events accessors of the profile studies neither).
@@ -356,7 +358,7 @@ async function compilePluginScripts(ids: Iterable<string>): Promise<void> {
 /** Editor-side hook: the panel compiled `scriptId` (after a save). Persists
  *  the fresh meta, invalidates the cached result and tells charts to redraw
  *  — structurally when the overlay flag flipped (pane move). */
-export function notifyScriptCompiled(scriptId: string, meta: OakCompiledMeta): void {
+export function notifyScriptCompiled(scriptId: string, meta: ScriptCompiledMeta): void {
   scripts.saveCompiledMeta(scriptId, meta);
   const rt = runtimes.get(scriptId);
   if (!rt) return; // not on any chart — nothing to redraw

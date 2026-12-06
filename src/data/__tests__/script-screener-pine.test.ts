@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   serverNow: vi.fn(),
 }));
 
-vi.mock("../oakscript-store", () => ({
+vi.mock("../script-store", () => ({
   loadScript: mocks.loadScript,
   scriptLanguage: mocks.scriptLanguage,
 }));

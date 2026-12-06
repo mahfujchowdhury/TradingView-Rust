@@ -1,6 +1,6 @@
 /*
  * Worker side of the bar magnifier series: a request carries the lower-timeframe bars once per version, later
- * requests only name the series (key, version). Used by the backtest worker and the OakScript worker.
+ * requests only name the series (key, version). Used by the backtest worker and the legacy JavaScript worker.
  */
 import type { Bar } from './types';
 import type { IntrabarsRef } from './worker-types';

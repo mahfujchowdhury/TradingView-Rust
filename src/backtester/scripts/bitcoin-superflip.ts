@@ -1,7 +1,7 @@
 /** Bitcoin SuperFlip | Supertrend EMA Trend-Following Strategy (blitz_locked): supertrend flips above / below an EMA. */
 import { compare } from 'oakscriptjs';
 import { barcolor, bgcolor, close, color, fill, input, plot, plotshape, seriesOf, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

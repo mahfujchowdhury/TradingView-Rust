@@ -1,7 +1,7 @@
 /** SuperTrend STRATEGY (holdon_to_profits): SMA of the true range, long only, date window. */
 import { compare } from 'oakscriptjs';
 import { close, color, eachBar, input, nz, plot, plotshape, seriesOf, strategy, ta, time, timestamp } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

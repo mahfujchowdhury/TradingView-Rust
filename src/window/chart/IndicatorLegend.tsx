@@ -345,7 +345,7 @@ export function IndicatorLegend(props: Props) {
                   </span>
                 )}
               </Show>
-              {/* The study's source is the script open in the OakScript editor (reference: green braces pill). */}
+              {/* The study's source is the script open in the Pine editor (reference: green braces pill). */}
               <Show when={!row.compare && props.openedInEditor?.(row.id)}>
                 <span class="ot-ind-legend-status" data-qa-id="legend-statuses-wrapper">
                   <button

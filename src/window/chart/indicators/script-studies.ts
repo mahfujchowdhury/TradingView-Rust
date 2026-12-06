@@ -1,15 +1,15 @@
 /*
- * The studies of the user's own scripts (OakScript editor) on a chart, by id. A deleted script has no source left to
+ * The studies of the user's own scripts (Pine editor) on a chart, by id. A deleted script has no source left to
  * run, so its studies go with it: off the charts, and out of whatever brings studies back (stored tabs, saved
  * layouts, templates, undo steps). A data plugin's script is another matter: it comes back with its plugin.
  */
-import { scriptExists } from "../../../data/oakscript-store";
+import { scriptExists } from "../../../data/script-store";
 import { isPluginScriptId } from "../../../data/plugin-scripts";
 import { typeIdOf } from "./study-id";
 
 export const USER_INDICATOR_PREFIX = "user:";
 
-/** Script of a study on the chart (an OakScript indicator "user:<id>" or
+/** Script of a study on the chart (an legacy JavaScript indicator "user:<id>" or
  *  strategy "strategy:user:<id>", any instance), else null. */
 export function scriptIdOfStudy(studyId: string): string | null {
   const id = typeIdOf(studyId);

@@ -7,7 +7,7 @@ const state = vi.hoisted(() => ({
   pending: [] as ((v: unknown) => void)[],
 }));
 
-vi.mock("../../../../data/oakscript-store", () => ({
+vi.mock("../../../../data/script-store", () => ({
   loadScript: () => ({ id: state.scriptId, name: "Test", source: "", language: state.language, meta: null }),
   saveCompiledMeta: () => undefined,
   scriptLanguage: (script: { language?: string }) => (script.language === "pine" ? "pine" : "javascript"),

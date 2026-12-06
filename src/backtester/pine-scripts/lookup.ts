@@ -2,7 +2,7 @@
  * Lookup of the converted Pine v6 sources by catalog key.
  *
  * `PINE_SCRIPTS` is the one list of sources: a catalog strategy whose key is
- * there runs that source on PineWASM instead of its OakScript / TypeScript
+ * there runs that source on PineWASM instead of its PineScript / TypeScript
  * body. The map is built once, so a key added to the list is picked up without
  * changing the catalog entries.
  */

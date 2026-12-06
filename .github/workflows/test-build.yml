@@ -8,9 +8,10 @@ name: Test build (Windows)
 on:
   workflow_dispatch:
   # Build the installer on every push to main too, so the test app is always
-  # one download away; docs-only pushes skip it.
+  # one download away; docs-only pushes skip it. The rename branch is here so
+  # its test build runs on push; drop it when the branch is merged.
   push:
-    branches: [main]
+    branches: [main, pine-editor-rename]
     paths:
       - 'src/**'
       - 'src-tauri/**'

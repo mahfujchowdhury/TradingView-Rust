@@ -25,7 +25,7 @@ import { IconButton } from "../../components/IconButton";
 import { TABS } from "../../data/alerts-panel";
 import { alertStore, type AlertFire, type AlertRule } from "../../data/alert-store";
 import { ruleConditions, ruleDrawingMissing } from "../../data/alert-condition";
-import { onScriptDeleted } from "../../data/oakscript-store";
+import { onScriptDeleted } from "../../data/script-store";
 import { ofDeletedScript } from "../chart/indicators/script-studies";
 import { intervalLabel } from "../../data/datafeed";
 import { csvFileName } from "../screener/screener-csv";

@@ -1,7 +1,7 @@
 /** Supertrend strategy (built-in): long when the Supertrend direction turns up, short when it turns down. */
 import { compare } from 'oakscriptjs';
 import { input, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

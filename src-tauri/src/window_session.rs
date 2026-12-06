@@ -40,8 +40,8 @@ const FILE: &str = "window-session.json";
 const MAIN: &str = "main";
 /// The screener's own window (placement "Separate window", window-bridge.ts).
 const SCREENER_WINDOW: &str = "screener";
-/// Label prefix of the OakScript editor's own windows ("Open editor > New window", detached-editor.ts).
-const EDITOR_WINDOW_PREFIX: &str = "oakscript-";
+/// Label prefix of the Pine editor's own windows ("Open editor > New window", detached-editor.ts).
+const EDITOR_WINDOW_PREFIX: &str = "pine-editor-";
 
 /// A window that is not a chart window (the screener's, an editor's): not saved, not restored, not counted among the
 /// app's windows, and closed with the last chart window.

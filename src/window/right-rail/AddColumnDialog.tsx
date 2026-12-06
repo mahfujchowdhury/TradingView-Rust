@@ -17,7 +17,7 @@ import { screenerClose, screenerFields, screenerOpen, onScreenerUpdate } from ".
 import { INTRADAY_MAX_SYMBOLS, SCRIPT_INTERVALS, declaredColumns, intradayMinutes, type ScriptInterval } from "../../data/script-screen";
 import { TAB_CONTENT, isSection, type IndicatorRow } from "../../data/indicators-dialog";
 import { highlightParts } from "../../data/indicator-search";
-import { listScripts, loadScript } from "../../data/oakscript-store";
+import { listScripts, loadScript } from "../../data/script-store";
 import type { WlAddedColumn } from "../../data/watchlist";
 import { getIndicatorEntry, indicatorName, loadIndicatorLibrary } from "../chart/indicators/registry";
 import { userIndicatorId } from "../chart/indicators/user-scripts";

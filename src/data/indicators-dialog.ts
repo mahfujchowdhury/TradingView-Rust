@@ -15,7 +15,7 @@
  *   filtered     — round type tabs (Indicators / Strategies / ...) over rows
  *   empty        — empty-state
  *   placeholder  — empty list note (Invite-only; My scripts until the
- *                  user saves an OakScript script, then its rows)
+ *                  user saves an legacy JavaScript script, then its rows)
  *   fundamentals — 4 sub-tabs × hierarchical metric list
  *
  * SIDEBAR_ICONS hold the FontIcon <svg> markup.

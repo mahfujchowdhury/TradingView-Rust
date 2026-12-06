@@ -102,7 +102,7 @@ function plotPaletteOverride(def: PlotConfig & PlotPalette, ov: PlotStyleOverrid
   });
   return Object.keys(map).length ? map : undefined;
 }
-/** Third argument of `calculate`: the chart context (what the library indicators and the OakScript scripts
+/** Third argument of `calculate`: the chart context (what the library indicators and the legacy JavaScript scripts
  *  read) with the state of the newest bar, plus what the app's own entries need. `heikinAshi`: the chart shows
  *  Heikin Ashi bars (strategies run on them). */
 export type StudyCalcContext = StudyChart & Pick<IndicatorChartContext, 'leftVisibleBarTime' | 'rightVisibleBarTime'> & {
@@ -268,7 +268,7 @@ function barIndexAt(bars: Bar[], time: number, after: boolean): number {
   return i < bars.length ? i : -1;
 }
 /**
- * Plot points with an na point at each skipped bar: OakScript plot() output leaves the na bars out, and a
+ * Plot points with an na point at each skipped bar: PineScript plot() output leaves the na bars out, and a
  * line-break plot must break there.
  */
 function withGaps(data: PlotPoint[], bars: Bar[]): PlotPoint[] {

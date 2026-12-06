@@ -99,7 +99,7 @@ export default defineConfig(async ({ mode }: { mode: string }) => ({
   // ES module workers: a worker can load a module on demand (the backtest worker loads the indicator library only
   // for the Technical ratings strategy), as in dev where workers are modules already.
   worker: { format: "es" as const },
-  // Entries first imported on demand (the OakScript worker runs a built-in's source with the helpers): bundled at
+  // Entries first imported on demand (the legacy JavaScript worker runs a built-in's source with the helpers): bundled at
   // start so the dev server does not reload the page when one is first used.
   // The build's scripts in ASCII (other characters as \u escapes): a script's text with a single character past Latin-1
   // is held two bytes per character, and the indicator library's chunk (~11 MB) is loaded in the window and in every

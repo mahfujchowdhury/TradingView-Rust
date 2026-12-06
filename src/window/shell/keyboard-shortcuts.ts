@@ -235,7 +235,7 @@ export function installKeyboardShortcuts(a: ShortcutActions): () => void {
     }
     const t = e.target as HTMLElement | null;
     // monaco 0.5x types through the EditContext API — its key events target a
-    // plain div (only an IME fallback textarea exists), so the OakScript
+    // plain div (only an IME fallback textarea exists), so the PineScript
     // editor must be recognized structurally, not by tag.
     const editable = !!(t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable || t.closest?.(".monaco-editor")));
     const blocked = editable || dialogOpen();

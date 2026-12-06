@@ -1,7 +1,7 @@
 /** RSI Mean Reversion (kparicharak92615): RSI crosses back out of the extreme zones, close then reverse. */
 import { compare } from 'oakscriptjs';
 import { barstate, bgcolor, close, color, high, input, low, plotshape, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

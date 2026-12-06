@@ -3,7 +3,7 @@
 import { compare } from 'oakscriptjs';
 import { bgcolor, close, color, fill, high, input, low, plot, plotshape, seriesOf, strategy, ta } from 'oakscriptjs/script';
 import type { Series } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { ge, gt, le, lt } = compare;
 

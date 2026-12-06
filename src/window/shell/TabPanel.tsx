@@ -27,7 +27,7 @@ import { activePaneOf, clampMoveIndex, tabTitle, tickerInitial, type TabChart } 
 import { tickerOf } from "../../data/symbol-name";
 import { DEFAULT_TAB_TITLE_PARTS, type TabTitlePartState } from "./tab-title";
 import { localNumber } from "../../i18n/format";
-import { shownScriptName } from "../oakscript/editor-state";
+import { shownScriptName } from "../pine-editor/editor-state";
 
 const PRICE_PARTS = new Set(["priceChangeIcon", "lastPrice", "priceChange"]);
 // In the marks of the interface language ("545,18", "+2,75%").

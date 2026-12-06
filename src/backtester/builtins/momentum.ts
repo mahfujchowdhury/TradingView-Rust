@@ -2,7 +2,7 @@
  *  tick beyond the bar's high (low). */
 import { compare } from 'oakscriptjs';
 import { close, input, strategy, syminfo } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { gt, lt } = compare;
 

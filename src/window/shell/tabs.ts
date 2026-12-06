@@ -246,7 +246,7 @@ export type TabChart = {
   panels?: TabPanels;
   /** Id of the watchlist the tab shows. Absent = a new tab's: the one shown when it opened. */
   watchlist?: string;
-  /** An OakScript editor tab (More menu "Open editor ▸ New tab", #325), not a chart: the chart tab it is linked to
+  /** An Pine editor tab (More menu "Open editor ▸ New tab", #325), not a chart: the chart tab it is linked to
    *  (its studies are the ones the editor's "Add to chart" adds to). Its `panes` are a placeholder, never drawn. */
   editor?: EditorTabLink;
 };
@@ -254,7 +254,7 @@ export type TabChart = {
 /** The chart tab an editor tab is linked to. */
 export type EditorTabLink = { chartTab: string };
 
-/** The panels of a tab: the right panel's page (null = closed), the screener (right or bottom panel), the OakScript
+/** The panels of a tab: the right panel's page (null = closed), the screener (right or bottom panel), the PineScript
  *  editor and the trade journal tab. */
 export type TabPanels = { rail: string | null; screener: boolean; editor: boolean; journal: boolean };
 

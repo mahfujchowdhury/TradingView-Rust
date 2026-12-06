@@ -2,7 +2,7 @@
  *  ATR take profit from the average price; orders filled on the bar close. */
 import { compare } from 'oakscriptjs';
 import { close, color, eachBar, high, input, low, open, plot, plotshape, seriesOf, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { eq, gt, lt } = compare;
 

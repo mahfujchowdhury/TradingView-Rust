@@ -6,7 +6,7 @@
  * markers, arrows, colours, fills, drawings). `mapPineStrategy`
  * (backtester/pine-report.ts) turns the outcome into the app's
  * `BacktestReport`; this adapter adds the visuals the chart and the Strategy
- * Tester read from a strategy entry, in the shape the OakScript strategy
+ * Tester read from a strategy entry, in the shape the legacy JavaScript strategy
  * runner gives (`script.result` plus the run's logs / alerts / drawing kinds).
  *
  * Pure: the run, the bars and the properties are not changed.
@@ -68,7 +68,7 @@ function drawingKindsOf(result: IndicatorResult): string[] {
 
 /**
  * The run's drawing output for the Strategy Tester. `plots` is always given;
- * the other fields only when the run produced them, as the OakScript runner
+ * the other fields only when the run produced them, as the legacy JavaScript runner
  * does.
  */
 function visualsOf(run: PineRunResult, bars: Bar[], scriptName: string): PineStrategyVisuals {

@@ -85,6 +85,40 @@ pub struct PineStrategyOverrides {
     pub fill_orders_on_standard_ohlc: Option<bool>,
 }
 
+/// The chart a Pine run is made for: the metadata the VM needs to answer
+/// `timeframe.*`, `syminfo.*`, `time(tf, session)` and price-grid builtins.
+/// Every field is optional so a caller that has no chart (the agent's syntax
+/// check, tests) keeps the engine's defaults.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PineContext {
+    pub timeframe: Option<String>,
+    pub timezone: Option<String>,
+    pub ticker: Option<String>,
+    pub tickerid: Option<String>,
+    pub main_tickerid: Option<String>,
+    pub prefix: Option<String>,
+    pub currency: Option<String>,
+    pub basecurrency: Option<String>,
+    pub symbol_type: Option<String>,
+    pub description: Option<String>,
+    /// `syminfo.session`: `"regular"` or `"extended"`.
+    pub session: Option<String>,
+    /// The session hours (`"0930-1600"`, `"24x7"`) the bars follow.
+    pub session_hours: Option<String>,
+    pub mintick: Option<f64>,
+    pub minmove: Option<f64>,
+    pub pricescale: Option<f64>,
+    pub pointvalue: Option<f64>,
+    pub mincontract: Option<f64>,
+    pub root: Option<String>,
+    pub country: Option<String>,
+    pub current_contract: Option<String>,
+    pub volumetype: Option<String>,
+    /// Contract expiration, epoch milliseconds.
+    pub expiration_date: Option<f64>,
+}
+
 /// A compile/runtime diagnostic positioned in the user's source. `line` and
 /// `column` are 1-based; `None` means the diagnostic has no source range.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -429,7 +463,19 @@ impl PineEngine {
         bars: &[PineBar],
         inputs: Vec<PineInputOverride>,
     ) -> PineRunOutcome {
-        self.run_with_reason(script_id, source, bars, inputs, None, None)
+        self.run_with_context(script_id, source, bars, inputs, None)
+    }
+
+    /// `run` for a chart: the context tells the VM its timeframe and symbol.
+    pub fn run_with_context(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        bars: &[PineBar],
+        inputs: Vec<PineInputOverride>,
+        context: Option<&PineContext>,
+    ) -> PineRunOutcome {
+        self.run_with_reason(script_id, source, bars, inputs, None, None, context)
     }
 
     /// A live update. The window's session path sends only the new tail through
@@ -441,6 +487,17 @@ impl PineEngine {
         bars: &[PineBar],
         inputs: Vec<PineInputOverride>,
     ) -> PineRunOutcome {
+        self.update_with_context(script_id, source, bars, inputs, None)
+    }
+
+    pub fn update_with_context(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        bars: &[PineBar],
+        inputs: Vec<PineInputOverride>,
+        context: Option<&PineContext>,
+    ) -> PineRunOutcome {
         self.run_with_reason(
             script_id,
             source,
@@ -448,6 +505,7 @@ impl PineEngine {
             inputs,
             Some(UPDATE_FULL_RUN_REASON.to_string()),
             None,
+            context,
         )
     }
 
@@ -461,7 +519,27 @@ impl PineEngine {
         inputs: Vec<PineInputOverride>,
         strategy: Option<PineStrategyOverrides>,
     ) -> PineRunOutcome {
-        self.run_with_reason(script_id, source, bars, inputs, None, strategy.as_ref())
+        self.backtest_with_context(script_id, source, bars, inputs, strategy, None)
+    }
+
+    pub fn backtest_with_context(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        bars: &[PineBar],
+        inputs: Vec<PineInputOverride>,
+        strategy: Option<PineStrategyOverrides>,
+        context: Option<&PineContext>,
+    ) -> PineRunOutcome {
+        self.run_with_reason(
+            script_id,
+            source,
+            bars,
+            inputs,
+            None,
+            strategy.as_ref(),
+            context,
+        )
     }
 
     /// PineWASM runs are synchronous and cannot be interrupted; the VM budgets
@@ -481,7 +559,18 @@ impl PineEngine {
         bars: &[PineBar],
         inputs: Vec<PineInputOverride>,
     ) -> String {
-        self.execute_json(script_id, source, bars, inputs, None, None)
+        self.run_json_with_context(script_id, source, bars, inputs, None)
+    }
+
+    pub fn run_json_with_context(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        bars: &[PineBar],
+        inputs: Vec<PineInputOverride>,
+        context: Option<&PineContext>,
+    ) -> String {
+        self.execute_json(script_id, source, bars, inputs, None, None, context)
     }
 
     pub fn update_json(
@@ -491,6 +580,17 @@ impl PineEngine {
         bars: &[PineBar],
         inputs: Vec<PineInputOverride>,
     ) -> String {
+        self.update_json_with_context(script_id, source, bars, inputs, None)
+    }
+
+    pub fn update_json_with_context(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        bars: &[PineBar],
+        inputs: Vec<PineInputOverride>,
+        context: Option<&PineContext>,
+    ) -> String {
         self.execute_json(
             script_id,
             source,
@@ -498,6 +598,7 @@ impl PineEngine {
             inputs,
             Some(UPDATE_FULL_RUN_REASON.to_string()),
             None,
+            context,
         )
     }
 
@@ -509,14 +610,39 @@ impl PineEngine {
         inputs: Vec<PineInputOverride>,
         strategy: Option<PineStrategyOverrides>,
     ) -> String {
-        self.execute_json(script_id, source, bars, inputs, None, strategy.as_ref())
+        self.backtest_json_with_context(script_id, source, bars, inputs, strategy, None)
+    }
+
+    pub fn backtest_json_with_context(
+        &self,
+        script_id: Option<&str>,
+        source: Option<&str>,
+        bars: &[PineBar],
+        inputs: Vec<PineInputOverride>,
+        strategy: Option<PineStrategyOverrides>,
+        context: Option<&PineContext>,
+    ) -> String {
+        self.execute_json(script_id, source, bars, inputs, None, strategy.as_ref(), context)
     }
 
     /// Keep a bar series in the engine so many scripts can run over it without
     /// the window sending (and the engine copying) the whole series again.
     /// Re-storing an id refreshes it as the newest; a new id evicts the oldest.
     pub fn put_dataset(&self, dataset_id: &str, bars: &[PineBar]) {
-        let market = Arc::new(market_data(bars));
+        self.put_dataset_with_context(dataset_id, bars, None);
+    }
+
+    /// `put_dataset` with the chart metadata the VM reads (`timeframe`,
+    /// `syminfo`, the price grid). A dataset id must include that context:
+    /// two charts with the same bars but a different timeframe are not the
+    /// same series to a script.
+    pub fn put_dataset_with_context(
+        &self,
+        dataset_id: &str,
+        bars: &[PineBar],
+        context: Option<&PineContext>,
+    ) {
+        let market = Arc::new(market_data(bars, context));
         self.lock().insert_dataset(dataset_id.to_string(), market);
     }
 
@@ -734,9 +860,10 @@ impl PineEngine {
         inputs: Vec<PineInputOverride>,
         full_run_reason: Option<String>,
         strategy: Option<&PineStrategyOverrides>,
+        context: Option<&PineContext>,
     ) -> String {
         json_envelope(
-            self.execute(script_id, source, bars, inputs, strategy),
+            self.execute(script_id, source, bars, inputs, strategy, context),
             full_run_reason,
         )
     }
@@ -764,8 +891,9 @@ impl PineEngine {
         inputs: Vec<PineInputOverride>,
         full_run_reason: Option<String>,
         strategy: Option<&PineStrategyOverrides>,
+        context: Option<&PineContext>,
     ) -> PineRunOutcome {
-        match self.execute(script_id, source, bars, inputs, strategy) {
+        match self.execute(script_id, source, bars, inputs, strategy, context) {
             Ok((result, source_text)) => outcome_of(result, &source_text, full_run_reason),
             Err(diagnostics) => PineRunOutcome::failure(diagnostics),
         }
@@ -778,9 +906,10 @@ impl PineEngine {
         bars: &[PineBar],
         inputs: Vec<PineInputOverride>,
         strategy: Option<&PineStrategyOverrides>,
+        context: Option<&PineContext>,
     ) -> Result<(RunResult, String), Vec<PineDiagnostic>> {
         check_bar_count(bars.len())?;
-        let market = market_data(bars);
+        let market = market_data(bars, context);
         self.execute_on_market(script_id, source, &market, inputs, strategy)
     }
 
@@ -1113,8 +1242,81 @@ fn made_program(id: &str, engine: &PineEngine) -> Program {
         .expect("a successful compile caches its program")
 }
 
-fn market_data(bars: &[PineBar]) -> MarketData {
-    candlecraft_pine::market_data(&bars.iter().map(candlecraft_pine::PineBar::from).collect::<Vec<_>>())
+fn market_data(bars: &[PineBar], context: Option<&PineContext>) -> MarketData {
+    let mut market = candlecraft_pine::market_data(
+        &bars
+            .iter()
+            .map(candlecraft_pine::PineBar::from)
+            .collect::<Vec<_>>(),
+    );
+    if let Some(context) = context {
+        apply_market_context(&mut market, context);
+    }
+    market
+}
+
+/// Put the chart's metadata into the `MarketData` the VM reads. Absent or
+/// nonsensical values keep the VM's defaults, so a caller without a chart
+/// behaves exactly as before.
+fn apply_market_context(market: &mut MarketData, context: &PineContext) {
+    let text = |value: &Option<String>| value.as_deref().filter(|value| !value.is_empty());
+
+    if let Some(timeframe) = text(&context.timeframe) {
+        market.timeframe = timeframe.to_string();
+    }
+    if let Some(mintick) = context.mintick.filter(|value| value.is_finite() && *value > 0.0) {
+        market.mintick = mintick;
+    }
+
+    let sym = &mut market.syminfo;
+    for (target, value) in [
+        (&mut sym.ticker, text(&context.ticker)),
+        (&mut sym.tickerid, text(&context.tickerid)),
+        (&mut sym.main_tickerid, text(&context.main_tickerid)),
+        (&mut sym.prefix, text(&context.prefix)),
+        (&mut sym.currency, text(&context.currency)),
+        (&mut sym.basecurrency, text(&context.basecurrency)),
+        (&mut sym.kind, text(&context.symbol_type)),
+        (&mut sym.description, text(&context.description)),
+        (&mut sym.session, text(&context.session)),
+        (&mut sym.session_hours, text(&context.session_hours)),
+        (&mut sym.root, text(&context.root)),
+        (&mut sym.country, text(&context.country)),
+        (&mut sym.current_contract, text(&context.current_contract)),
+        (&mut sym.volumetype, text(&context.volumetype)),
+        (&mut sym.timezone, text(&context.timezone)),
+    ] {
+        if let Some(value) = value {
+            *target = value.to_string();
+        }
+    }
+    if let Some(minmove) = context
+        .minmove
+        .filter(|value| value.is_finite() && *value >= 1.0)
+    {
+        sym.minmove = minmove.round() as i64;
+    }
+    if let Some(pricescale) = context
+        .pricescale
+        .filter(|value| value.is_finite() && *value >= 1.0)
+    {
+        sym.pricescale = pricescale.round() as i64;
+    }
+    if let Some(pointvalue) = context
+        .pointvalue
+        .filter(|value| value.is_finite() && *value > 0.0)
+    {
+        sym.pointvalue = pointvalue;
+    }
+    if let Some(mincontract) = context
+        .mincontract
+        .filter(|value| value.is_finite() && *value > 0.0)
+    {
+        sym.mincontract = mincontract;
+    }
+    if let Some(expiration) = context.expiration_date.filter(|value| value.is_finite()) {
+        sym.expiration_date = Some(expiration.round() as i64);
+    }
 }
 
 fn input_value(input: &PineInputOverride) -> Option<InputValue> {
@@ -1325,6 +1527,41 @@ mod tests {
     }
 
     #[test]
+    fn a_chart_context_reaches_the_vm() {
+        let engine = PineEngine::default();
+        let source = "//@version=6\nindicator(\"Context\")\n\
+            plot(timeframe.in_seconds())\n\
+            plot(syminfo.mintick * 100)\n\
+            plot(syminfo.pointvalue)";
+        let context = PineContext {
+            timeframe: Some("5".into()),
+            ticker: Some("AAPL".into()),
+            symbol_type: Some("stock".into()),
+            currency: Some("USD".into()),
+            mintick: Some(0.25),
+            pointvalue: Some(2.0),
+            ..PineContext::default()
+        };
+
+        let run = engine.run_with_context(
+            None,
+            Some(source),
+            &bars(&[1.0, 2.0]),
+            Vec::new(),
+            Some(&context),
+        );
+        assert!(run.runtime_errors.is_empty(), "{:?}", run.runtime_errors);
+        assert_eq!(run.plots[0].values.last(), Some(&Some(300.0)));
+        assert_eq!(run.plots[1].values.last(), Some(&Some(25.0)));
+        assert_eq!(run.plots[2].values.last(), Some(&Some(2.0)));
+
+        // No context keeps the engine's defaults (the reported bug before the
+        // chart was plumbed through): the timeframe reads as a daily chart.
+        let uncontexted = engine.run(None, Some(source), &bars(&[1.0, 2.0]), Vec::new());
+        assert_eq!(uncontexted.plots[0].values.last(), Some(&Some(86_400.0)));
+    }
+
+    #[test]
     fn source_over_the_desktop_cap_is_a_structured_error() {
         let engine = PineEngine::default();
         let over = "x".repeat(MAX_PINE_SOURCE_BYTES + 1);
@@ -1371,7 +1608,7 @@ mod tests {
             ..RunBudget::DESKTOP
         };
         let options = run_options_with_budget(&[], budget);
-        let result = run_program(&program, &market_data(&bars(&[1.0; 64])), &options);
+        let result = run_program(&program, &market_data(&bars(&[1.0; 64]), None), &options);
         assert!(
             result.runtime_errors.iter().any(|error| matches!(
                 &error.kind,

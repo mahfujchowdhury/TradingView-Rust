@@ -335,7 +335,7 @@ export function createChartEdits(
       at: Date.now(),
     });
   }
-  /** OakScript panel: add the script to the chart, or take every instance of
+  /** Pine editor panel: add the script to the chart, or take every instance of
    *  it off the chart. */
   function toggleScriptOnChart(typeId: string) {
     toggleScriptOnTab(activeTab().id, typeId);

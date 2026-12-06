@@ -1,7 +1,7 @@
 /** Crossing Moving Averages with ADX Filter (BangtheClose): moving average bias with an ADX filter, always in the market. */
 import { compare } from 'oakscriptjs';
 import { close, color, eachBar, high, input, low, plot, strategy, ta, type Series } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 const { ge, gt, lt, le } = compare;
 

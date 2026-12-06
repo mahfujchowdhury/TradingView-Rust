@@ -27,7 +27,7 @@ export interface BacktestRequest {
   intrabars?: IntrabarsRef;
   /** The chart shows Heikin Ashi bars of `bars` (strategy on them; fills too unless fill_orders_on_standard_ohlc). */
   heikinAshi?: boolean;
-  /** Bars and properties of other symbols the script reads (OakScript strategies). */
+  /** Bars and properties of other symbols the script reads (legacy JavaScript strategies). */
   symbols?: OtherSymbolData;
   /** A strategy on a chart: the worker keeps its run, `bars` are the bars from `live.from` (see live-runs.ts). */
   live?: LiveRequest;
@@ -42,7 +42,7 @@ export interface BacktestError {
   missing?: { symbol: string; timeframe: string; events?: boolean }[];
 }
 
-/** A finished run: the report, and the script's drawing output (plots, markers...) for OakScript strategies. */
+/** A finished run: the report, and the script's drawing output (plots, markers...) for legacy JavaScript strategies. */
 export interface BacktestOutput {
   report: BacktestReport;
   visuals?: unknown;

@@ -1,6 +1,6 @@
 /** Price channel strategy (built-in): stop entries at the highest high and the lowest low of `length` bars. */
 import { close, high, input, low, strategy, ta } from 'oakscriptjs/script';
-import type { ScriptStrategy } from '../oakscript';
+import type { ScriptStrategy } from '../legacy-script';
 
 function body(): void {
   strategy('Price channel strategy', { overlay: true });

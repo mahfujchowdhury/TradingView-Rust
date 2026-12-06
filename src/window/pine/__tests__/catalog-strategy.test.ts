@@ -4,7 +4,7 @@ import { PINE_SCRIPTS } from "../../../backtester/pine-scripts";
 import { pineStrategySource } from "../../../backtester/pine-scripts/lookup";
 import type { Bar } from "../../../backtester/types";
 import type { BacktestOutput } from "../../../backtester/worker-types";
-import type { OakCompiledMeta } from "../../oakscript/engine-types";
+import type { ScriptCompiledMeta } from "../../pine-editor/engine-types";
 import type { PineCompileResult, PineRunResult } from "../engine";
 import type { PineStrategyOutcomeWire } from "../pine-wire";
 import { catalogStrategyTarget, runCatalogStrategy, runPineCatalogStrategy, type PineCatalogHost } from "../catalog-strategy";
@@ -72,7 +72,7 @@ function runFixture(): PineRunResult {
   };
 }
 
-const meta = {} as OakCompiledMeta;
+const meta = {} as ScriptCompiledMeta;
 
 function fakeHost(run: PineRunResult = runFixture()) {
   const compile = vi.fn(async (): Promise<PineCompileResult> => ({ success: true, meta, diagnostics: [] }));

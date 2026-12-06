@@ -47,10 +47,10 @@ void hydrateKv().finally(async () => {
     render(() => <ScreenerWindow />, document.getElementById("root") as HTMLElement);
     return;
   }
-  // The OakScript editor's own window (#325, "Open editor ▸ New window") holds the editor only.
-  if (new URLSearchParams(location.search).get("view") === "oakscript") {
-    const { OakScriptWindow } = await import("./window/oakscript/OakScriptWindow");
-    render(() => <OakScriptWindow />, document.getElementById("root") as HTMLElement);
+  // The Pine editor's own window (#325, "Open editor ▸ New window") holds the editor only.
+  if (new URLSearchParams(location.search).get("view") === "pine-editor") {
+    const { PineEditorWindow } = await import("./window/pine-editor/PineEditorWindow");
+    render(() => <PineEditorWindow />, document.getElementById("root") as HTMLElement);
     return;
   }
   // An embedded widget (#339) holds that widget only.
