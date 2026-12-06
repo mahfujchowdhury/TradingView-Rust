@@ -516,8 +516,6 @@ pub async fn mt5_remove_account(app: AppHandle, manager: State<'_, Mt5Manager>, 
     Ok(())
 }
 
-#[tauri::command]
-#[specta::specta]
 pub async fn search_symbols(app: &AppHandle, manager: &Mt5Manager, query: &str) -> Vec<SymbolSearchResult> {
     let accounts = {
         let Ok(inner) = manager.inner.lock() else { return Vec::new() };
