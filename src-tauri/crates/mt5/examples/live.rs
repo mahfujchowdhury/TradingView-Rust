@@ -41,6 +41,23 @@ async fn main() -> candlecraft_mt5::Result<()> {
         println!("no XAUUSD/BTCUSD symbol found");
         return Ok(());
     }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    for name in &chosen {
+        let daily = client
+            .candles(name, candlecraft_mt5::Timeframe::D1, now - 10 * 86400, now)
+            .await?;
+        println!("{name} D1 bars={}", daily.len());
+        if let Some(last) = daily.last() {
+            println!("  last {} {} {} {} {}", last.timestamp, last.open, last.high, last.low, last.close);
+        }
+        let minute = client
+            .candles(name, candlecraft_mt5::Timeframe::M15, now - 2 * 86400, now)
+            .await?;
+        println!("{name} M15 bars={}", minute.len());
+    }
     client.subscribe(&chosen).await?;
     let mut quotes = client.quotes();
     let started = std::time::Instant::now();
