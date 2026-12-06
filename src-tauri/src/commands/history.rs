@@ -5,6 +5,7 @@
  */
 use crate::data::provider::Provider;
 use crate::data::types::Candle;
+use crate::mt5::Mt5Manager;
 use crate::plugins::data as plugin;
 use candlecraft_core::history::{self, History};
 use tauri::{AppHandle, State};
@@ -26,10 +27,14 @@ pub async fn clear_cache(app: AppHandle) -> Result<(), String> {
 pub async fn get_daily_history(
     app: AppHandle,
     provider: State<'_, Provider>,
+    mt5: State<'_, Mt5Manager>,
     symbol: String,
     days: u32,
     adjusted: bool,
 ) -> Result<History, String> {
+    if let Some(route) = mt5.route(&symbol) {
+        return crate::mt5::daily_history(&mt5, &route, days).await;
+    }
     // A data plugin's symbol (plugins/data.rs), here and in the commands below.
     if let Some(r) = plugin::route(&app, &symbol) {
         return Ok(History { bars: plugin::recent(&app, &r, "day", 1, days).await?, partial: false });
@@ -48,11 +53,15 @@ pub async fn get_daily_history(
 pub async fn get_minute_history(
     app: AppHandle,
     provider: State<'_, Provider>,
+    mt5: State<'_, Mt5Manager>,
     symbol: String,
     days: u32,
     interval_min: u32,
     adjusted: bool,
 ) -> Result<History, String> {
+    if let Some(route) = mt5.route(&symbol) {
+        return crate::mt5::minute_history(&mt5, &route, days, interval_min).await;
+    }
     if let Some(r) = plugin::route(&app, &symbol) {
         return Ok(History { bars: plugin::recent(&app, &r, "minute", interval_min.max(1), days).await?, partial: false });
     }
@@ -69,11 +78,15 @@ pub async fn get_minute_history(
 pub async fn get_second_history(
     app: AppHandle,
     provider: State<'_, Provider>,
+    mt5: State<'_, Mt5Manager>,
     symbol: String,
     mult: u32,
     days: u32,
     adjusted: bool,
 ) -> Result<History, String> {
+    if mt5.route(&symbol).is_some() {
+        return Err("MT5 does not serve second bars".to_string());
+    }
     if let Some(r) = plugin::route(&app, &symbol) {
         return Ok(History { bars: plugin::recent(&app, &r, "second", mult, days).await?, partial: false });
     }
@@ -86,8 +99,11 @@ pub async fn get_second_history(
 /// real-time account (the gateway refuses the others).
 #[tauri::command]
 #[specta::specta]
-pub async fn get_ticks(app: AppHandle, symbol: String, before_ms: Option<f64>, from_ms: Option<f64>, count: u32) -> Result<Vec<plugin::Tick>, String> {
+pub async fn get_ticks(app: AppHandle, mt5: State<'_, Mt5Manager>, symbol: String, before_ms: Option<f64>, from_ms: Option<f64>, count: u32) -> Result<Vec<plugin::Tick>, String> {
     let count = count.clamp(1, MAX_TICKS);
+    if mt5.route(&symbol).is_some() {
+        return Err("MT5 does not serve tick history".to_string());
+    }
     if let Some(r) = plugin::route(&app, &symbol) {
         return plugin::ticks(&app, &r, before_ms, from_ms, count).await;
     }
@@ -108,11 +124,15 @@ const MAX_TICKS: u32 = 100_000;
 pub async fn get_second_history_tail(
     app: AppHandle,
     provider: State<'_, Provider>,
+    mt5: State<'_, Mt5Manager>,
     symbol: String,
     mult: u32,
     since_sec: f64,
     adjusted: bool,
 ) -> Result<Vec<Candle>, String> {
+    if mt5.route(&symbol).is_some() {
+        return Err("MT5 does not serve second bars".to_string());
+    }
     if let Some(r) = plugin::route(&app, &symbol) {
         let to = candlecraft_core::clock::now();
         return plugin::bars(&app, &r, "second", mult, since_sec + 1.0, to, 5_000).await;
@@ -133,6 +153,7 @@ pub async fn get_second_history_tail(
 pub async fn get_aggregates_before(
     app: AppHandle,
     provider: State<'_, Provider>,
+    mt5: State<'_, Mt5Manager>,
     symbol: String,
     timespan: String,
     mult: u32,
@@ -142,6 +163,16 @@ pub async fn get_aggregates_before(
     span_days: u32,
     adjusted: bool,
 ) -> Result<Vec<Candle>, String> {
+    if let Some(route) = mt5.route(&symbol) {
+        let resolution = match timespan.as_str() {
+            "day" => "1D".to_string(),
+            "minute" => mult.to_string(),
+            _ => return Err("MT5 does not serve this pager".to_string()),
+        };
+        let to = before_sec as i64;
+        let from = to - span_days.max(1) as i64 * 86400;
+        return Ok(crate::mt5::history_before(&mt5, &route, &resolution, from, to).await?.bars);
+    }
     if let Some(r) = plugin::route(&app, &symbol) {
         return plugin::before(&app, &r, &timespan, mult, before_sec, span_days).await;
     }
@@ -159,12 +190,18 @@ pub async fn get_aggregates_before(
 pub async fn get_daily_history_before(
     app: AppHandle,
     provider: State<'_, Provider>,
+    mt5: State<'_, Mt5Manager>,
     symbol: String,
     // Seconds since epoch as `f64` — see `get_aggregates_before`.
     before_sec: f64,
     span_days: u32,
     adjusted: bool,
 ) -> Result<Vec<Candle>, String> {
+    if let Some(route) = mt5.route(&symbol) {
+        let to = before_sec as i64;
+        let from = to - span_days.max(1) as i64 * 86400;
+        return Ok(crate::mt5::history_before(&mt5, &route, "1D", from, to).await?.bars);
+    }
     if let Some(r) = plugin::route(&app, &symbol) {
         return plugin::before(&app, &r, "day", 1, before_sec, span_days).await;
     }

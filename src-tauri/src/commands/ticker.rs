@@ -6,13 +6,17 @@
 use crate::data::provider::Provider;
 use crate::data::session::SymbolSession;
 use crate::data::types::{Snapshot, SymbolSearchResult, TickerInfo};
+use crate::mt5::Mt5Manager;
 use crate::plugins::data as plugin;
 use candlecraft_core::commands as core;
 use tauri::{AppHandle, State};
 
 #[tauri::command]
 #[specta::specta]
-pub async fn get_ticker_info(app: AppHandle, provider: State<'_, Provider>, symbol: String) -> Result<TickerInfo, String> {
+pub async fn get_ticker_info(app: AppHandle, provider: State<'_, Provider>, mt5: State<'_, Mt5Manager>, symbol: String) -> Result<TickerInfo, String> {
+    if let Some(route) = mt5.route(&symbol) {
+        return crate::mt5::ticker_info(&mt5, &route).ok_or_else(|| format!("No MT5 symbol info for {symbol}"));
+    }
     // A data plugin's symbol (plugins/data.rs), here and in the commands below.
     if let Some(r) = plugin::route(&app, &symbol) {
         return plugin::ticker_info(&app, &r).await;
@@ -26,7 +30,10 @@ pub async fn get_ticker_info(app: AppHandle, provider: State<'_, Provider>, symb
 /// follows the symbol's own market.
 #[tauri::command]
 #[specta::specta]
-pub async fn get_symbol_session(app: AppHandle, provider: State<'_, Provider>, symbol: String) -> Result<SymbolSession, String> {
+pub async fn get_symbol_session(app: AppHandle, provider: State<'_, Provider>, mt5: State<'_, Mt5Manager>, symbol: String) -> Result<SymbolSession, String> {
+    if let Some(route) = mt5.route(&symbol) {
+        return crate::mt5::session(&mt5, &route).ok_or_else(|| format!("No MT5 symbol session for {symbol}"));
+    }
     if let Some(r) = plugin::route(&app, &symbol) {
         return plugin::session(&app, &r).await;
     }
@@ -36,7 +43,10 @@ pub async fn get_symbol_session(app: AppHandle, provider: State<'_, Provider>, s
 
 #[tauri::command]
 #[specta::specta]
-pub async fn get_ticker_snapshot(app: AppHandle, provider: State<'_, Provider>, symbol: String) -> Result<Snapshot, String> {
+pub async fn get_ticker_snapshot(app: AppHandle, provider: State<'_, Provider>, mt5: State<'_, Mt5Manager>, symbol: String) -> Result<Snapshot, String> {
+    if let Some(route) = mt5.route(&symbol) {
+        return crate::mt5::snapshot(&mt5, &route).await;
+    }
     if let Some(r) = plugin::route(&app, &symbol) {
         return plugin::snapshot(&app, &r).await;
     }
@@ -51,6 +61,7 @@ pub async fn get_ticker_snapshot(app: AppHandle, provider: State<'_, Provider>, 
 pub async fn search_tickers(
     app: AppHandle,
     provider: State<'_, Provider>,
+    mt5: State<'_, Mt5Manager>,
     query: String,
     type_filter: Option<String>,
 ) -> Result<Vec<SymbolSearchResult>, String> {
@@ -59,14 +70,13 @@ pub async fn search_tickers(
         return Ok(core::search_tickers(&provider, &query, type_filter.as_deref()).await?);
     }
     let (own, plugins) = tokio::join!(core::search_tickers(&provider, &query, None), plugin::search(&app, &query));
-    match own {
-        Ok(mut rows) => {
-            rows.extend(plugins);
-            Ok(rows)
-        }
-        Err(_) if !plugins.is_empty() => Ok(plugins),
-        Err(e) => Err(e.into()),
-    }
+    let mut rows = match own {
+        Ok(rows) => rows,
+        Err(_) => Vec::new(),
+    };
+    rows.extend(plugins);
+    rows.extend(crate::mt5::search_symbols(&mt5, &query));
+    Ok(rows)
 }
 
 /// Economy tab of the symbol search: the series matching `query` (the most

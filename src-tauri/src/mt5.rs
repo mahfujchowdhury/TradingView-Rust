@@ -17,7 +17,9 @@ use candlecraft_mt5::{Client, Config, Symbol, Timeframe};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::data::types::{Candle, SymbolSearchResult, TickerInfo};
+use crate::data::session::SymbolSession;
+use crate::data::types::{Candle, ChartQuote, ChartTrade, Snapshot, SymbolSearchResult, TickerInfo, TradeTick};
+use tauri_specta::Event;
 
 const FILE: &str = "mt5.json";
 
@@ -236,12 +238,50 @@ fn spawn_quotes(app: AppHandle, saved: SavedAccount, client: Client) -> QuoteTas
     let exchange = saved.exchange.clone();
     tauri::async_runtime::spawn(async move {
         while let Ok(quote) = quotes.recv().await {
+            let ticker = quote.symbol;
+            let symbol = format!("{exchange}:{ticker}");
+            let time_sec = quote.time_ms as f64 / 1000.0;
+            let _ = ChartTrade {
+                symbol: symbol.clone(),
+                time: time_sec,
+                price: quote.bid,
+                high: quote.bid,
+                low: quote.bid,
+                volume: 0.0,
+                regular: true,
+            }
+            .emit(&app);
+            let _ = ChartQuote {
+                symbol: symbol.clone(),
+                time: quote.time_ms as f64,
+                bid: Some(quote.bid),
+                ask: Some(quote.ask),
+                bid_size: None,
+                ask_size: None,
+            }
+            .emit(&app);
+            let _ = TradeTick {
+                symbol: symbol.clone(),
+                price: quote.bid,
+                change: None,
+                change_percent: None,
+                ext_change_percent: None,
+                volume: None,
+                source: Some("live".to_string()),
+                trade_price: Some(quote.bid),
+                trade_time: Some(time_sec),
+                trade_high: Some(quote.bid),
+                trade_low: Some(quote.bid),
+                day_high: None,
+                day_low: None,
+            }
+            .emit(&app);
             let _ = app.emit(
                 "mt5-quote",
                 Mt5Quote {
                     account: account.clone(),
                     exchange: exchange.clone(),
-                    ticker: quote.symbol,
+                    ticker,
                     bid: quote.bid,
                     ask: quote.ask,
                     time_ms: quote.time_ms,
@@ -252,6 +292,12 @@ fn spawn_quotes(app: AppHandle, saved: SavedAccount, client: Client) -> QuoteTas
 }
 
 impl Mt5Manager {
+    pub fn load(&self, app: &AppHandle) {
+        if let Ok(mut inner) = self.inner.lock() {
+            inner.accounts = read_saved(app);
+        }
+    }
+
     fn install(&self, app: &AppHandle, saved: SavedAccount, client: Client) -> Mt5AccountView {
         let mut inner = self.inner.lock().unwrap();
         if let Some(old) = inner.tasks.remove(&saved.id) {
@@ -410,9 +456,9 @@ pub async fn mt5_remove_account(app: AppHandle, manager: State<'_, Mt5Manager>, 
 
 #[tauri::command]
 #[specta::specta]
-pub async fn mt5_search(manager: State<'_, Mt5Manager>, query: String) -> Result<Vec<SymbolSearchResult>, String> {
+pub fn search_symbols(manager: &Mt5Manager, query: &str) -> Vec<SymbolSearchResult> {
     let accounts = {
-        let inner = manager.inner.lock().map_err(|_| "MT5 manager is locked".to_string())?;
+        let Ok(inner) = manager.inner.lock() else { return Vec::new() };
         inner
             .accounts
             .iter()
@@ -445,7 +491,13 @@ pub async fn mt5_search(manager: State<'_, Mt5Manager>, query: String) -> Result
         }
     }
     rows.sort_by(|a, b| a.ticker.cmp(&b.ticker));
-    Ok(rows)
+    rows
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn mt5_search(manager: State<'_, Mt5Manager>, query: String) -> Result<Vec<SymbolSearchResult>, String> {
+    Ok(search_symbols(&manager, &query))
 }
 
 #[tauri::command]
@@ -453,6 +505,14 @@ pub async fn mt5_search(manager: State<'_, Mt5Manager>, query: String) -> Result
 pub async fn mt5_subscribe(manager: State<'_, Mt5Manager>, account: String, symbols: Vec<String>) -> Result<(), String> {
     let client = manager.client(&account)?;
     client.subscribe(&symbols).await.map_err(|e| e.to_string())
+}
+
+pub async fn subscribe_route(manager: &Mt5Manager, route: &Route) -> Result<(), String> {
+    let client = manager.client(&route.account)?;
+    client
+        .subscribe(std::slice::from_ref(&route.ticker))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 pub async fn daily_history(manager: &Mt5Manager, route: &Route, days: u32) -> Result<History, String> {
@@ -508,6 +568,53 @@ pub fn ticker_info(manager: &Mt5Manager, route: &Route) -> Option<TickerInfo> {
         symbol_type: Some(symbol_type(&route.ticker)),
         security_type: Some(symbol_type(&route.ticker)),
         ..TickerInfo::default()
+    })
+}
+
+pub fn session(manager: &Mt5Manager, route: &Route) -> Option<SymbolSession> {
+    let client = manager.client(&route.account).ok()?;
+    let symbol = client.symbol(&route.ticker)?;
+    let pricescale = 10f64.powi(symbol.digits.max(0)) as u32;
+    Some(SymbolSession {
+        timezone: "UTC".to_string(),
+        session: "24x7".to_string(),
+        subsessions: Vec::new(),
+        holidays: String::new(),
+        corrections: String::new(),
+        pricescale,
+        minmov: 1,
+        variable_tick_size: String::new(),
+        intervals: vec!["1", "5", "15", "30", "60", "240", "1D"].into_iter().map(str::to_string).collect(),
+        bar_origin: None,
+        point_value: Some(1.0),
+    })
+}
+
+pub async fn snapshot(manager: &Mt5Manager, route: &Route) -> Result<Snapshot, String> {
+    let client = manager.client(&route.account)?;
+    let now = now_sec();
+    let bars = client
+        .candles(&route.ticker, Timeframe::D1, now - 10 * 86400, now)
+        .await
+        .map_err(|e| e.to_string())?;
+    let day = bars.last();
+    let prev = if bars.len() >= 2 { bars.get(bars.len() - 2) } else { None };
+    let quote = client.quote(&route.ticker);
+    let last = quote.map(|q| if q.bid > 0.0 { q.bid } else { q.ask }).or_else(|| day.map(|d| d.close)).unwrap_or(0.0);
+    let previous = prev.map(|d| d.close).or_else(|| day.map(|d| d.open)).unwrap_or(last);
+    let change = last - previous;
+    let change_percent = if previous != 0.0 { change / previous * 100.0 } else { 0.0 };
+    Ok(Snapshot {
+        ticker: route.ticker.clone(),
+        last,
+        change,
+        change_percent,
+        day_high: day.map(|d| d.high).unwrap_or(last),
+        day_low: day.map(|d| d.low).unwrap_or(last),
+        day_volume: day.map(|d| d.tick_volume as f64).unwrap_or(0.0),
+        ext_change_percent: None,
+        source: "MT5".to_string(),
+        updated_ms: now as f64 * 1000.0,
     })
 }
 

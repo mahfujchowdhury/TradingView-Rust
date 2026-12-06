@@ -25,6 +25,7 @@ import { GeneralTab } from "./app-settings/GeneralTab";
 import { LocalDataTab } from "./app-settings/LocalDataTab";
 import { NetworkTab } from "./app-settings/NetworkTab";
 import { PluginsTab } from "./app-settings/PluginsTab";
+import { Mt5Tab } from "./app-settings/Mt5Tab";
 import { ServiceTab } from "./app-settings/ServiceTab";
 import { TabsTab } from "./app-settings/TabsTab";
 
@@ -33,7 +34,7 @@ export { crosshairSyncSetting } from "./app-settings/store";
 export { ThemePicker } from "./app-settings/GeneralTab";
 
 export type AppSettingsTabId =
-  | "general" | "tabs" | "alerts" | "service" | "network" | "agents" | "plugins" | "local-data" | "about";
+  | "general" | "tabs" | "alerts" | "service" | "network" | "agents" | "plugins" | "mt5" | "local-data" | "about";
 
 type Props = {
   onClose: () => void;
@@ -58,6 +59,8 @@ const TABS: { id: AppSettingsTabId; label: string; icon: string }[] = [
   ...(isTauri() ? [{ id: "agents" as const, label: "Coding agents", icon: "settings-agents" }] : []),
   // Data and broker plugins on this computer (desktop app only: they connect to a local endpoint).
   ...(isTauri() ? [{ id: "plugins" as const, label: "Plugins", icon: "settings-plugins" }] : []),
+  // Native MetaTrader 5 connections (desktop app only: direct broker sockets).
+  ...(isTauri() ? [{ id: "mt5" as const, label: "MetaTrader 5", icon: "settings-plugins" }] : []),
   // Folders of CSV files kept in sync with the imported series (desktop app only: they need the disk).
   ...(isTauri() ? [{ id: "local-data" as const, label: "Local data", icon: "settings-local-data" }] : []),
   { id: "about", label: "About", icon: "settings-about" },
@@ -74,6 +77,7 @@ export function AppSettingsDialog(props: Props) {
       case "network": return <NetworkTab />;
       case "agents": return <AgentsTab />;
       case "plugins": return <PluginsTab />;
+      case "mt5": return <Mt5Tab />;
       case "local-data": return <LocalDataTab />;
       case "about": return <AboutTab />;
       default: return <GeneralTab themeSetting={props.themeSetting} onThemeChange={props.onThemeChange} />;

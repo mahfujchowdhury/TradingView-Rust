@@ -319,7 +319,9 @@ pub fn run() {
             let token_file = app.path().app_local_data_dir().unwrap_or_else(|_| data::cache_root()).join("gateway-install.json");
             app.manage(candlecraft_core::start(&host, &provider, token_file));
             app.manage(provider);
-    app.manage(mt5::Mt5Manager::default());
+    let mt5 = mt5::Mt5Manager::default();
+    mt5.load(app.handle());
+    app.manage(mt5);
             let screener = screener::Screener::default();
             screener.start_prefetch();
             app.manage(screener);

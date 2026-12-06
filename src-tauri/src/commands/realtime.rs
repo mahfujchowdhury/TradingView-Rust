@@ -9,6 +9,7 @@
  * shared with the web server (`candlecraft_core::commands`).
  */
 use crate::data::types::{SubscribeMsg, WsHandle};
+use crate::mt5::Mt5Manager;
 use candlecraft_core::commands as core;
 use tauri::State;
 
@@ -21,11 +22,16 @@ use tauri::State;
 pub async fn set_chart_subscription(
     app: tauri::AppHandle,
     live: State<'_, WsHandle>,
+    mt5: State<'_, Mt5Manager>,
     window: tauri::Window,
     pane: String,
     symbol: Option<String>,
 ) -> Result<(), String> {
     let owner = core::chart_owner(window.label(), &pane);
+    if let Some(route) = symbol.as_deref().and_then(|s| mt5.route(s)) {
+        crate::mt5::subscribe_route(&mt5, &route).await?;
+        return Ok(core::subscribe(&live, SubscribeMsg::SetChart { owner, symbol: None }).await?);
+    }
     // A data plugin's symbol streams from its plugin; the app's own live task drops the slot.
     let symbol = if crate::plugins::data::set_chart(&app, &owner, symbol.as_deref()) { None } else { symbol };
     Ok(core::subscribe(&live, SubscribeMsg::SetChart { owner, symbol: core::live_symbol(symbol) }).await?)
@@ -38,11 +44,15 @@ pub async fn set_chart_subscription(
 pub async fn watch_ticks(
     app: tauri::AppHandle,
     live: State<'_, WsHandle>,
+    mt5: State<'_, Mt5Manager>,
     window: tauri::Window,
     pane: String,
     symbol: Option<String>,
 ) -> Result<(), String> {
     let owner = core::chart_owner(window.label(), &pane);
+    if symbol.as_deref().and_then(|s| mt5.route(s)).is_some() {
+        return Err("MT5 does not serve tick history".to_string());
+    }
     let symbol = if crate::plugins::data::watch_ticks(&app, &owner, symbol.as_deref()) { None } else { symbol };
     Ok(core::subscribe(&live, SubscribeMsg::SetTicks { owner, symbol: core::live_symbol(symbol) }).await?)
 }
@@ -55,11 +65,20 @@ pub async fn watch_ticks(
 pub async fn set_watchlist_subscription(
     app: tauri::AppHandle,
     live: State<'_, WsHandle>,
+    mt5: State<'_, Mt5Manager>,
     window: tauri::Window,
     symbols: Vec<String>,
 ) -> Result<(), String> {
     let owner = window.label().to_string();
-    let symbols = crate::plugins::data::set_watchlist(&app, &owner, symbols);
+    let mut remaining = Vec::new();
+    for symbol in symbols {
+        if let Some(route) = mt5.route(&symbol) {
+            crate::mt5::subscribe_route(&mt5, &route).await?;
+        } else {
+            remaining.push(symbol);
+        }
+    }
+    let symbols = crate::plugins::data::set_watchlist(&app, &owner, remaining);
     Ok(core::subscribe(&live, SubscribeMsg::SetWatchlist { owner, symbols: core::live_symbols(symbols) }).await?)
 }
 
