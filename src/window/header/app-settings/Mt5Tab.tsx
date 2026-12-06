@@ -12,6 +12,15 @@ import { commands } from "../../../bindings";
 import { translatePlural } from "../../../i18n/translator";
 import { Section } from "./parts";
 
+type CommandResult<T> = { status: "ok"; data: T } | { status: "error"; error: string };
+
+/** The generated commands wrap a Rust `Result` instead of rejecting. */
+async function call<T>(pending: Promise<CommandResult<T>>): Promise<T> {
+  const result = await pending;
+  if (result.status === "error") throw new Error(result.error);
+  return result.data;
+}
+
 export function Mt5Tab() {
   const [accounts, setAccounts] = createSignal<Mt5AccountView[]>([]);
   const [server, setServer] = createSignal("");
@@ -24,18 +33,18 @@ export function Mt5Tab() {
 
   const refresh = async () => {
     try {
-      setAccounts(await commands.mt5Accounts());
+      setAccounts(await call(commands.mt5Accounts()));
     } catch (e) {
       setError(String(e));
     }
   };
   onMount(() => void refresh());
 
-  const run = async (what: string, action: () => Promise<unknown>) => {
+  const run = async (what: string, action: () => Promise<CommandResult<unknown>>) => {
     setBusy(what);
     setError(null);
     try {
-      await action();
+      await call(action());
       await refresh();
       return true;
     } catch (e) {
