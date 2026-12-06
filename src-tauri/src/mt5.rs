@@ -311,7 +311,10 @@ impl Mt5Manager {
         } else {
             inner.accounts.push(saved.clone());
         }
-        view(&saved, &inner)
+        let view = view(&saved, &inner);
+        drop(inner);
+        let _ = app.emit("mt5-accounts-changed", ());
+        view
     }
 
     pub fn route(&self, symbol: &str) -> Option<Route> {
@@ -321,10 +324,15 @@ impl Mt5Manager {
             .accounts
             .iter()
             .find(|a| a.exchange.eq_ignore_ascii_case(exchange))?;
+        let ticker = inner
+            .clients
+            .get(&saved.id)
+            .and_then(|client| client.resolve_name(ticker))
+            .unwrap_or_else(|| ticker.to_string());
         Some(Route {
             account: saved.id.clone(),
             exchange: saved.exchange.clone(),
-            ticker: ticker.to_string(),
+            ticker,
         })
     }
 
@@ -337,6 +345,32 @@ impl Mt5Manager {
             .cloned()
             .ok_or_else(|| "The MT5 account is not connected".to_string())
     }
+}
+
+/// Reconnects the saved accounts at startup. The password comes from the OS
+/// credential store; a failure leaves the account listed as "Not connected".
+pub fn auto_connect(app: &AppHandle) {
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        for saved in read_saved(&handle) {
+            if handle.state::<Mt5Manager>().client(&saved.id).is_ok() {
+                continue;
+            }
+            let Some(password) = read_password(&handle, &saved.id) else {
+                continue;
+            };
+            let Ok(login) = saved.login.parse::<u64>() else {
+                continue;
+            };
+            match connect_client(&saved.server, login, &password).await {
+                Ok((client, demo, _)) => {
+                    let saved = SavedAccount { demo, ..saved };
+                    handle.state::<Mt5Manager>().install(&handle, saved, client);
+                }
+                Err(error) => eprintln!("[mt5] auto-connect {}: {error}", saved.login),
+            }
+        }
+    });
 }
 
 #[tauri::command]
@@ -429,6 +463,7 @@ pub async fn mt5_disconnect(app: AppHandle, manager: State<'_, Mt5Manager>, id: 
     if let Some(client) = client {
         client.close().await;
     }
+    let _ = app.emit("mt5-accounts-changed", ());
     Ok(())
 }
 
@@ -451,6 +486,8 @@ pub async fn mt5_remove_account(app: AppHandle, manager: State<'_, Mt5Manager>, 
     write_saved(&app, &accounts)?;
     let mut inner = manager.inner.lock().map_err(|_| "MT5 manager is locked".to_string())?;
     inner.accounts.retain(|a| a.id != id);
+    drop(inner);
+    let _ = app.emit("mt5-accounts-changed", ());
     Ok(())
 }
 

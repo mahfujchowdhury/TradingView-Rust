@@ -173,6 +173,17 @@ impl Client {
         self.inner.symbols.read().unwrap().values().cloned().collect()
     }
 
+    /// The broker's own spelling of `name`: exact first, else a
+    /// case-insensitive match (older charts and watchlists uppercased
+    /// XAUUSDm to XAUUSDM).
+    pub fn resolve_name(&self, name: &str) -> Option<String> {
+        let symbols = self.inner.symbols.read().unwrap();
+        if symbols.contains_key(name) {
+            return Some(name.to_string());
+        }
+        symbols.keys().find(|key| key.eq_ignore_ascii_case(name)).cloned()
+    }
+
     pub async fn subscribe(&self, symbols: &[String]) -> Result<()> {
         let mut ids = Vec::new();
         {

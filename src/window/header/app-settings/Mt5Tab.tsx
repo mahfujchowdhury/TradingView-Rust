@@ -6,7 +6,8 @@
  * password goes to the OS credential store; only the account metadata is
  * kept by the backend.
  */
-import { createSignal, For, onMount, Show } from "solid-js";
+import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { listen } from "@tauri-apps/api/event";
 import type { Mt5AccountView } from "../../../bindings";
 import { commands } from "../../../bindings";
 import { translatePlural } from "../../../i18n/translator";
@@ -38,7 +39,12 @@ export function Mt5Tab() {
       setError(String(e));
     }
   };
-  onMount(() => void refresh());
+  onMount(() => {
+    void refresh();
+    let off: (() => void) | undefined;
+    void listen("mt5-accounts-changed", () => void refresh()).then((unlisten) => (off = unlisten));
+    onCleanup(() => off?.());
+  });
 
   const run = async (what: string, action: () => Promise<CommandResult<unknown>>) => {
     setBusy(what);

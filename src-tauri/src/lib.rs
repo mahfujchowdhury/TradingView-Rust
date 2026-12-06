@@ -322,6 +322,7 @@ pub fn run() {
     let mt5 = mt5::Mt5Manager::default();
     mt5.load(app.handle());
     app.manage(mt5);
+    mt5::auto_connect(app.handle());
             let screener = screener::Screener::default();
             screener.start_prefetch();
             app.manage(screener);
