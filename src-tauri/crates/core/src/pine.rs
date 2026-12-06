@@ -1255,13 +1255,15 @@ fn market_data(bars: &[PineBar], context: Option<&PineContext>) -> MarketData {
     market
 }
 
+fn non_empty(value: &Option<String>) -> Option<&str> {
+    value.as_deref().filter(|value| !value.is_empty())
+}
+
 /// Put the chart's metadata into the `MarketData` the VM reads. Absent or
 /// nonsensical values keep the VM's defaults, so a caller without a chart
 /// behaves exactly as before.
 fn apply_market_context(market: &mut MarketData, context: &PineContext) {
-    let text = |value: &Option<String>| value.as_deref().filter(|value| !value.is_empty());
-
-    if let Some(timeframe) = text(&context.timeframe) {
+    if let Some(timeframe) = non_empty(&context.timeframe) {
         market.timeframe = timeframe.to_string();
     }
     if let Some(mintick) = context.mintick.filter(|value| value.is_finite() && *value > 0.0) {
@@ -1270,21 +1272,21 @@ fn apply_market_context(market: &mut MarketData, context: &PineContext) {
 
     let sym = &mut market.syminfo;
     for (target, value) in [
-        (&mut sym.ticker, text(&context.ticker)),
-        (&mut sym.tickerid, text(&context.tickerid)),
-        (&mut sym.main_tickerid, text(&context.main_tickerid)),
-        (&mut sym.prefix, text(&context.prefix)),
-        (&mut sym.currency, text(&context.currency)),
-        (&mut sym.basecurrency, text(&context.basecurrency)),
-        (&mut sym.kind, text(&context.symbol_type)),
-        (&mut sym.description, text(&context.description)),
-        (&mut sym.session, text(&context.session)),
-        (&mut sym.session_hours, text(&context.session_hours)),
-        (&mut sym.root, text(&context.root)),
-        (&mut sym.country, text(&context.country)),
-        (&mut sym.current_contract, text(&context.current_contract)),
-        (&mut sym.volumetype, text(&context.volumetype)),
-        (&mut sym.timezone, text(&context.timezone)),
+        (&mut sym.ticker, non_empty(&context.ticker)),
+        (&mut sym.tickerid, non_empty(&context.tickerid)),
+        (&mut sym.main_tickerid, non_empty(&context.main_tickerid)),
+        (&mut sym.prefix, non_empty(&context.prefix)),
+        (&mut sym.currency, non_empty(&context.currency)),
+        (&mut sym.basecurrency, non_empty(&context.basecurrency)),
+        (&mut sym.kind, non_empty(&context.symbol_type)),
+        (&mut sym.description, non_empty(&context.description)),
+        (&mut sym.session, non_empty(&context.session)),
+        (&mut sym.session_hours, non_empty(&context.session_hours)),
+        (&mut sym.root, non_empty(&context.root)),
+        (&mut sym.country, non_empty(&context.country)),
+        (&mut sym.current_contract, non_empty(&context.current_contract)),
+        (&mut sym.volumetype, non_empty(&context.volumetype)),
+        (&mut sym.timezone, non_empty(&context.timezone)),
     ] {
         if let Some(value) = value {
             *target = value.to_string();
