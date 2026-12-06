@@ -362,9 +362,10 @@ export async function resolveSymbol(symbol: string): Promise<SymbolInfo> {
     const info = await getTickerInfo(fullName);
     return { exchange: exchangeName(info.exchange) || exchangeCode(info.exchange), ticker: info.ticker, fullName, description: info.name ?? "", currency: info.currency };
   }
-  const { ticker } = splitSymbol(symbol);
+  const { ticker: rawTicker } = splitSymbol(symbol);
   const info = await getTickerInfo(symbol);
   const full = isFullSymbol(symbol);
+  const ticker = info.ticker || rawTicker;
   const code = full ? splitSymbol(symbol).exchange.toUpperCase() : exchangeCode(info.exchange);
   return {
     exchange: exchangeName(info.exchange) || code,

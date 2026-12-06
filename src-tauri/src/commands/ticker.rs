@@ -1,5 +1,5 @@
-/*
- * Ticker reference + snapshot commands — back the WatchlistDetail panel and
+﻿/*
+ * Ticker reference + snapshot commands â€” back the WatchlistDetail panel and
  * the symbol search. The bodies are shared with the web server
  * (`candlecraft_core::commands`); the returned shapes are vendor-neutral.
  */
@@ -15,7 +15,7 @@ use tauri::{AppHandle, State};
 #[specta::specta]
 pub async fn get_ticker_info(app: AppHandle, provider: State<'_, Provider>, mt5: State<'_, Mt5Manager>, symbol: String) -> Result<TickerInfo, String> {
     if let Some(route) = mt5.route(&symbol) {
-        return crate::mt5::ticker_info(&mt5, &route).ok_or_else(|| format!("No MT5 symbol info for {symbol}"));
+        return crate::mt5::ticker_info(&app, &mt5, &route).await.ok_or_else(|| format!("No MT5 symbol info for {symbol}"));
     }
     // A data plugin's symbol (plugins/data.rs), here and in the commands below.
     if let Some(r) = plugin::route(&app, &symbol) {
@@ -26,13 +26,13 @@ pub async fn get_ticker_info(app: AppHandle, provider: State<'_, Provider>, mt5:
 }
 
 /// Trading sessions of a symbol (time zone, regular / extended hours,
-/// holidays) — read before its first bars, so every session-dependent view
+/// holidays) â€” read before its first bars, so every session-dependent view
 /// follows the symbol's own market.
 #[tauri::command]
 #[specta::specta]
 pub async fn get_symbol_session(app: AppHandle, provider: State<'_, Provider>, mt5: State<'_, Mt5Manager>, symbol: String) -> Result<SymbolSession, String> {
     if let Some(route) = mt5.route(&symbol) {
-        return crate::mt5::session(&mt5, &route).ok_or_else(|| format!("No MT5 symbol session for {symbol}"));
+        return crate::mt5::session(&app, &mt5, &route).await.ok_or_else(|| format!("No MT5 symbol session for {symbol}"));
     }
     if let Some(r) = plugin::route(&app, &symbol) {
         return plugin::session(&app, &r).await;
@@ -45,7 +45,7 @@ pub async fn get_symbol_session(app: AppHandle, provider: State<'_, Provider>, m
 #[specta::specta]
 pub async fn get_ticker_snapshot(app: AppHandle, provider: State<'_, Provider>, mt5: State<'_, Mt5Manager>, symbol: String) -> Result<Snapshot, String> {
     if let Some(route) = mt5.route(&symbol) {
-        return crate::mt5::snapshot(&mt5, &route).await;
+        return crate::mt5::snapshot(&app, &mt5, &route).await;
     }
     if let Some(r) = plugin::route(&app, &symbol) {
         return plugin::snapshot(&app, &r).await;
@@ -75,7 +75,7 @@ pub async fn search_tickers(
         Err(_) => Vec::new(),
     };
     rows.extend(plugins);
-    rows.extend(crate::mt5::search_symbols(&mt5, &query));
+    rows.extend(crate::mt5::search_symbols(&app, &mt5, &query).await);
     Ok(rows)
 }
 
@@ -105,3 +105,5 @@ pub async fn economic_countries() -> Result<Vec<candlecraft_core::data::market_r
 pub async fn economic_sources() -> Result<Vec<String>, String> {
     Ok(core::economic_sources())
 }
+
+

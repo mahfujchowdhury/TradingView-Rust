@@ -1,5 +1,5 @@
-/*
- * History commands — daily / minute / second candles for `symbol`. The
+﻿/*
+ * History commands â€” daily / minute / second candles for `symbol`. The
  * assembly (trading-calendar date math, memos, scroll-back windows) lives in
  * `candlecraft_core::history`; these hand it the injected provider.
  */
@@ -33,7 +33,7 @@ pub async fn get_daily_history(
     adjusted: bool,
 ) -> Result<History, String> {
     if let Some(route) = mt5.route(&symbol) {
-        return crate::mt5::daily_history(&mt5, &route, days).await;
+        return crate::mt5::daily_history(&app, &mt5, &route, days).await;
     }
     // A data plugin's symbol (plugins/data.rs), here and in the commands below.
     if let Some(r) = plugin::route(&app, &symbol) {
@@ -60,7 +60,7 @@ pub async fn get_minute_history(
     adjusted: bool,
 ) -> Result<History, String> {
     if let Some(route) = mt5.route(&symbol) {
-        return crate::mt5::minute_history(&mt5, &route, days, interval_min).await;
+        return crate::mt5::minute_history(&app, &mt5, &route, days, interval_min).await;
     }
     if let Some(r) = plugin::route(&app, &symbol) {
         return Ok(History { bars: plugin::recent(&app, &r, "minute", interval_min.max(1), days).await?, partial: false });
@@ -72,7 +72,7 @@ pub async fn get_minute_history(
 /// Fetch second-granularity bars for `symbol` over the trailing `days`
 /// calendar days, bucketed to `mult`-second candles via the gateway's REST
 /// aggregates endpoint. Used for the sub-minute interval rows (1S / 5S /
-/// 10S / …) where no per-ticker flat file exists.
+/// 10S / â€¦) where no per-ticker flat file exists.
 #[tauri::command]
 #[specta::specta]
 pub async fn get_second_history(
@@ -144,7 +144,7 @@ pub async fn get_second_history_tail(
 /// Scroll-back pager for the REST-sourced frames (seconds + minutes): one older
 /// window of `mult`-`timespan` bars strictly before `before_sec` (the time, in
 /// seconds, of the chart's oldest loaded bar). `span_days` sizes the window (in
-/// TRADING days — see {@link aggregates_before_window}); `fetch_*_aggs` already
+/// TRADING days â€” see {@link aggregates_before_window}); `fetch_*_aggs` already
 /// sort desc + cap at 50k base units, so the page ends at `before_sec` and the
 /// caller pages further back by passing the new oldest time. Returns `[]` when no
 /// older bars exist (the renderer reads that as exhausted).
@@ -171,7 +171,7 @@ pub async fn get_aggregates_before(
         };
         let to = before_sec as i64;
         let from = to - span_days.max(1) as i64 * 86400;
-        return Ok(crate::mt5::history_before(&mt5, &route, &resolution, from, to).await?.bars);
+        return Ok(crate::mt5::history_before(&app, &mt5, &route, &resolution, from, to).await?.bars);
     }
     if let Some(r) = plugin::route(&app, &symbol) {
         return plugin::before(&app, &r, &timespan, mult, before_sec, span_days).await;
@@ -192,7 +192,7 @@ pub async fn get_daily_history_before(
     provider: State<'_, Provider>,
     mt5: State<'_, Mt5Manager>,
     symbol: String,
-    // Seconds since epoch as `f64` — see `get_aggregates_before`.
+    // Seconds since epoch as `f64` â€” see `get_aggregates_before`.
     before_sec: f64,
     span_days: u32,
     adjusted: bool,
@@ -200,7 +200,7 @@ pub async fn get_daily_history_before(
     if let Some(route) = mt5.route(&symbol) {
         let to = before_sec as i64;
         let from = to - span_days.max(1) as i64 * 86400;
-        return Ok(crate::mt5::history_before(&mt5, &route, "1D", from, to).await?.bars);
+        return Ok(crate::mt5::history_before(&app, &mt5, &route, "1D", from, to).await?.bars);
     }
     if let Some(r) = plugin::route(&app, &symbol) {
         return plugin::before(&app, &r, "day", 1, before_sec, span_days).await;
@@ -208,3 +208,4 @@ pub async fn get_daily_history_before(
     plugin::refuse_idle(&app, &symbol)?;
     Ok(history::get_daily_history_before(&provider, symbol, before_sec, span_days, adjusted).await?)
 }
+

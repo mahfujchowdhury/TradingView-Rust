@@ -373,6 +373,31 @@ pub fn auto_connect(app: &AppHandle) {
     });
 }
 
+/// Connects an account lazily when a chart/watchlist asks for its data and
+/// startup auto-connect has not finished yet. The password comes from the OS
+/// credential store; the app never asks for it twice.
+pub async fn ensure_client(app: &AppHandle, manager: &Mt5Manager, id: &str) -> Result<Client, String> {
+    if let Ok(client) = manager.client(id) {
+        return Ok(client);
+    }
+    let saved = {
+        let inner = manager.inner.lock().map_err(|_| "MT5 manager is locked".to_string())?;
+        inner
+            .accounts
+            .iter()
+            .find(|a| a.id == id)
+            .cloned()
+            .or_else(|| read_saved(app).into_iter().find(|a| a.id == id))
+            .ok_or_else(|| "Unknown MT5 account".to_string())?
+    };
+    let password = read_password(app, id).ok_or_else(|| "The MT5 password is missing from the credential store".to_string())?;
+    let login: u64 = saved.login.parse().map_err(|_| "Invalid account number".to_string())?;
+    let (client, demo, _) = connect_client(&saved.server, login, &password).await?;
+    let saved = SavedAccount { demo, ..saved };
+    manager.install(app, saved, client);
+    manager.client(id)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn mt5_accounts(manager: State<'_, Mt5Manager>) -> Result<Vec<Mt5AccountView>, String> {
@@ -493,20 +518,19 @@ pub async fn mt5_remove_account(app: AppHandle, manager: State<'_, Mt5Manager>, 
 
 #[tauri::command]
 #[specta::specta]
-pub fn search_symbols(manager: &Mt5Manager, query: &str) -> Vec<SymbolSearchResult> {
+pub async fn search_symbols(app: &AppHandle, manager: &Mt5Manager, query: &str) -> Vec<SymbolSearchResult> {
     let accounts = {
         let Ok(inner) = manager.inner.lock() else { return Vec::new() };
-        inner
-            .accounts
-            .iter()
-            .filter(|a| inner.clients.contains_key(&a.id))
-            .map(|a| (a.clone(), inner.clients.get(&a.id).cloned()))
-            .collect::<Vec<_>>()
+        if inner.accounts.is_empty() {
+            read_saved(app)
+        } else {
+            inner.accounts.clone()
+        }
     };
     let query = query.trim().to_ascii_uppercase();
     let mut rows = Vec::new();
-    for (saved, client) in accounts {
-        let Some(client) = client else { continue };
+    for saved in accounts {
+        let Ok(client) = ensure_client(app, manager, &saved.id).await else { continue };
         for symbol in client.cached_symbols() {
             if !query.is_empty() && !symbol.name.to_ascii_uppercase().contains(&query) {
                 continue;
@@ -533,27 +557,27 @@ pub fn search_symbols(manager: &Mt5Manager, query: &str) -> Vec<SymbolSearchResu
 
 #[tauri::command]
 #[specta::specta]
-pub fn mt5_search(manager: State<'_, Mt5Manager>, query: String) -> Result<Vec<SymbolSearchResult>, String> {
-    Ok(search_symbols(&manager, &query))
+pub async fn mt5_search(app: AppHandle, manager: State<'_, Mt5Manager>, query: String) -> Result<Vec<SymbolSearchResult>, String> {
+    Ok(search_symbols(&app, &manager, &query).await)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn mt5_subscribe(manager: State<'_, Mt5Manager>, account: String, symbols: Vec<String>) -> Result<(), String> {
-    let client = manager.client(&account)?;
+pub async fn mt5_subscribe(app: AppHandle, manager: State<'_, Mt5Manager>, account: String, symbols: Vec<String>) -> Result<(), String> {
+    let client = ensure_client(&app, &manager, &account).await?;
     client.subscribe(&symbols).await.map_err(|e| e.to_string())
 }
 
-pub async fn subscribe_route(manager: &Mt5Manager, route: &Route) -> Result<(), String> {
-    let client = manager.client(&route.account)?;
+pub async fn subscribe_route(app: &AppHandle, manager: &Mt5Manager, route: &Route) -> Result<(), String> {
+    let client = ensure_client(app, manager, &route.account).await?;
     client
         .subscribe(std::slice::from_ref(&route.ticker))
         .await
         .map_err(|e| e.to_string())
 }
 
-pub async fn daily_history(manager: &Mt5Manager, route: &Route, days: u32) -> Result<History, String> {
-    let client = manager.client(&route.account)?;
+pub async fn daily_history(app: &AppHandle, manager: &Mt5Manager, route: &Route, days: u32) -> Result<History, String> {
+    let client = ensure_client(app, manager, &route.account).await?;
     let to = now_sec();
     let from = to - (days.max(1) as i64) * 86400;
     let bars = client
@@ -563,7 +587,13 @@ pub async fn daily_history(manager: &Mt5Manager, route: &Route, days: u32) -> Re
     Ok(History { bars: to_candles(bars), partial: false })
 }
 
-pub async fn minute_history(manager: &Mt5Manager, route: &Route, days: u32, interval: u32) -> Result<History, String> {
+pub async fn minute_history(
+    app: &AppHandle,
+    manager: &Mt5Manager,
+    route: &Route,
+    days: u32,
+    interval: u32,
+) -> Result<History, String> {
     let tf = match interval {
         1 => Timeframe::M1,
         5 => Timeframe::M5,
@@ -573,7 +603,7 @@ pub async fn minute_history(manager: &Mt5Manager, route: &Route, days: u32, inte
         240 => Timeframe::H4,
         _ => return Err(format!("MT5 does not serve the {interval}-minute interval directly")),
     };
-    let client = manager.client(&route.account)?;
+    let client = ensure_client(app, manager, &route.account).await?;
     let to = now_sec();
     let from = to - (days.max(1) as i64) * 86400;
     let bars = client.candles(&route.ticker, tf, from, to).await.map_err(|e| e.to_string())?;
@@ -581,6 +611,7 @@ pub async fn minute_history(manager: &Mt5Manager, route: &Route, days: u32, inte
 }
 
 pub async fn history_before(
+    app: &AppHandle,
     manager: &Mt5Manager,
     route: &Route,
     resolution: &str,
@@ -589,13 +620,13 @@ pub async fn history_before(
 ) -> Result<History, String> {
     let tf = Timeframe::from_resolution(resolution)
         .ok_or_else(|| format!("MT5 does not serve the {resolution} resolution"))?;
-    let client = manager.client(&route.account)?;
+    let client = ensure_client(app, manager, &route.account).await?;
     let bars = client.candles(&route.ticker, tf, from, to).await.map_err(|e| e.to_string())?;
     Ok(History { bars: to_candles(bars), partial: false })
 }
 
-pub fn ticker_info(manager: &Mt5Manager, route: &Route) -> Option<TickerInfo> {
-    let client = manager.client(&route.account).ok()?;
+pub async fn ticker_info(app: &AppHandle, manager: &Mt5Manager, route: &Route) -> Option<TickerInfo> {
+    let client = ensure_client(app, manager, &route.account).await.ok()?;
     let symbol = client.symbol(&route.ticker)?;
     Some(TickerInfo {
         ticker: route.ticker.clone(),
@@ -608,8 +639,8 @@ pub fn ticker_info(manager: &Mt5Manager, route: &Route) -> Option<TickerInfo> {
     })
 }
 
-pub fn session(manager: &Mt5Manager, route: &Route) -> Option<SymbolSession> {
-    let client = manager.client(&route.account).ok()?;
+pub async fn session(app: &AppHandle, manager: &Mt5Manager, route: &Route) -> Option<SymbolSession> {
+    let client = ensure_client(app, manager, &route.account).await.ok()?;
     let symbol = client.symbol(&route.ticker)?;
     let pricescale = 10f64.powi(symbol.digits.max(0)) as u32;
     Some(SymbolSession {
@@ -627,8 +658,8 @@ pub fn session(manager: &Mt5Manager, route: &Route) -> Option<SymbolSession> {
     })
 }
 
-pub async fn snapshot(manager: &Mt5Manager, route: &Route) -> Result<Snapshot, String> {
-    let client = manager.client(&route.account)?;
+pub async fn snapshot(app: &AppHandle, manager: &Mt5Manager, route: &Route) -> Result<Snapshot, String> {
+    let client = ensure_client(app, manager, &route.account).await?;
     let now = now_sec();
     let bars = client
         .candles(&route.ticker, Timeframe::D1, now - 10 * 86400, now)
