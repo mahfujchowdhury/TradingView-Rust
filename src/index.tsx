@@ -37,6 +37,9 @@ void hydrateKv().finally(async () => {
   // The interface language, before anything is drawn.
   const { startTranslation } = await import("./i18n/language");
   await startTranslation();
+  // Native MT5 accounts reconnect in the background; the charts' first data
+  // request also connects lazily if this has not finished.
+  void import("./data/mt5-startup").then((m) => m.connectSavedMt5());
   const { render } = await import("solid-js/web");
   // The screener's own window (placement "Separate window") holds the screener only.
   if (new URLSearchParams(location.search).get("view") === "screener") {

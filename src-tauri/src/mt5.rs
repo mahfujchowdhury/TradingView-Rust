@@ -563,23 +563,26 @@ pub async fn mt5_search(app: AppHandle, manager: State<'_, Mt5Manager>, query: S
 #[specta::specta]
 pub async fn mt5_subscribe(app: AppHandle, manager: State<'_, Mt5Manager>, account: String, symbols: Vec<String>) -> Result<(), String> {
     let client = ensure_client(&app, &manager, &account).await?;
-    client.subscribe(&symbols).await.map_err(|e| e.to_string())
+    let names: Vec<String> = symbols.iter().filter_map(|name| client.resolve_name(name)).collect();
+    client.subscribe(&names).await.map_err(|e| e.to_string())
 }
 
 pub async fn subscribe_route(app: &AppHandle, manager: &Mt5Manager, route: &Route) -> Result<(), String> {
     let client = ensure_client(app, manager, &route.account).await?;
+    let ticker = client.resolve_name(&route.ticker).unwrap_or_else(|| route.ticker.clone());
     client
-        .subscribe(std::slice::from_ref(&route.ticker))
+        .subscribe(std::slice::from_ref(&ticker))
         .await
         .map_err(|e| e.to_string())
 }
 
 pub async fn daily_history(app: &AppHandle, manager: &Mt5Manager, route: &Route, days: u32) -> Result<History, String> {
     let client = ensure_client(app, manager, &route.account).await?;
+    let ticker = client.resolve_name(&route.ticker).unwrap_or_else(|| route.ticker.clone());
     let to = now_sec();
     let from = to - (days.max(1) as i64) * 86400;
     let bars = client
-        .candles(&route.ticker, Timeframe::D1, from, to)
+        .candles(&ticker, Timeframe::D1, from, to)
         .await
         .map_err(|e| e.to_string())?;
     Ok(History { bars: to_candles(bars), partial: false })
@@ -602,9 +605,10 @@ pub async fn minute_history(
         _ => return Err(format!("MT5 does not serve the {interval}-minute interval directly")),
     };
     let client = ensure_client(app, manager, &route.account).await?;
+    let ticker = client.resolve_name(&route.ticker).unwrap_or_else(|| route.ticker.clone());
     let to = now_sec();
     let from = to - (days.max(1) as i64) * 86400;
-    let bars = client.candles(&route.ticker, tf, from, to).await.map_err(|e| e.to_string())?;
+    let bars = client.candles(&ticker, tf, from, to).await.map_err(|e| e.to_string())?;
     Ok(History { bars: to_candles(bars), partial: false })
 }
 
@@ -619,27 +623,30 @@ pub async fn history_before(
     let tf = Timeframe::from_resolution(resolution)
         .ok_or_else(|| format!("MT5 does not serve the {resolution} resolution"))?;
     let client = ensure_client(app, manager, &route.account).await?;
-    let bars = client.candles(&route.ticker, tf, from, to).await.map_err(|e| e.to_string())?;
+    let ticker = client.resolve_name(&route.ticker).unwrap_or_else(|| route.ticker.clone());
+    let bars = client.candles(&ticker, tf, from, to).await.map_err(|e| e.to_string())?;
     Ok(History { bars: to_candles(bars), partial: false })
 }
 
 pub async fn ticker_info(app: &AppHandle, manager: &Mt5Manager, route: &Route) -> Option<TickerInfo> {
     let client = ensure_client(app, manager, &route.account).await.ok()?;
-    let symbol = client.symbol(&route.ticker)?;
+    let ticker = client.resolve_name(&route.ticker).unwrap_or_else(|| route.ticker.clone());
+    let symbol = client.symbol(&ticker)?;
     Some(TickerInfo {
-        ticker: route.ticker.clone(),
-        name: Some(route.ticker.clone()),
+        ticker: ticker.clone(),
+        name: Some(ticker.clone()),
         exchange: Some(route.exchange.clone()),
-        currency: Some(quote_currency(&route.ticker)),
-        symbol_type: Some(symbol_type(&route.ticker)),
-        security_type: Some(symbol_type(&route.ticker)),
+        currency: Some(quote_currency(&ticker)),
+        symbol_type: Some(symbol_type(&ticker)),
+        security_type: Some(symbol_type(&ticker)),
         ..TickerInfo::default()
     })
 }
 
 pub async fn session(app: &AppHandle, manager: &Mt5Manager, route: &Route) -> Option<SymbolSession> {
     let client = ensure_client(app, manager, &route.account).await.ok()?;
-    let symbol = client.symbol(&route.ticker)?;
+    let ticker = client.resolve_name(&route.ticker).unwrap_or_else(|| route.ticker.clone());
+    let symbol = client.symbol(&ticker)?;
     let pricescale = 10f64.powi(symbol.digits.max(0)) as u32;
     Some(SymbolSession {
         timezone: "UTC".to_string(),
@@ -658,20 +665,21 @@ pub async fn session(app: &AppHandle, manager: &Mt5Manager, route: &Route) -> Op
 
 pub async fn snapshot(app: &AppHandle, manager: &Mt5Manager, route: &Route) -> Result<Snapshot, String> {
     let client = ensure_client(app, manager, &route.account).await?;
+    let ticker = client.resolve_name(&route.ticker).unwrap_or_else(|| route.ticker.clone());
     let now = now_sec();
     let bars = client
-        .candles(&route.ticker, Timeframe::D1, now - 10 * 86400, now)
+        .candles(&ticker, Timeframe::D1, now - 10 * 86400, now)
         .await
         .map_err(|e| e.to_string())?;
     let day = bars.last();
     let prev = if bars.len() >= 2 { bars.get(bars.len() - 2) } else { None };
-    let quote = client.quote(&route.ticker);
+    let quote = client.quote(&ticker);
     let last = quote.map(|q| if q.bid > 0.0 { q.bid } else { q.ask }).or_else(|| day.map(|d| d.close)).unwrap_or(0.0);
     let previous = prev.map(|d| d.close).or_else(|| day.map(|d| d.open)).unwrap_or(last);
     let change = last - previous;
     let change_percent = if previous != 0.0 { change / previous * 100.0 } else { 0.0 };
     Ok(Snapshot {
-        ticker: route.ticker.clone(),
+        ticker,
         last,
         change,
         change_percent,
@@ -703,3 +711,4 @@ fn to_candles(bars: Vec<candlecraft_mt5::Candle>) -> Vec<Candle> {
         })
         .collect()
 }
+
