@@ -49,6 +49,7 @@ import {
   KagiPaneView,
   PnfPaneView,
   ProfilePaneView,
+  TpoHoverPrimitive,
   VolCandlePaneView,
   toFootprint,
   toHiLo,
@@ -344,8 +345,12 @@ export function createSeriesForType(
       return addCustom(new PnfPaneView(tokens), { priceLineVisible: true });
     case "svp":
       return addCustom(new ProfilePaneView(tokens, "svp"), { priceLineVisible: true });
-    case "tpo":
-      return addCustom(new ProfilePaneView(tokens, "tpo"), { priceLineVisible: true });
+    case "tpo": {
+      const view = new ProfilePaneView(tokens, "tpo");
+      const series = addCustom(view, { priceLineVisible: true });
+      series.attachPrimitive(new TpoHoverPrimitive(view));
+      return series;
+    }
     case "volFootprint":
       return addCustom(new FootprintPaneView(tokens), { priceLineVisible: true });
     case "volCandles":
@@ -445,7 +450,7 @@ export function setDataForType(
     }
     case "svp":
     case "tpo":
-      custom.setData(toProfile(raw, type, st.svp, extras?.sessions ?? null));
+      custom.setData(toProfile(raw, type, st.svp, extras?.sessions ?? null, st.tpo));
       return;
     case "volFootprint":
       custom.setData(toFootprint(raw, extras?.subMinute));

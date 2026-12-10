@@ -572,6 +572,7 @@ export type SeriesStyles = {
   /** Footprint candles follow the Candles rows (no page of their own). */
   volFootprint: CandleStyleS;
   svp: SvpStyle;
+  tpo: TpoChartStyle;
 };
 export type SvpLine = LineSpec & { on: boolean; extend: boolean };
 export type SvpStyle = {
@@ -580,6 +581,32 @@ export type SvpStyle = {
   vah: SvpLine; val: SvpLine; poc: SvpLine; devPoc: SvpLine; devVa: SvpLine;
   sessions: string; customSession: string; volume: 'Up/Down' | 'Total' | 'Delta';
   vaPercent: number; rowsLayout: 'Number Of Rows' | 'Ticks Per Row'; rows: number;
+};
+export type TpoBlockMode = 'brightness' | 'solid' | 'heatmap' | 'candle';
+/** Chart-type TPO style: dastro-chart's block profile. */
+export type TpoChartStyle = {
+  blockMode: TpoBlockMode;
+  period: 'day' | 'week' | 'month';
+  /** 0 = auto (a median day cut into ~40 rows). */
+  rowTicks: number;
+  vaPercent: number;
+  showText: boolean;
+  showLabels: boolean;
+  highlight: boolean;
+  showPoor: boolean;
+  outside: string;
+  value: string;
+  poc: string;
+  single: string;
+  poor: string;
+  start: string;
+  end: string;
+  heatLow: string;
+  heatHigh: string;
+  text: string;
+  pocLine: SvpLine;
+  vahLine: SvpLine;
+  valLine: SvpLine;
 };
 export type LineFamily = { source: PriceSource; type: 'Solid' | 'Gradient'; color: string; start: string; end: string; width: number; style: number };
 export type BarSet = { up: FillBorder; down: FillBorder; projUp: FillBorder; projDown: FillBorder };
@@ -644,6 +671,32 @@ function seriesStylesFrom(d: Draft): SeriesStyles {
     rowsLayout: pick('svp', (r) => r.sel('Rows layout')) === 'Ticks Per Row' ? 'Ticks Per Row' : 'Number Of Rows',
     rows: pick('svp', (r) => r.num('Row size')),
   });
+  const tpoLine = (id: string): SvpLine => ({ ...spec('tpo', id), on: R('tpo').checked(id), extend: false });
+  const blockModes: Record<string, TpoBlockMode> = { Brightness: 'brightness', Solid: 'solid', 'Heat map': 'heatmap', Candle: 'candle' };
+  const tpoPeriods: Record<string, TpoChartStyle['period']> = { Day: 'day', Week: 'week', Month: 'month' };
+  const tpoStyle = (): TpoChartStyle => ({
+    blockMode: blockModes[pick('tpo', (r) => r.sel('Block mode')) ?? 'Brightness'] ?? 'brightness',
+    period: tpoPeriods[pick('tpo', (r) => r.sel('Period')) ?? 'Day'] ?? 'day',
+    rowTicks: pick('tpo', (r) => r.num('Row ticks')),
+    vaPercent: pick('tpo', (r) => r.num('Value area')),
+    showText: R('tpo').checked('Show text'),
+    showLabels: R('tpo').checked('Show labels'),
+    highlight: R('tpo').checked('Highlight open/close'),
+    showPoor: R('tpo').checked('Poor high/low'),
+    outside: pick('tpo', (r) => r.color('Outside value')),
+    value: pick('tpo', (r) => r.color('Value area blocks')),
+    poc: pick('tpo', (r) => r.color('POC block')),
+    single: pick('tpo', (r) => r.color('Single prints')),
+    poor: pick('tpo', (r) => r.color('Poor high/low')),
+    start: pick('tpo', (r) => r.color('Start block')),
+    end: pick('tpo', (r) => r.color('End block')),
+    heatLow: pick('tpo', (r) => r.color('Heat low')),
+    heatHigh: pick('tpo', (r) => r.color('Heat high')),
+    text: pick('tpo', (r) => r.color('Text')),
+    pocLine: tpoLine('POC'),
+    vahLine: tpoLine('VAH'),
+    valLine: tpoLine('VAL'),
+  });
   const hlc = R('hlcArea');
   const hilo = R('hilo');
   return {
@@ -702,6 +755,7 @@ function seriesStylesFrom(d: Draft): SeriesStyles {
     },
     volFootprint: candle('candle'),
     svp: svpStyle(),
+    tpo: tpoStyle(),
   };
 }
 

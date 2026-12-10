@@ -294,11 +294,36 @@ export const STYLE_FORMS: Record<StyleGroup, FormItem[]> = {
     row({ label: 'Projection candles', controls: [{ c: 'colorPair', up: UP_PROJ, down: DOWN_PROJ }], visibleWhen: { id: 'Style', values: ['Candles'] } }),
     row({ cb: true, checked: false, label: 'Phantom bars' }),
   ],
-  // Volume footprint and TPO: their settings pages need renderers this app
-  // does not have (tick-based imbalance / stacked levels / summary rows; TPO
-  // letters, blocks, initial balance). No rows until those renderers exist.
+  // Volume footprint: its settings page needs a renderer this app does not
+  // have (tick-based imbalance / stacked levels / summary rows).
   volFootprint: [],
-  tpo: [],
+  // Time price opportunity: the dastro-style block profile.
+  tpo: [
+    section('Profile'),
+    row({ label: 'Block mode', controls: [{ c: 'select', value: 'Brightness', options: ['Brightness', 'Solid', 'Heat map', 'Candle'] }] }),
+    row({ label: 'Period', controls: [{ c: 'select', value: 'Day', options: ['Day', 'Week', 'Month'] }] }),
+    row({ label: 'Row ticks', desc: '0 = auto', controls: [num(0, 0, 100000, 1, true)] }),
+    row({ label: 'Value area', controls: [num(70, 1, 100, 1, true, '%')] }),
+    section('Blocks'),
+    row({ label: 'Outside value', controls: [{ c: 'color', color: '#55585F' }] }),
+    row({ label: 'Value area blocks', controls: [{ c: 'color', color: '#2962FF' }] }),
+    row({ label: 'POC block', controls: [{ c: 'color', color: '#F7F7F7' }] }),
+    row({ label: 'Single prints', controls: [{ c: 'color', color: '#39445A' }] }),
+    row({ label: 'Start block', controls: [{ c: 'color', color: '#089981' }] }),
+    row({ label: 'End block', controls: [{ c: 'color', color: '#F23645' }] }),
+    row({ label: 'Heat low', controls: [{ c: 'color', color: '#D32F2F' }] }),
+    row({ label: 'Heat high', controls: [{ c: 'color', color: '#FFD54F' }] }),
+    row({ label: 'Text', controls: [{ c: 'color', color: '#D1D4DC' }] }),
+    section('Labels'),
+    row({ cb: true, checked: false, label: 'Show text' }),
+    row({ cb: true, checked: true, label: 'Show labels' }),
+    row({ cb: true, checked: true, label: 'Highlight open/close' }),
+    row({ cb: true, checked: true, label: 'Poor high/low', controls: [{ c: 'color', color: '#F7F7F7' }] }),
+    section('Lines'),
+    row({ cb: true, checked: true, label: 'POC', controls: [{ c: 'color', color: '#F0B90B', width: 2, style: 0 }] }),
+    row({ cb: true, checked: true, label: 'VAH', controls: [{ c: 'color', color: '#2962FF', width: 1, style: 1 }] }),
+    row({ cb: true, checked: true, label: 'VAL', controls: [{ c: 'color', color: '#2962FF', width: 1, style: 1 }] }),
+  ],
   // Session volume profile (three groups, no chart-type title), factory
   // svpStyle / VbPSessions inputs.
   svp: [

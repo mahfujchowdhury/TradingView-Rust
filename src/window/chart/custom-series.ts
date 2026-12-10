@@ -25,10 +25,16 @@
  */
 import type {
   CustomSeriesPricePlotValues,
+  IChartApi,
   ICustomSeriesPaneRenderer,
   ICustomSeriesPaneView,
+  IPrimitivePaneView,
+  ISeriesApi,
+  ISeriesPrimitive,
+  MouseEventParams,
   PaneRendererCustomData,
   PriceToCoordinateConverter,
+  SeriesAttachedParameter,
   Time,
 } from "../../chart-engine/ferro/lightweight-charts";
 import { customSeriesDefaultOptions, type CustomSeriesOptions } from "../../chart-engine/ferro/lightweight-charts";
@@ -36,7 +42,7 @@ import type { ChartTokens } from "./chart-tokens";
 import { applyOpacity, parseColor } from "lightweight-charts-drawing/core/color";
 import type { OHLC } from "./chart-types";
 import type { KagiItem, PnfItem } from "./series-transforms";
-import type { SvpStyle } from "../header/chart-settings";
+import type { SvpStyle, TpoChartStyle } from "../header/chart-settings";
 import { localDay, zoneOffsetFinder, type SymbolSessions } from "../../data/session";
 import { volumeHalfWidth, volumeWidthFactor } from "./volume-widths";
 import { pocOf, valueArea } from "./profiles/vbp-engine";
@@ -222,8 +228,7 @@ export type ProfileBlock = {
   top: number;
   bottom: number;
   rowH: number;
-  /** Per-row up / down volume (svp; bar direction splits a bar's volume) or
-   *  time-at-price bar count in `up` (tpo). */
+  /** Per-row up / down volume (svp; bar direction splits a bar's volume). */
   up: number[];
   down: number[];
   maxRow: number;
@@ -235,6 +240,33 @@ export type ProfileBlock = {
   vaHi: number;
 };
 
+/** One row of a TPO profile: its row index on the fixed price grid and the
+ *  periods (block columns, 0 = the profile's first bar) that traded it. */
+export type TpoRow = { index: number; periods: number[] };
+/** Time price opportunity: the chart-type block profile, dastro-chart's
+ *  layout. One column per block period, rows on a fixed price grid. */
+export type TpoBlock = {
+  first: number;
+  last: number;
+  /** Chart time (seconds) of each block period; index = column. */
+  periods: number[];
+  rows: TpoRow[];
+  rowSize: number;
+  gridLow: number;
+  high: number;
+  low: number;
+  poc: number;
+  vah: number;
+  val: number;
+  /** Interior runs of rows touched by exactly one period. */
+  singles: [number, number][];
+  poorHigh: boolean;
+  poorLow: boolean;
+  /** The widest row's period count: the profile's block width. */
+  widest: number;
+  open: number;
+  close: number;
+};
 export type ProfileItem = {
   time: Time;
   open: number;
@@ -243,11 +275,19 @@ export type ProfileItem = {
   close: number;
   /** Present on the FIRST bar of each session. */
   profile?: ProfileBlock;
+  /** Present on the FIRST bar of each TPO block period. */
+  tpo?: TpoBlock;
   /** Developing POC / value area (svp) at this bar, prices. */
   dev?: { poc: number; vah: number; val: number };
 };
 
-const TPO_ROWS = 24;
+/** SVP rows when the style has none. */
+const PROFILE_ROWS = 24;
+
+const TPO_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+const tpoLetter = (i: number) => TPO_LETTERS[i % TPO_LETTERS.length];
+
+
 
 /** Profile period key of a bar in the symbol's exchange calendar: its
  *  trading day (intraday charts: the extended session it belongs to, so an
@@ -286,18 +326,167 @@ function pocAndValueArea(total: number[], pct: number): { poc: number; lo: numbe
   return { poc, lo, hi };
 }
 
-/** Group the loaded bars into sessions and build a volume- (svp) or
- *  time-at-price- (tpo) by-price profile per session. Intraday: one session
- *  per trading day, filtered / split by the SVP "Sessions" input; daily:
- *  month; above: year. All in the symbol's own sessions (`symSessions`);
- *  nothing is drawn until they are known. */
-export function toProfile(raw: OHLC[], mode: "svp" | "tpo", st: SvpStyle | undefined, symSessions: SymbolSessions | null): ProfileItem[] {
+const DAY_MS = 86_400_000;
+
+/** The block period a bar belongs to: the symbol's trading day, its ISO week
+ *  (Monday) or its month, so an overnight session stays one profile. */
+function tpoPeriodKey(sec: number, period: "day" | "week" | "month", sessions: SymbolSessions): string {
+  const day = sessions.extended.tradingDay(sec);
+  if (period === "day") return String(day);
+  const date = new Date(day * DAY_MS);
+  if (period === "month") return date.toISOString().slice(0, 7);
+  const dow = (date.getUTCDay() + 6) % 7;
+  return String(day - dow);
+}
+
+/** The smallest step the recent prices sit on, when the session has no tick. */
+function inferTpoTick(raw: OHLC[]): number {
+  const recent = raw.slice(-400);
+  for (const s of [100, 50, 25, 20, 10, 5, 2, 1, 0.5, 0.25, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0.001, 0.0005, 0.0002, 0.0001]) {
+    if (recent.length && recent.every((b) => [b.open, b.high, b.low, b.close].every((p) => Math.abs(Math.round(p / s) * s - p) < s * 1e-6))) return s;
+  }
+  return 0.01;
+}
+
+/** The nearest 1 / 2 / 2.5 / 5 / 10 x 10^n ticks to the auto row size
+ *  (dastro-chart: a median day is cut into about forty rows). */
+function roundedTpoRowSize(raw: number, tick: number): number {
+  if (!(tick > 0)) return raw;
+  const ticks = Math.max(raw / tick, 1);
+  const pow = 10 ** Math.floor(Math.log10(ticks));
+  const off = (a: number) => Math.max(a / ticks, ticks / a);
+  let best = 1;
+  for (const m of [1, 2, 2.5, 5, 10]) {
+    const a = m * pow;
+    if (off(a) < off(best * pow)) best = m;
+  }
+  return tick * Math.max(1, Math.round(best * pow));
+}
+
+/** Build one time-price-opportunity block profile per period from the loaded
+ *  bars: a block is one bar, a row is a fixed price step, and a row's periods
+ *  are the bars that traded it. Rows use `pocOf` / `valueArea` as the studies
+ *  do, so the chart type and the indicator agree on POC and the value area. */
+function buildTpo(
+  raw: OHLC[],
+  items: ProfileItem[],
+  sessions: SymbolSessions,
+  vaPercent: number,
+  period: "day" | "week" | "month",
+  rowTicks: number,
+): void {
+  const tick = sessions.mintick > 0 ? sessions.mintick : inferTpoTick(raw);
+  const groups: { key: string; idx: number[] }[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const k = tpoPeriodKey(toSeconds(raw[i].time), period, sessions);
+    const g = groups[groups.length - 1];
+    if (g && g.key === k) g.idx.push(i);
+    else groups.push({ key: k, idx: [i] });
+  }
+  let globalHigh = -Infinity;
+  let globalLow = Infinity;
+  const days = new Map<number, [number, number]>();
+  for (const b of raw) {
+    globalHigh = Math.max(globalHigh, b.high);
+    globalLow = Math.min(globalLow, b.low);
+    const day = sessions.extended.tradingDay(toSeconds(b.time));
+    const r = days.get(day);
+    if (r) {
+      r[0] = Math.min(r[0], b.low);
+      r[1] = Math.max(r[1], b.high);
+    } else days.set(day, [b.low, b.high]);
+  }
+  if (!(globalHigh > globalLow) || !groups.length) return;
+  const ranges = [...days.values()].filter(([lo, hi]) => hi > lo).map(([lo, hi]) => hi - lo).sort((a, b) => a - b);
+  const autoRaw = (ranges.length ? ranges[ranges.length >> 1] : globalHigh - globalLow) / 40;
+  let rowSize = rowTicks > 0 && tick > 0 ? tick * rowTicks : roundedTpoRowSize(autoRaw, tick);
+  // Too fine a row for the range would be millions of rows: fall back to auto.
+  if ((globalHigh - globalLow) / rowSize > 20000) rowSize = roundedTpoRowSize((globalHigh - globalLow) / 40, tick);
+  if (!(rowSize > 0)) return;
+  const gridLow = Math.floor(globalLow / rowSize) * rowSize;
+  const rowOf = (price: number) => Math.floor((price - gridLow) / rowSize);
+  for (const g of groups) {
+    const byRow = new Map<number, number[]>();
+    for (let p = 0; p < g.idx.length; p++) {
+      const b = raw[g.idx[p]];
+      const lo = rowOf(b.low);
+      const hi = rowOf(b.high);
+      for (let r = lo; r <= hi; r++) {
+        let a = byRow.get(r);
+        if (!a) byRow.set(r, (a = []));
+        a.push(p);
+      }
+    }
+    const pairs = [...byRow.entries()].sort((a, b) => a[0] - b[0]);
+    if (!pairs.length) continue;
+    const firstRow = pairs[0][0];
+    const lastRow = pairs[pairs.length - 1][0];
+    const counts = new Array<number>(lastRow - firstRow + 1).fill(0);
+    for (const [r, ps] of pairs) counts[r - firstRow] = ps.length;
+    const poc = pocOf(counts);
+    const [vaLo, vaHi] = valueArea(counts, poc, vaPercent);
+    const singles: [number, number][] = [];
+    let run = -1;
+    for (let k = 0; k <= counts.length; k++) {
+      const one = k < counts.length && counts[k] === 1;
+      if (one) {
+        if (run < 0) run = k;
+        continue;
+      }
+      if (run >= 0) {
+        if (run > 0 && k - 1 < counts.length - 1) singles.push([firstRow + run, firstRow + k - 1]);
+        run = -1;
+      }
+    }
+    let hi = -Infinity;
+    let lo = Infinity;
+    for (const i of g.idx) {
+      hi = Math.max(hi, raw[i].high);
+      lo = Math.min(lo, raw[i].low);
+    }
+    items[g.idx[0]].tpo = {
+      first: g.idx[0],
+      last: g.idx[g.idx.length - 1],
+      periods: g.idx.map((i) => toSeconds(raw[i].time)),
+      rows: pairs.map(([index, periods]) => ({ index, periods })),
+      rowSize,
+      gridLow,
+      high: hi,
+      low: lo,
+      poc: gridLow + (firstRow + poc + 0.5) * rowSize,
+      vah: gridLow + (firstRow + vaHi + 1) * rowSize,
+      val: gridLow + (firstRow + vaLo) * rowSize,
+      singles,
+      poorHigh: counts[counts.length - 1] >= 2,
+      poorLow: counts[0] >= 2,
+      widest: pairs.reduce((m, [, ps]) => Math.max(m, ps.length), 1),
+      open: raw[g.idx[0]].open,
+      close: raw[g.idx[g.idx.length - 1]].close,
+    };
+  }
+}
+
+/** TPO items from the loaded bars: one block period per profile, rows from the
+ *  symbol's tick and the style's row size. */
+function toTpoProfile(raw: OHLC[], tpo: TpoChartStyle | undefined, sessions: SymbolSessions): ProfileItem[] {
+  const items: ProfileItem[] = raw.map((r) => ({ time: r.time, open: r.open, high: r.high, low: r.low, close: r.close }));
+  buildTpo(raw, items, sessions, tpo?.vaPercent ?? 70, tpo?.period ?? "day", tpo?.rowTicks ?? 0);
+  return items;
+}
+
+/** Group the loaded bars into sessions and build a volume by-price profile
+ *  (svp), or hand the bars to the TPO block builder. Intraday: one session per
+ *  trading day, filtered / split by the SVP "Sessions" input; daily: month;
+ *  above: year. All in the symbol's own sessions (`symSessions`); nothing is
+ *  drawn until they are known. */
+export function toProfile(raw: OHLC[], mode: "svp" | "tpo", st: SvpStyle | undefined, symSessions: SymbolSessions | null, tpo?: TpoChartStyle): ProfileItem[] {
   if (raw.length === 0 || !symSessions) return [];
+  if (mode === "tpo") return toTpoProfile(raw, tpo, symSessions);
   const delta = medianDelta(raw);
   const intraday = delta < 86400;
   const unit: "day" | "month" | "year" = intraday ? "day" : delta <= 86400 * 2 ? "month" : "year";
   const items: ProfileItem[] = raw.map((r) => ({ time: r.time, open: r.open, high: r.high, low: r.low, close: r.close }));
-  const sessions = mode === "svp" && st && intraday ? st.sessions : "All";
+  const sessions = st && intraday ? st.sessions : "All";
   const custom = sessions === "Custom" && st ? parseSession(st.customSession) : null;
   // Which bars belong to a profile, and the key that splits sessions.
   const keyOf = (i: number): string | null => {
@@ -328,8 +517,8 @@ export function toProfile(raw: OHLC[], mode: "svp" | "tpo", st: SvpStyle | undef
     let bottom = Infinity;
     for (const i of g.idx) { top = Math.max(top, raw[i].high); bottom = Math.min(bottom, raw[i].low); }
     if (!(top > bottom)) continue;
-    let n = TPO_ROWS;
-    if (mode === "svp" && st) {
+    let n = PROFILE_ROWS;
+    if (st) {
       if (st.rowsLayout === "Ticks Per Row") {
         const tick = Math.abs(raw[g.idx[0]].close) >= 1 ? 0.01 : 0.0001;
         n = Math.max(1, Math.min(2000, Math.ceil((top - bottom) / (tick * Math.max(1, st.rows)))));
@@ -346,21 +535,19 @@ export function toProfile(raw: OHLC[], mode: "svp" | "tpo", st: SvpStyle | undef
       const r = raw[i];
       const lo = Math.max(0, Math.floor((r.low - bottom) / rowH));
       const hi = Math.min(n - 1, Math.floor((r.high - bottom - 1e-9) / rowH));
-      const w = mode === "svp" ? (r.volume ?? 0) / (hi - lo + 1) : 1;
+      const w = (r.volume ?? 0) / (hi - lo + 1);
       const into = r.close >= r.open ? up : down;
-      for (let k = lo; k <= hi; k++) (mode === "svp" ? into : up)[k] += w;
-      if (mode === "svp") {
-        const tot = up.map((v, k) => v + down[k]);
-        const d = pocAndValueArea(tot, pct);
-        devs.push({ poc: bottom + rowH * (d.poc + 0.5), vah: bottom + rowH * (d.hi + 1), val: bottom + rowH * d.lo });
-      }
+      for (let k = lo; k <= hi; k++) into[k] += w;
+      const tot = up.map((v, k) => v + down[k]);
+      const d = pocAndValueArea(tot, pct);
+      devs.push({ poc: bottom + rowH * (d.poc + 0.5), vah: bottom + rowH * (d.hi + 1), val: bottom + rowH * d.lo });
     }
     const total = up.map((v, k) => v + down[k]);
     const maxRow = total.reduce((m, v) => Math.max(m, v), 0);
     if (maxRow <= 0) continue;
     const va = pocAndValueArea(total, pct);
     items[g.idx[0]].profile = { top, bottom, rowH, up, down, maxRow, first: g.idx[0], last: g.idx[g.idx.length - 1], poc: va.poc, vaLo: va.lo, vaHi: va.hi };
-    if (mode === "svp") g.idx.forEach((i, k) => { items[i].dev = devs[k]; });
+    g.idx.forEach((i, k) => { items[i].dev = devs[k]; });
   }
   return items;
 }
@@ -373,6 +560,8 @@ export function toProfile(raw: OHLC[], mode: "svp" | "tpo", st: SvpStyle | undef
  *  and the developing POC / value area step lines. */
 export class ProfilePaneView implements ICustomSeriesPaneView<Time, ProfileItem, CustomSeriesOptions> {
   private data: PaneRendererCustomData<Time, ProfileItem> | null = null;
+  /** TPO blocks in load order, for the crosshair hover outline. */
+  private blocks: TpoBlock[] = [];
   constructor(private tokens: ChartTokens, private mode: "svp" | "tpo") {}
   priceValueBuilder(item: ProfileItem): CustomSeriesPricePlotValues {
     return [item.low, item.high, item.close];
@@ -390,12 +579,18 @@ export class ProfilePaneView implements ICustomSeriesPaneView<Time, ProfileItem,
           const bars = data.bars;
           if (this.mode === "svp") this.drawCandles(ctx, data, ptc, vis);
           const st = this.tokens.styles.svp;
-          // From the first bar of the session the view starts in: its profile
+          // From the first bar of the period the view starts in: its profile
           // reaches into view.
           let start = vis.from;
-          while (start > 0 && !bars[start].originalData.profile) start--;
+          const key = this.mode === "tpo" ? "tpo" : "profile";
+          while (start > 0 && !bars[start].originalData[key]) start--;
           for (let k = start; k < vis.to; k++) {
-            const p = bars[k].originalData.profile;
+            const item = bars[k].originalData;
+            if (this.mode === "tpo") {
+              if (item.tpo) this.drawTpo(ctx, item.tpo, item, data, vis, ptc, mediaSize.width);
+              continue;
+            }
+            const p = item.profile;
             if (!p) continue;
             const span = p.last - p.first;
             const x0 = vis.xOf(k) - data.barSpacing / 2;
@@ -403,10 +598,6 @@ export class ProfilePaneView implements ICustomSeriesPaneView<Time, ProfileItem,
             const yTop = ptc(p.top);
             const yBot = ptc(p.bottom);
             if (yTop == null || yBot == null) continue;
-            if (this.mode === "tpo") {
-              this.drawTpo(ctx, p, x0, (span + 1) * data.barSpacing, ptc);
-              continue;
-            }
             // Histogram box.
             ctx.fillStyle = st.histBox;
             ctx.fillRect(x0, yTop, x1 - x0, yBot - yTop);
@@ -491,9 +682,14 @@ export class ProfilePaneView implements ICustomSeriesPaneView<Time, ProfileItem,
         });
       },
       update: (data: PaneRendererCustomData<Time, ProfileItem>) => {
-        this.data = data;
+        this.remember(data);
       },
     } as ICustomSeriesPaneRenderer & { update: (d: PaneRendererCustomData<Time, ProfileItem>) => void };
+  }
+  private remember(data: PaneRendererCustomData<Time, ProfileItem>): void {
+    this.data = data;
+    this.blocks = [];
+    for (const bar of data.bars) if (bar.originalData.tpo) this.blocks.push(bar.originalData.tpo);
   }
   private drawCandles(
     ctx: CanvasRenderingContext2D,
@@ -532,31 +728,203 @@ export class ProfilePaneView implements ICustomSeriesPaneView<Time, ProfileItem,
       }
     }
   }
-  /** TPO: block profile (no style rows). */
-  private drawTpo(ctx: CanvasRenderingContext2D, p: ProfileBlock, x0: number, width: number, ptc: PriceToCoordinateConverter) {
-    const maxW = width * 0.9;
-    for (let k = 0; k < p.up.length; k++) {
-      const v = p.up[k];
-      if (v <= 0) continue;
-      const y0 = ptc(p.bottom + p.rowH * (k + 1));
-      const y1 = ptc(p.bottom + p.rowH * k);
-      if (y0 == null || y1 == null) continue;
-      const w = Math.max(1, (v / p.maxRow) * maxW);
-      ctx.fillStyle = k === p.poc ? fade(this.tokens.up, 75) : fade(this.tokens.up, 45);
-      ctx.fillRect(x0, y0 + 0.5, w, Math.max(1, y1 - y0 - 1));
+  /** Chart-type TPO: dastro-chart's period columns. One block per period that
+   *  traded a row, brightness / solid / heat-map / candle colouring, the open
+   *  and close rows highlighted, and POC / VAH / VAL / poor labels on the
+   *  profile's right edge. */
+  private drawTpo(
+    ctx: CanvasRenderingContext2D,
+    t: TpoBlock,
+    item: ProfileItem,
+    data: PaneRendererCustomData<Time, ProfileItem>,
+    vis: NonNullable<ReturnType<typeof visibleBars>>,
+    ptc: PriceToCoordinateConverter,
+    plotWidth: number,
+  ): void {
+    const spacing = data.barSpacing;
+    if (!(spacing > 0) || !t.periods.length) return;
+    const tk = this.tokens;
+    const st = tk.styles.tpo;
+    if (!st) return;
+    const mode = st.blockMode;
+    const widest = t.rows.reduce((m, r) => Math.max(m, r.periods.length), 1);
+    // A period slot is its bars plus the reference's five spare label columns.
+    const slot = spacing * t.periods.length;
+    const col = slot / (widest + 5);
+    const blockW = Math.max(1, col * 0.88);
+    const x0 = vis.xOf(t.first) - spacing / 2;
+    const leftOf = (j: number) => x0 + j * col + (col - blockW) / 2;
+    const last = Math.max(1, t.periods.length - 1);
+    const rowOf = (price: number) => Math.floor((price - t.gridLow) / t.rowSize);
+    const pocRow = rowOf(t.poc);
+    const openRow = rowOf(t.open);
+    const closeRow = rowOf(t.close);
+    const singles = new Set<number>();
+    for (const [lo, hi] of t.singles) for (let r = lo; r <= hi; r++) singles.add(r);
+    const base = (role: "outside" | "value" | "poc") => (role === "poc" ? st.poc : role === "value" ? st.value : st.outside);
+    const mix = (a: string, b: string, f: number) => {
+      const pa = parseColor(a).hex;
+      const pb = parseColor(b).hex;
+      const ca = [0, 2, 4].map((i) => parseInt(pa.slice(i, i + 2), 16));
+      const cb = [0, 2, 4].map((i) => parseInt(pb.slice(i, i + 2), 16));
+      return `rgb(${ca.map((v, i) => Math.round(v + (cb[i] - v) * f)).join(", ")})`;
+    };
+    const color = (role: "outside" | "value" | "poc" | "single", p: number, count: number) => {
+      if (role === "single") return st.single;
+      if (mode === "solid") return base(role);
+      if (mode === "heatmap" && role !== "poc") return mix(st.heatLow, st.heatHigh, count / widest);
+      if (mode === "candle" && role !== "poc") return item.close < item.open ? tk.down : tk.up;
+      const dim = role === "poc" ? 0.72 : role === "value" ? 0.6 : 0.3;
+      return fade(base(role), 100 * (dim + (1 - dim) * (last ? p / last : 1)));
+    };
+    for (const row of t.rows) {
+      const yTop = ptc(t.gridLow + (row.index + 1) * t.rowSize);
+      const yBot = ptc(t.gridLow + row.index * t.rowSize);
+      if (yTop == null || yBot == null) continue;
+      const full = yBot - yTop;
+      if (full <= 0) continue;
+      const gap = full >= 3 ? Math.min(2, full * 0.12) : 0;
+      const h = Math.max(1, full - gap);
+      const mid = t.gridLow + (row.index + 0.5) * t.rowSize;
+      const role = row.index === pocRow ? "poc" : singles.has(row.index) ? "single" : mid >= t.val && mid <= t.vah ? "value" : "outside";
+      for (let j = 0; j < row.periods.length; j++) {
+        const p = row.periods[j];
+        const x = leftOf(j);
+        if (x > plotWidth) break;
+        const highlight = st.highlight && ((p === 0 && row.index === openRow) || (p === last && row.index === closeRow && last > 0));
+        ctx.fillStyle = highlight ? (p === 0 ? st.start : st.end) : color(role, p, row.periods.length);
+        ctx.fillRect(x, yTop, blockW, h);
+        if (st.showText && blockW >= 9 && h >= 10) {
+          ctx.fillStyle = st.text;
+          ctx.font = `${Math.min(11, h - 2)}px ${tk.fontFamily}`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(tpoLetter(p), x + blockW / 2, yTop + h / 2);
+        }
+      }
     }
-    ctx.strokeStyle = fade(this.tokens.text, 20);
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(x0, ptc(p.top) ?? 0);
-    ctx.lineTo(x0, ptc(p.bottom) ?? 0);
-    ctx.stroke();
+    const xL = x0;
+    const xR = x0 + slot;
+    const line = (price: number, cfg: { on: boolean; color: string; width: number; style: number }, name: string, from = xL) => {
+      if (!cfg.on || xR <= from) return;
+      const y = ptc(price);
+      if (y == null) return;
+      ctx.strokeStyle = cfg.color;
+      ctx.lineWidth = cfg.width;
+      ctx.setLineDash(dashFor(cfg.style, cfg.width));
+      ctx.beginPath();
+      ctx.moveTo(from, y);
+      ctx.lineTo(xR, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (st.showLabels && xR - xL >= 44) {
+        ctx.fillStyle = cfg.color;
+        ctx.font = `10px ${tk.fontFamily}`;
+        ctx.textAlign = "right";
+        ctx.textBaseline = "bottom";
+        ctx.fillText(name, xR - 2, y - 1);
+      }
+    };
+    const pocRowEntry = t.rows.find((r) => r.index === pocRow);
+    const pocEnd = x0 + (pocRowEntry?.periods.length ?? widest) * col;
+    line(t.val, st.valLine, "VAL");
+    line(t.vah, st.vahLine, "VAH");
+    line(t.poc, st.pocLine, "POC", pocEnd);
+    if (st.showPoor && (t.poorHigh || t.poorLow)) {
+      const topRow = t.rows[t.rows.length - 1];
+      const botRow = t.rows[0];
+      const tag = (price: number, name: string) => {
+        const y = ptc(price);
+        if (y == null) return;
+        ctx.strokeStyle = st.poor;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(xL, y);
+        ctx.lineTo(xR, y);
+        ctx.stroke();
+        if (st.showLabels && xR - xL >= 44) {
+          ctx.fillStyle = st.poor;
+          ctx.font = `10px ${tk.fontFamily}`;
+          ctx.textAlign = "right";
+          ctx.textBaseline = "bottom";
+          ctx.fillText(name, xR - 2, y - 1);
+        }
+      };
+      if (t.poorHigh) tag(t.gridLow + (topRow.index + 1) * t.rowSize, "PH");
+      if (t.poorLow) tag(t.gridLow + botRow.index * t.rowSize, "PL");
+    }
+  }
+  /** The TPO profile under `time`, in media pixels: the hover outline box. */
+  hoverBox(time: Time, chart: IChartApi, series: ISeriesApi): { left: number; top: number; width: number; height: number; color: string } | null {
+    const sec = toSeconds(time);
+    const block = this.blocks.find((b) => b.periods.length > 0 && sec >= b.periods[0] && sec <= b.periods[b.periods.length - 1]);
+    if (!block) return null;
+    const xa = chart.timeScale().timeToCoordinate(block.periods[0] as unknown as Time);
+    const xb = chart.timeScale().timeToCoordinate(block.periods[block.periods.length - 1] as unknown as Time);
+    const yh = series.priceToCoordinate(block.high);
+    const yl = series.priceToCoordinate(block.low);
+    if (xa == null || xb == null || yh == null || yl == null) return null;
+    const barCol = block.periods.length > 1 ? (xb - xa) / (block.periods.length - 1) : 0;
+    const slot = barCol * block.periods.length;
+    const col = slot / (block.widest + 5);
+    return {
+      left: xa - barCol / 2,
+      top: Math.min(yh, yl),
+      width: Math.max(2, block.widest * col),
+      height: Math.abs(yl - yh),
+      color: fade(this.tokens.styles.tpo?.text ?? this.tokens.text, 75),
+    };
   }
   update(data: PaneRendererCustomData<Time, ProfileItem>): void {
-    this.data = data;
+    this.remember(data);
   }
   defaultOptions(): CustomSeriesOptions {
     return customSeriesDefaultOptions;
+  }
+}
+
+type CrosshairApi = {
+  subscribeCrosshairMove(handler: (param: MouseEventParams<Time>) => void): void;
+  unsubscribeCrosshairMove(handler: (param: MouseEventParams<Time>) => void): void;
+};
+
+/** Outlines the TPO profile under the crosshair, as dastro-chart does. */
+export class TpoHoverPrimitive implements ISeriesPrimitive<Time> {
+  private chart: (IChartApi & CrosshairApi) | null = null;
+  private series: ISeriesApi | null = null;
+  private requestUpdate: (() => void) | null = null;
+  private time: Time | null = null;
+  constructor(private readonly view: ProfilePaneView) {}
+  attached(param: SeriesAttachedParameter<Time>): void {
+    this.chart = param.chart as IChartApi & CrosshairApi;
+    this.series = param.series;
+    this.requestUpdate = param.requestUpdate;
+    this.chart.subscribeCrosshairMove(this.onMove);
+  }
+  detached(): void {
+    this.chart?.unsubscribeCrosshairMove(this.onMove);
+    this.chart = null;
+    this.series = null;
+    this.requestUpdate = null;
+  }
+  private readonly onMove = (param: MouseEventParams<Time>) => {
+    if (param.time === this.time) return;
+    this.time = param.time ?? null;
+    this.requestUpdate?.();
+  };
+  paneViews(): readonly IPrimitivePaneView[] {
+    return [{ zOrder: () => "top", renderer: () => ({ draw: (target: DrawTarget) => this.draw(target) }) }];
+  }
+  private draw(target: DrawTarget): void {
+    const { chart, series, time } = this;
+    if (!chart || !series || time == null) return;
+    const box = this.view.hoverBox(time, chart, series);
+    if (!box) return;
+    withMedia(target, ({ context: ctx }) => {
+      ctx.strokeStyle = box.color;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(box.left + 0.5, box.top + 0.5, Math.max(1, box.width - 1), Math.max(1, box.height - 1));
+    });
   }
 }
 

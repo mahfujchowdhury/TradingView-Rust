@@ -278,7 +278,9 @@ export function readChartTokens(o: AppearanceOverride = {}): ChartTokens {
     latestNews: o.latestNews ?? true,
     newsNotification: o.newsNotification ?? false,
     autoHideToasts: o.autoHideToasts ?? true,
-    styles: o.styles ?? DEFAULT_SERIES_STYLES,
+    // A pane committed before the TPO style existed has no `tpo`: fill it in so
+    // the chart type never reads an undefined style.
+    styles: o.styles ? { ...o.styles, tpo: o.styles.tpo ?? DEFAULT_SERIES_STYLES.tpo } : DEFAULT_SERIES_STYLES,
     fontFamily: readFontFamily(),
   };
 }
