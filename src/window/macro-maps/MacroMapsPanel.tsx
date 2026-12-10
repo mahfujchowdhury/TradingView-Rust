@@ -377,17 +377,19 @@ export function MacroMapsPanel() {
             >
               <Icon name="st-footer-collapse-panel" size={28} />
             </button>
-            <Show when={!overlay()}>
-              <button
-                type="button"
-                class="scr-light-btn scr-light-btn--ghost is-icon-only"
-                title={macroMapsPanel.fullscreen() ? "Restore panel" : "Fullscreen mode"}
-                aria-label={macroMapsPanel.fullscreen() ? "Restore panel" : "Fullscreen mode"}
-                onClick={() => macroMapsPanel.setFullscreen(!macroMapsPanel.fullscreen())}
-              >
-                <Icon name={macroMapsPanel.fullscreen() ? "scr-panel-restore" : "scr-panel-fullscreen"} size={28} />
-              </button>
-            </Show>
+            <button
+              type="button"
+              class="scr-light-btn scr-light-btn--ghost is-icon-only"
+              title={macroMapsPanel.fullscreen() ? "Restore panel" : "Fullscreen mode"}
+              aria-label={macroMapsPanel.fullscreen() ? "Restore panel" : "Fullscreen mode"}
+              onClick={() => {
+                // Fullscreen is a split-view state: from the overlay, leave it first.
+                if (overlay()) macroMapsPanel.setMode("split");
+                macroMapsPanel.setFullscreen(!macroMapsPanel.fullscreen());
+              }}
+            >
+              <Icon name={macroMapsPanel.fullscreen() ? "scr-panel-restore" : "scr-panel-fullscreen"} size={28} />
+            </button>
             <button
               type="button"
               class="scr-light-btn scr-light-btn--ghost is-icon-only"

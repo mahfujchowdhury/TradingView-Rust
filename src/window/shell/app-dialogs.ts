@@ -12,6 +12,8 @@ import * as kv from "../../data/kv";
 import type { OpenAlertDialogDetail } from "../../data/app-events";
 import { screenerPanel } from "../../data/screener-store";
 import { macroMapsPanel } from "../../data/macro-maps-store";
+import { yieldCurvesPanel } from "../../data/yield-curves-store";
+import { marketCalendarPanel } from "../../data/market-calendar-store";
 import { tradeJournal } from "../../data/trade-journal";
 import type { AppSettingsTabId } from "../header/AppSettingsDialog";
 import type { TabPanels } from "./tabs";
@@ -139,17 +141,42 @@ export const onRailTabSelect = (id: string | null): void => {
     tradeJournal.setOpen(!tradeJournal.open());
     return;
   }
-  // Screeners: toggles the stock screener split view (right of the layout).
+  // The large right panels (Screener, Macro Maps, Yield Curves, Calendar): one
+  // is open at a time; opening one closes the others.
   if (id === "screener-dialog-button") {
-    if (!screenerPanel.open()) macroMapsPanel.setOpen(false);
+    if (!screenerPanel.open()) {
+      macroMapsPanel.setOpen(false);
+      yieldCurvesPanel.setOpen(false);
+      marketCalendarPanel.setOpen(false);
+    }
     screenerPanel.toggle();
     return;
   }
-  // Macro Maps: the same right split view (or overlay) as the screener; one
-  // of the two panels is open at a time.
   if (id === "macro-maps-builder-dialog-button") {
-    if (!macroMapsPanel.open()) screenerPanel.setOpen(false);
+    if (!macroMapsPanel.open()) {
+      screenerPanel.setOpen(false);
+      yieldCurvesPanel.setOpen(false);
+      marketCalendarPanel.setOpen(false);
+    }
     macroMapsPanel.toggle();
+    return;
+  }
+  if (id === "yield-curves-button") {
+    if (!yieldCurvesPanel.open()) {
+      screenerPanel.setOpen(false);
+      macroMapsPanel.setOpen(false);
+      marketCalendarPanel.setOpen(false);
+    }
+    yieldCurvesPanel.toggle();
+    return;
+  }
+  if (id === "calendar-dialog-button") {
+    if (!marketCalendarPanel.open()) {
+      screenerPanel.setOpen(false);
+      macroMapsPanel.setOpen(false);
+      yieldCurvesPanel.setOpen(false);
+    }
+    marketCalendarPanel.toggle();
     return;
   }
   setActiveRailTab(id);

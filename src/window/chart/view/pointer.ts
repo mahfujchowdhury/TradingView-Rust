@@ -147,9 +147,34 @@ export function createPointer(cx: ChartCx): PointerApi {
     cx.host.addEventListener("wheel", onWheel, { passive: false, capture: true });
     onCleanup(() => cx.host.removeEventListener("wheel", onWheel, { capture: true } as EventListenerOptions));
 
+    // The plus button's row (pane-relative, as the overlay positions it): the
+    // pointer's pane and y, while a plus may show there.
+    const placePlus = (pane: number, row: number | null) => {
+      const box = cx.paneBoxes().find((b) => b.index === pane);
+      const shown = row !== null && cx.pointerOverHost && !props.armedTool && (pane === cx.mainPane() || (!!box && !cx.collapsedPanes().has(pane)));
+      cx.setPlusPane(pane);
+      cx.setPlusY(shown ? row : null);
+    };
     // Track whether the OS pointer is over this pane (crosshair broadcast gate).
     // Capture phase so a canvas stopPropagation can't hide the events from us.
-    const onDragMove = () => (cx.pointerOverHost = true);
+    // A right-button pan stops the library's crosshair events while its price
+    // label keeps following the pointer: move the plus with the pointer itself.
+    const plusWithPointer = (e: PointerEvent) => {
+      if ((e.buttons & 2) === 0 || !cx.chart) return;
+      const r = cx.host.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      const box = cx.paneBoxes().find((b) => y >= b.top && y < b.top + b.height);
+      if (!box || x < cx.leftAxisWidth() || x >= r.width - priceAxisWidth(cx.chart, "right")) {
+        cx.setPlusY(null);
+        return;
+      }
+      placePlus(box.index, y - box.top);
+    };
+    const onDragMove = (e: PointerEvent) => {
+      cx.pointerOverHost = true;
+      plusWithPointer(e);
+    };
     const onPointerEnter = () => (cx.pointerOverHost = true);
     // The pointer left this pane: stop owning the crosshair, and tell synced
     // siblings to clear (the terminal crosshairMove the library fires on leave
@@ -208,6 +233,7 @@ export function createPointer(cx: ChartCx): PointerApi {
         fwd = cv;
       }
       fwd?.dispatchEvent(new MouseEvent("mousemove", mouseInit(e)));
+      plusWithPointer(e);
     };
     // Left the chart from a drawing.
     const onRootLeave = (e: MouseEvent) => {
@@ -434,12 +460,9 @@ export function createPointer(cx: ChartCx): PointerApi {
     // drawing tool is armed.
     const onPlusCrosshair = (param: MouseEventParams<Time>) => {
       const pane = (param as { paneIndex?: number }).paneIndex ?? 0;
-      const box = cx.paneBoxes().find((b) => b.index === pane);
-      const shown = param.point && cx.pointerOverHost && !props.armedTool && (pane === cx.mainPane() || (!!box && !cx.collapsedPanes().has(pane)));
-      cx.setPlusPane(pane);
       // `param.point.y` is already relative to the canvas; adding the pane top
       // put the icon a pane height too low.
-      cx.setPlusY(shown ? param.point!.y : null);
+      placePlus(pane, param.point ? param.point.y : null);
     };
     cx.chart!.subscribeCrosshairMove(onPlusCrosshair);
     // Latest news and event lollipops: hover state + crosshair lines hidden on hover.

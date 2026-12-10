@@ -185,16 +185,15 @@ export function createHistory(cx: ChartCx): HistoryApi {
   /** End-of-history icon kind: none until scroll-back has nothing older; then
    *  "limit" when the oldest bar sits on the data plan's history floor or, for
    *  the daily family, on the first session of the daily archive (within a
-   *  week), else "end" (with at least 400 bars). Hidden while the floor is
-   *  unknown. */
+   *  week), else "end" (with at least 400 bars). Without a probed plan floor
+   *  (the public crypto source) an exhausted history is the symbol's start. */
   function historyEndKind(): HistoryEndKind | null {
     // The chart's first bar is the oldest loaded one (not a slice further on).
     if (!historyExhausted || loadingMore || loaded().length === 0 || cx.sliceFrom > 0) return null;
     const ent = providerCapabilities()?.entitlements;
-    if (!ent) return null;
     const iv = props.interval ?? "1D";
     const daily = cx.rawDaily.length > 0;
-    const floor = daily ? ent.historyFloor.day : isSecondResolution(iv) ? ent.historyFloor.second : ent.historyFloor.minute;
+    const floor = daily ? ent?.historyFloor.day : isSecondResolution(iv) ? ent?.historyFloor.second : ent?.historyFloor.minute;
     const oldest = (daily ? cx.rawDaily[0].time : loaded()[0].time) as number;
     const floorSec = floor ? Date.parse(`${floor}T00:00:00Z`) / 1000 : NaN;
     if (Number.isFinite(floorSec) && oldest - floorSec <= 7 * 86400) return "limit";

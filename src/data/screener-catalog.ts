@@ -1111,6 +1111,17 @@ export function columnForType(def: ColumnDef, type: ScreenerType): boolean {
 
 export const COLUMN_BY_ID: Record<string, ColumnDef> = Object.fromEntries(COLUMNS.map((c) => [c.id, c]));
 
+/** Every field id a column can read: the column's own and each param option's. The local TradingView bridge serves
+ *  the fundamentals the Rust catalog only lists once a gateway state file is loaded (see screener-api). */
+export function catalogFieldIds(): string[] {
+  const ids = new Set<string>();
+  for (const def of COLUMNS) {
+    if (def.field) ids.add(def.field);
+    for (const p of def.params ?? []) for (const o of p.options) if (o.field) ids.add(o.field);
+  }
+  return [...ids];
+}
+
 /** The sticky first column (the reference app `TickerUniversal`). Sorting by it sends `name`. */
 export const TICKER_COLUMN: ColumnRef = { id: "TickerUniversal", params: {} };
 export const TICKER_SORT_FIELD = "name";

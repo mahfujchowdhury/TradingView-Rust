@@ -519,8 +519,8 @@ class ChartHost {
   /** The chart options, read again after each applyOptions (the app's formatters). */
   private optionsSource: (() => Record<string, any>) | null = null;
   private axisFrame: number | null = null;
-  /** The crosshair's time label (time in seconds, x in CSS px), from the last move. */
-  private crosshairAt: { time: number; x: number } | null = null;
+  /** The crosshair's time label (time in seconds, x/y in CSS px), from the last move. */
+  private crosshairAt: { time: number; x: number; y: number | null } | null = null;
   /** A crosshair pinned by `setCrosshairPosition` (a synced chart, a report hover). */
   private pinned: { time: number; price: number; pane: number } | null = null;
   private rangeListener: (() => void) | null = null;
@@ -567,10 +567,19 @@ class ChartHost {
     this.axisBehavior = behavior;
   }
 
-  /** The crosshair's time and x (seconds, CSS px), from a crosshair move; null leaves. */
-  setCrosshair(time: number | null, x: number | null): void {
-    const next = time !== null && x !== null && Number.isFinite(time) && Number.isFinite(x) ? { time, x } : null;
-    if (next === this.crosshairAt || (next && this.crosshairAt && next.time === this.crosshairAt.time && next.x === this.crosshairAt.x)) return;
+  /** The crosshair's time and x/y (seconds, CSS px), from a crosshair move; null leaves. */
+  setCrosshair(time: number | null, x: number | null, y: number | null): void {
+    const next =
+      time !== null && x !== null && Number.isFinite(time) && Number.isFinite(x)
+        ? { time, x, y: y !== null && Number.isFinite(y) ? y : null }
+        : null;
+    if (next === this.crosshairAt) return;
+    if (next && this.crosshairAt && next.time === this.crosshairAt.time && next.x === this.crosshairAt.x) {
+      // Same column: only the price row moved, and only the pinned label's
+      // own-row check reads y (the time strip stays as it is).
+      this.crosshairAt.y = next.y;
+      return;
+    }
     this.crosshairAt = next;
     this.scheduleAxisDraw();
   }
@@ -1472,8 +1481,15 @@ class ChartHost {
             context.restore();
           });
           // The price-axis label the library shows for a pinned crosshair:
-          // the pointer is not over the chart, so FerroChart draws none.
-          if (axisDraw && line.visible !== false && line.labelVisible !== false) {
+          // the pointer is usually elsewhere, so FerroChart draws none. When it
+          // is on this chart at the same row (a live update re-pinning under the
+          // pointer, live.ts), FerroChart draws its own label there: skip ours.
+          const pointerLabel =
+            this.crosshairAt !== null &&
+            this.crosshairAt.y !== null &&
+            cross.mode !== CrosshairMode.Hidden &&
+            Math.abs(this.crosshairAt.y - y) < 2;
+          if (axisDraw && !pointerLabel && line.visible !== false && line.labelVisible !== false) {
             let text: string;
             try {
               text = ctx.formatPrice(pinned.price);
@@ -2243,7 +2259,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
     // a parked one after a live paint): the pinned lines must not stay.
     host.clearPinned();
     // The time-axis label follows the pointer (the axis strip redraws alone).
-    host.setCrosshair(typeof param.time === "number" ? param.time : null, param.point?.x ?? null);
+    host.setCrosshair(typeof param.time === "number" ? param.time : null, param.point?.x ?? null, param.point?.y ?? null);
     enrich(param);
     for (const handler of [...crosshairHandlers]) handler(param);
   });

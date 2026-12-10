@@ -15,8 +15,9 @@ import { Portal } from "solid-js/web";
 import { ChartContextMenu, type CtxNode } from "../chart/ChartContextMenu";
 import { Icon } from "../../components/Icon";
 import { Tooltip } from "../../components/Tooltip";
+import { createPopover } from "../../components/popover";
 import { translate, translateWith } from "../../i18n/translator";
-import { TOP_TABS, type Tab } from "../../data/right-rail-tabs";
+import { PRODUCT_MENU, TOP_TABS, type Tab } from "../../data/right-rail-tabs";
 import { COMMUNITY_ENABLED } from "../../data/community/api";
 import { unread as communityUnread } from "../../data/community/notifications";
 import { moveInLayout, railLayout, resetRailLayout, setHiddenInLayout, setRailLayout, type RailGroup } from "../../data/right-rail-layout";
@@ -45,6 +46,9 @@ export function RightRailTabs(props: Props) {
   let bottomRef!: HTMLDivElement;
   const [drag, setDrag] = createSignal<Drag | null>(null);
   const [menu, setMenu] = createSignal<{ x: number; y: number } | null>(null);
+  // The products menu (grid button): a star pins its button to the rail.
+  const [productsOpen, setProductsOpen] = createSignal(false);
+  const [productsAnchor, setProductsAnchor] = createSignal<HTMLElement | null>(null);
   const layout = () => railLayout(IDS);
   const isHidden = (id: string) => !!layout().hidden?.includes(id);
   /** A hidden button's panel closes: the rail page, or the panel the button toggles (screener, editor…). */
@@ -82,6 +86,35 @@ export function RightRailTabs(props: Props) {
       { kind: "item", id: "reset", label: "Reset to default", onSelect: resetRailLayout },
     ];
   };
+  const productsPopover = createPopover(() => productsAnchor(), {
+    onClose: () => setProductsOpen(false),
+    placement: false,
+    active: () => productsOpen(),
+  });
+  /** Places the products menu against the grid button's start side (physical left: the rail stays on the right). */
+  const placeProductsMenu = (el: HTMLElement) => {
+    productsPopover(el);
+    queueMicrotask(() => {
+      const a = productsAnchor()?.getBoundingClientRect();
+      if (!a) return;
+      const H = document.documentElement.clientHeight;
+      const max = H - 8;
+      let h = el.getBoundingClientRect().height;
+      if (h > max) {
+        el.style.maxHeight = `${max}px`;
+        el.style.overflowY = "auto";
+        h = max;
+      }
+      el.style.left = `${Math.max(4, a.left - el.offsetWidth - 6)}px`;
+      el.style.top = `${Math.max(4, Math.min(a.bottom - h, H - h - 4))}px`;
+    });
+  };
+  /** The menu's sections, without the buttons this build does not have (Community off). */
+  const productGroups = () =>
+    PRODUCT_MENU.map((g) => ({ title: g.title, tabs: g.ids.map((id) => TAB_BY_ID.get(id)).filter((t): t is Tab => !!t) })).filter(
+      (g) => g.tabs.length > 0,
+    );
+
   /** A drag just ended on a button: its click is not a selection. */
   let swallowClick = false;
   let stopDrag: (() => void) | null = null;
@@ -89,6 +122,10 @@ export function RightRailTabs(props: Props) {
 
   const select = (id: string) => {
     if (swallowClick) return;
+    if (id === "products-button") {
+      setProductsOpen((open) => !open);
+      return;
+    }
     if (TAB_BY_ID.get(id)?.comingSoon) return;
     props.setActive(props.active === id ? null : id);
   };
@@ -162,7 +199,7 @@ export function RightRailTabs(props: Props) {
   };
 
   const renderTab = (t: Tab) => {
-    const isActive = () => props.active === t.id || !!props.pressed?.(t.id);
+    const isActive = () => props.active === t.id || !!props.pressed?.(t.id) || (t.id === "products-button" && productsOpen());
     const comingSoon = () => !!t.comingSoon;
     const label = () => (comingSoon() ? translateWith("{0} — coming soon", translate(t.label)) : t.label);
     return (
@@ -171,6 +208,7 @@ export function RightRailTabs(props: Props) {
           type="button"
           data-name={t.id}
           data-rail-id={t.id}
+          ref={t.id === "products-button" ? setProductsAnchor : undefined}
           aria-label={label()}
           aria-pressed={isActive()}
           aria-disabled={comingSoon()}
@@ -186,6 +224,41 @@ export function RightRailTabs(props: Props) {
     );
   };
   const renderEntry = (id: string) => (id === PLACEHOLDER ? <div class="right-rail-drop-slot" aria-hidden="true" /> : renderTab(TAB_BY_ID.get(id)!));
+
+  const renderProduct = (t: Tab) => {
+    const shown = () => !isHidden(t.id);
+    const comingSoon = () => !!t.comingSoon;
+    const favoriteLabel = () => translate(shown() ? "Remove from favorites" : "Add to favorites");
+    return (
+      <div class="right-rail-products-row" classList={{ "is-coming-soon": comingSoon() }}>
+        <button
+          type="button"
+          role="menuitem"
+          class="right-rail-products-open"
+          aria-disabled={comingSoon()}
+          onClick={() => {
+            setProductsOpen(false);
+            if (!comingSoon()) props.setActive(t.id);
+          }}
+        >
+          {t.iconName && <Icon name={t.iconName} size={34} />}
+          <span class="ot-menu-item__label">{translate(t.label)}</span>
+        </button>
+        <Tooltip text={favoriteLabel()} side="top">
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            class="right-rail-products-star"
+            aria-label={favoriteLabel()}
+            aria-checked={shown()}
+            onClick={() => toggleHidden(t.id)}
+          >
+            <Icon name={shown() ? "draw-remove-from-favorites" : "draw-add-to-favorites"} size={20} />
+          </button>
+        </Tooltip>
+      </div>
+    );
+  };
 
   return (
     <nav
@@ -204,6 +277,20 @@ export function RightRailTabs(props: Props) {
       <div class="right-rail-tabs-group" ref={bottomRef}>
         <For each={entries("bottom")}>{renderEntry}</For>
       </div>
+      <Show when={productsOpen()}>
+        <Portal>
+          <div ref={placeProductsMenu} class="ot-popover right-rail-products-menu" role="menu" aria-label={translate("Products")}>
+            <For each={productGroups()}>
+              {(group) => (
+                <>
+                  <div class="ot-popover__section-title">{translate(group.title)}</div>
+                  <For each={group.tabs}>{renderProduct}</For>
+                </>
+              )}
+            </For>
+          </div>
+        </Portal>
+      </Show>
       <Show when={menu()}>
         {(m) => (
           <Portal>

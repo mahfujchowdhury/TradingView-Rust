@@ -54,8 +54,12 @@ import { intervalSeconds } from "./window/strategy-tester/equity-data";
 import { PROPERTIES_INPUT, isStrategyId } from "./window/chart/indicators/strategy-entries";
 import { ScreenerPanel } from "./window/screener/ScreenerPanel";
 import { MacroMapsPanel } from "./window/macro-maps/MacroMapsPanel";
+import { YieldCurvesPanel } from "./window/yield-curves/YieldCurvesPanel";
+import { MarketCalendarPanel } from "./window/market-calendar/MarketCalendarPanel";
 import { screenerPanel, type ScreenerPlacement } from "./data/screener-store";
 import { macroMapsPanel } from "./data/macro-maps-store";
+import { yieldCurvesPanel } from "./data/yield-curves-store";
+import { marketCalendarPanel } from "./data/market-calendar-store";
 import { SCREENER_PLACE_EVENT } from "./window/screener/ScreenerPanel";
 import { SCREENER_PICK_EVENT } from "./window/screener/ScreenerWindow";
 import { listen } from "@tauri-apps/api/event";
@@ -955,7 +959,7 @@ function App() {
           "min-height": 0,
           "min-width": 0,
           overflow: "hidden",
-          display: (screenerPanel.open() && screenerPanel.placement() === "right" && screenerPanel.fullscreen()) || (macroMapsPanel.open() && macroMapsPanel.fullscreen()) ? "none" : undefined,
+          display: (screenerPanel.open() && screenerPanel.placement() === "right" && screenerPanel.fullscreen()) || (macroMapsPanel.open() && macroMapsPanel.fullscreen()) || (yieldCurvesPanel.open() && yieldCurvesPanel.fullscreen()) || (marketCalendarPanel.open() && marketCalendarPanel.fullscreen()) ? "none" : undefined,
         }}
       >
       <Show when={!embed?.hideTopToolbar}>
@@ -1228,11 +1232,15 @@ function App() {
           pressedTab={(id) =>
             (id === "screener-dialog-button" && screenerPanel.open()) ||
             (id === "macro-maps-builder-dialog-button" && macroMapsPanel.open()) ||
+            (id === "yield-curves-button" && yieldCurvesPanel.open()) ||
+            (id === "calendar-dialog-button" && marketCalendarPanel.open()) ||
             (id === "trade-journal-button" && tradeJournal.open())
           }
           collapsedTab={(id) =>
             (id === "screener-dialog-button" && screenerPanel.collapsed()) ||
-            (id === "macro-maps-builder-dialog-button" && macroMapsPanel.collapsed())
+            (id === "macro-maps-builder-dialog-button" && macroMapsPanel.collapsed()) ||
+            (id === "yield-curves-button" && yieldCurvesPanel.collapsed()) ||
+            (id === "calendar-dialog-button" && marketCalendarPanel.collapsed())
           }
           onOpenAlertSettings={() => setAppSettingsTab("alerts")}
         />
@@ -1244,6 +1252,12 @@ function App() {
       </Show>
       <Show when={macroMapsPanel.open()}>
         <MacroMapsPanel />
+      </Show>
+      <Show when={yieldCurvesPanel.open()}>
+        <YieldCurvesPanel />
+      </Show>
+      <Show when={marketCalendarPanel.open()}>
+        <MarketCalendarPanel onSymbolSelect={onSymbolPicked} />
       </Show>
       </div>
       <Show when={openMenu() && currentMenuDef() && anchorRect()}>

@@ -33,7 +33,7 @@ import { CheckMarkBox } from "../../components/form";
 import { LoadingWheel } from "../../components/LoadingWheel";
 import { SquareTabs } from "./SquareTabs";
 import type { WheelText } from "../../data/screener-progress";
-import { getBars } from "../../data/datafeed";
+import { getBarsOnce, listingsFor } from "../../data/datafeed";
 import { timezone } from "../../data/chart-timezone";
 import { FLAG_HEX, type FlagColor } from "../../data/watchlist";
 import { priceText } from "../../data/screener-format";
@@ -123,10 +123,12 @@ function movingAverage(bars: Bar[], kind: "ema" | "sma", n: number): (number | n
 const chartZone = () => (timezone().label === "Exchange" ? "America/New_York" : timezone().iana);
 
 // Bars kept for the panel's life: a chart scrolled back into view does not load again.
-const barCache = new Map<string, { at: number; bars: Bar[] }>();
+const barCache = new Map<string, { at: number; bars: Bar[]; symbol: string }>();
 const RELOAD_MS = 60_000;
+// Fewest bars a bar/candle mini chart shows, so candle bodies stay wide enough to read.
+const SCREENER_MIN_BARS = 30;
 
-function MiniChart(props: { ticker: string; name: string | null; flag: FlagColor | null; refreshTick: number; onPick: () => void }) {
+function MiniChart(props: { ticker: string; name: string | null; flag: FlagColor | null; refreshTick: number; onPick: (symbol: string) => void }) {
   let host!: HTMLDivElement;
   let chart: IChartApi | null = null;
   let axis: AxisLabelsHandle | null = null;
@@ -137,6 +139,7 @@ function MiniChart(props: { ticker: string; name: string | null; flag: FlagColor
   const [failed, setFailed] = createSignal(false);
   const [tip, setTip] = createSignal<{ x: number; y: number; lines: { label: string; value: string; color?: string }[]; time: string } | null>(null);
   let alive = true;
+  let resolvedSymbol = props.ticker;
   const seriesList: ReturnType<IChartApi["addSeries"]>[] = [];
   let hover: (index: number, x: number, y: number) => void = () => {};
   onCleanup(() => {
@@ -152,16 +155,33 @@ function MiniChart(props: { ticker: string; name: string | null; flag: FlagColor
     const key = `${props.ticker}|${resolution()}`;
     const hit = barCache.get(key);
     if (hit && (!force || Date.now() - hit.at < RELOAD_MS)) {
+      resolvedSymbol = hit.symbol;
       setBars(hit.bars);
       return;
     }
     try {
-      const res = await getBars(props.ticker, resolution(), "RTH", () => alive);
-      const list = res.bars
-        .filter((b) => b.time !== null && b.open !== null && b.high !== null && b.low !== null && b.close !== null)
-        .map((b) => ({ time: b.time!, open: b.open!, high: b.high!, low: b.low!, close: b.close!, volume: b.volume ?? 0 }));
-      barCache.set(key, { at: Date.now(), bars: list });
-      if (alive) setBars(list);
+      // A screener row carries the bare ticker; the history endpoint needs the pair the backend lists for it (the
+      // app's own bare-ticker lookup may name one the public source refuses). Try the listed pairs in order.
+      let list: Bar[] = [];
+      for (const symbol of await listingsFor(props.ticker)) {
+        try {
+          const res = await getBarsOnce(symbol, resolution(), "RTH");
+          list = res.bars
+            .filter((b) => b.time !== null && b.open !== null && b.high !== null && b.low !== null && b.close !== null)
+            .map((b) => ({ time: b.time!, open: b.open!, high: b.high!, low: b.low!, close: b.close!, volume: b.volume ?? 0 }));
+          if (list.length) {
+            resolvedSymbol = symbol;
+            break;
+          }
+        } catch {
+          // A pair this source refuses: try the next listing.
+        }
+      }
+      barCache.set(key, { at: Date.now(), bars: list, symbol: resolvedSymbol });
+      if (alive) {
+        setBars(list);
+        setFailed(!list.length);
+      }
     } catch {
       if (alive) setFailed(true);
     }
@@ -187,7 +207,7 @@ function MiniChart(props: { ticker: string; name: string | null; flag: FlagColor
     void hideAttribution(c);
     // The compat layer ignores `rightPriceScale.scaleMargins` at creation.
     c.priceScale().applyOptions({ scaleMargins: { top: 0.1, bottom: 0.08 } });
-    host.addEventListener("click", () => props.onPick());
+    host.addEventListener("click", () => props.onPick(resolvedSymbol));
     c.subscribeCrosshairMove((p) => {
       if (!p.point || p.logical === undefined) return setTip(null);
       hover(Math.round(p.logical), p.point.x, p.point.y);
@@ -254,6 +274,15 @@ function MiniChart(props: { ticker: string; name: string | null; flag: FlagColor
       lines.push({ label: ind.label, color: ind.color, values });
     }
     c.timeScale().fitContent();
+    // A narrow cell with many bars squeezes candle bodies to hairlines: give bars/candles a minimum width, showing
+    // the most recent bars rather than all of them. Line/area keep the whole range.
+    if (st.chartType === "bars" || st.chartType === "candles") {
+      const fit = c.timeScale().getVisibleLogicalRange();
+      const want = Math.max(1, Math.ceil(fit ? fit.to - fit.from + 1 : shown.length));
+      const min = Math.min(shown.length, SCREENER_MIN_BARS);
+      const last = shown.length - 1;
+      c.timeScale().setVisibleLogicalRange({ from: last - Math.max(want, min) + 1, to: last + 1 });
+    }
     axis?.redraw();
     hover = (index, x, y) => {
       if (index < 0 || index >= shown.length) return setTip(null);
@@ -268,8 +297,8 @@ function MiniChart(props: { ticker: string; name: string | null; flag: FlagColor
     };
   });
   return (
-    <div class="scr-chart-cell" onClick={(e) => e.target === e.currentTarget && props.onPick()}>
-      <div class="scr-chart-head" onClick={() => props.onPick()}>
+    <div class="scr-chart-cell" onClick={(e) => e.target === e.currentTarget && props.onPick(resolvedSymbol)}>
+      <div class="scr-chart-head" onClick={() => props.onPick(resolvedSymbol)}>
         <Show when={props.flag} keyed>
           {(fl) => (
             <span class="scr-chart-flag" style={{ color: FLAG_HEX[fl] }}>
@@ -377,7 +406,7 @@ export function ScreenerCharts(props: Props) {
                           const d = descIndex() >= 0 ? row()?.d[descIndex()] : null;
                           return typeof d === "string" ? d : null;
                         };
-                        return <MiniChart ticker={ticker} name={name()} flag={props.flagOf(ticker)} refreshTick={props.refreshTick} onPick={() => props.onPick(ticker)} />;
+                        return <MiniChart ticker={ticker} name={name()} flag={props.flagOf(ticker)} refreshTick={props.refreshTick} onPick={(symbol) => props.onPick(symbol)} />;
                       }}
                     </Show>
                   );

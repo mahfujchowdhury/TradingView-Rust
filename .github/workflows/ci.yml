@@ -1,6 +1,6 @@
 name: CI
 
-# Checks every push to main and every pull request:
+# Checks every push to main (or the pine-editor-rename branch) and every pull request:
 #   - Rust: build + unit tests (also generates src/bindings.ts, which the
 #     frontend imports and git ignores);
 #   - TypeScript: type check of the whole frontend;
@@ -8,7 +8,8 @@ name: CI
 # Windows runner, like the development machines (no extra system libraries).
 on:
   push:
-    branches: [main, stable]
+    # The feature branch is here so its full checks run on push; drop it when merged.
+    branches: [main, stable, pine-editor-rename]
   pull_request:
   workflow_dispatch:
 
@@ -64,7 +65,7 @@ jobs:
 
       - name: Guard the indicator library's oakscriptjs dependency
         working-directory: candlecraft
-        run: npm run check:oakscript
+        run: npm run check:indicators
 
       # Builds the crates (desktop app, core, web server) and runs their unit
       # tests; export_bindings writes src/bindings.ts for the type check below.

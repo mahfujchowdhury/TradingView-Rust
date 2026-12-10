@@ -32,6 +32,7 @@ CACHE_DIR = ROOT / ".tmp" / "cache"
 WEBVIEW_PROFILE = ROOT / ".tmp" / "webview"
 DEFAULT_PORT = 8787
 VITE_PORT = 1430
+TV_BRIDGE_PORT = 8788
 
 # The chart symbol a local run opens on. The project default is a stock; this
 # machine's server falls back to Binance/Hyperliquid, so a stock has no data.
@@ -123,6 +124,21 @@ def start_process(cmd: list[str], cwd: Path, env: dict[str, str] | None = None) 
     return subprocess.Popen(cmd, cwd=cwd, env=env, creationflags=flags)
 
 
+def start_bridge() -> subprocess.Popen | None:
+    """The TradingView data bridge (tv_bridge.py) the dev UI reads live data from."""
+    script = ROOT / "tv_bridge.py"
+    if not script.exists():
+        return None
+    base = f"http://127.0.0.1:{TV_BRIDGE_PORT}"
+    proc = start_process([sys.executable, str(script), "--port", str(TV_BRIDGE_PORT)], ROOT)
+    if wait_for(f"{base}/health", timeout=20):
+        print(f"[main] TradingView bridge ready on {base}")
+        return proc
+    print("[main] the TradingView bridge did not start; the screener, calendar and yield curves stay on demo data.")
+    stop_process(proc)
+    return None
+
+
 def stop_process(proc: subprocess.Popen | None) -> None:
     if proc is None or proc.poll() is not None:
         return
@@ -210,6 +226,7 @@ def main() -> int:
     base = f"http://127.0.0.1:{args.port}"
     server_proc = start_process([str(server)], ROOT, server_env(args.port))
     vite_proc = None
+    bridge_proc = None
     try:
         if not wait_for(f"{base}/api/health", timeout=40):
             print("[main] the server did not answer on /api/health (see its output above).")
@@ -222,10 +239,13 @@ def main() -> int:
             if not npm:
                 print("[main] npm not found; cannot start the dev server.")
                 return 1
+            bridge_proc = start_bridge()
             env = os.environ.copy()
             env["CANDLECRAFT_SERVER"] = base
             env["VITE_DEFAULT_SYMBOL"] = DEFAULT_LOCAL_SYMBOL
             env["VITE_CRYPTO_WATCHLIST"] = "1"
+            if bridge_proc:
+                env["VITE_TV_BRIDGE"] = f"http://127.0.0.1:{TV_BRIDGE_PORT}"
             # Vite's default host ("localhost") resolves to ::1 only here; the
             # window loads 127.0.0.1, so bind the dev server to IPv4 explicitly.
             vite_proc = start_process([npm, "run", "dev:web", "--", "--host", "127.0.0.1"], ROOT, env)
@@ -248,6 +268,7 @@ def main() -> int:
         return 0
     finally:
         stop_process(vite_proc)
+        stop_process(bridge_proc)
         stop_process(server_proc)
 
 

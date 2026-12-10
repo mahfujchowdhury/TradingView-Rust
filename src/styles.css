@@ -63,6 +63,8 @@
 @import "./styles/local-series.css";
 @import "./styles/screener.css";
 @import "./styles/macro-maps.css";
+@import "./styles/yield-curves.css";
+@import "./styles/market-calendar.css";
 @import "./styles/replay.css";
 @import "./styles/trading.css";
 @import "./styles/trading-dom.css";

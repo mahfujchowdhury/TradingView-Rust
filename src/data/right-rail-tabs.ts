@@ -60,8 +60,7 @@ export const TOP_TABS: Tab[] = [
   {
     "id": "calendar-dialog-button",
     "label": "Calendars",
-    "iconName": "rr-calendar-dialog-button",
-    "comingSoon": true
+    "iconName": "rr-calendar-dialog-button"
   },
   {
     "id": "news-flow-button",
@@ -78,8 +77,7 @@ export const TOP_TABS: Tab[] = [
   {
     "id": "yield-curves-button",
     "label": "Yield Curves",
-    "iconName": "rr-yield-curves-button",
-    "comingSoon": true
+    "iconName": "rr-yield-curves-button"
   },
   {
     "id": "options-button",
@@ -118,10 +116,10 @@ export const TOP_TABS: Tab[] = [
     "iconName": "rr-trade-journal"
   },
   {
+    // Opens the products menu (RightRailTabs): a star pins a button to the rail.
     "id": "products-button",
     "label": "Products",
-    "iconName": "rr-products",
-    "comingSoon": true
+    "iconName": "rr-products"
   },
   {
     "id": "help-button",
@@ -129,6 +127,24 @@ export const TOP_TABS: Tab[] = [
     "iconName": "rr-help-button",
     "comingSoon": true
   }
+];
+
+/** The Products menu: its sections and the rail buttons they list, starred (shown on the rail) or not. */
+export const PRODUCT_MENU: { title: string; ids: string[] }[] = [
+  {
+    title: "Products",
+    ids: [
+      "screener-dialog-button",
+      "pine-screener-button",
+      "calendar-dialog-button",
+      "news-flow-button",
+      "portfolio-button",
+      "yield-curves-button",
+      "options-button",
+      "macro-maps-builder-dialog-button",
+    ],
+  },
+  { title: "Social", ids: ["community", "notifications-button", "union-chats-button"] },
 ];
 
 export const INITIAL_RIGHT_RAIL_ACTIVE = "base";

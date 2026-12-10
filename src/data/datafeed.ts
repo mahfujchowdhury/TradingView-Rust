@@ -405,6 +405,30 @@ export function toFullSymbol(symbol: string): Promise<string> {
   return p;
 }
 
+/** Full names ("BINANCE:AAPLBUSDT") the backend lists for a bare ticker, its search rows in their order; a full symbol
+ *  is itself. The app's own lookup can name a pair the history endpoint refuses (a bare stock ticker on the public
+ *  crypto source resolves to "BINANCE:AAPL", while the listed pair is AAPLBUSDT), so callers that load bars try
+ *  these. */
+const tickerListings = new Map<string, Promise<string[]>>();
+export function listingsFor(symbol: string): Promise<string[]> {
+  const raw = symbol.trim();
+  if (isFullSymbol(raw)) return Promise.resolve([raw]);
+  const key = raw.toUpperCase();
+  let p = tickerListings.get(key);
+  if (!p) {
+    p = searchSymbols(key, null)
+      .then((rows) => [...new Set(rows.map((r) => `${r.exchange}:${r.ticker}`))])
+      .catch(() => {
+        // A failed search is not kept: the next pick asks again.
+        tickerListings.delete(key);
+        return [] as string[];
+      })
+      .then((list) => (list.length ? list : toFullSymbol(raw).then((s) => [s]).catch(() => [] as string[])));
+    tickerListings.set(key, p);
+  }
+  return p;
+}
+
 /** Symbol typeahead via the backend symbol search. `type` is an optional
  *  security-type filter (e.g. "stock", "etf"; null = all types).
  *  Returns raw reference results; presentation/ranking into dialog rows stays in
@@ -746,7 +770,8 @@ export function getBars(
   return retryTransient(() => getBarsOnce(symbol, resolution, session), wanted);
 }
 
-async function getBarsOnce(symbol: string, resolution: string, session: SessionId): Promise<BarsResult> {
+/** One attempt (no transient retries): for probing a candidate listing, where the next candidate is tried instead. */
+export async function getBarsOnce(symbol: string, resolution: string, session: SessionId): Promise<BarsResult> {
   if (isLocalSymbol(symbol)) return localBars(symbol, resolution);
   if (isSpreadSymbol(symbol)) return spreadBars(symbol, resolution, session);
   const ticks = tickCount(resolution);

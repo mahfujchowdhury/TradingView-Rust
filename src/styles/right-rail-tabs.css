@@ -93,6 +93,62 @@
 .right-rail-tabs-group > * + .right-rail-drop-slot {
   margin-top: 5px;
 }
+/* Products menu: the grid button's flyout over the chart. A star pins a product's button to the rail. */
+.right-rail-products-menu {
+  position: fixed;
+  z-index: 9500;
+  width: 250px;
+  padding: 2px 0 8px;
+}
+.right-rail-products-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 10px 6px;
+  color: var(--color-popup-element-text);
+  font-size: 14px;
+}
+.right-rail-products-row:hover {
+  background-color: var(--color-popup-element-background-hover);
+}
+.right-rail-products-row.is-coming-soon {
+  opacity: 0.45;
+}
+.right-rail-products-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: default;
+}
+.right-rail-products-open .ot-menu-item__label {
+  color: inherit;
+}
+.right-rail-products-star {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.right-rail-products-star:hover {
+  background-color: var(--color-popup-element-background-hover);
+}
+
 .right-rail-ghost {
   position: fixed;
   z-index: 2000;

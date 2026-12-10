@@ -27,13 +27,13 @@ export type Currency = (typeof CURRENCIES)[number];
 
 /** Charts view date ranges: label, bar resolution (the reference pairs). */
 export const CHART_RANGES = [
-  { id: "1D", label: "1 day", resolution: "5", resolutionLabel: "5 minute timeframe" },
-  { id: "5D", label: "5 days", resolution: "15", resolutionLabel: "15 minute timeframe" },
-  { id: "1M", label: "1 month", resolution: "60", resolutionLabel: "1 hour timeframe" },
-  { id: "3M", label: "3 months", resolution: "240", resolutionLabel: "4 hour timeframe" },
-  { id: "6M", label: "6 months", resolution: "1D", resolutionLabel: "1 day timeframe" },
-  { id: "YTD", label: "Year to date", resolution: "1D", resolutionLabel: "1 day timeframe" },
-  { id: "1Y", label: "1 year", resolution: "1W", resolutionLabel: "1 week timeframe" },
+  { id: "1D", label: "1 day", resolution: "30", resolutionLabel: "30 minute timeframe" },
+  { id: "5D", label: "5 days", resolution: "240", resolutionLabel: "4 hour timeframe" },
+  { id: "1M", label: "1 month", resolution: "1D", resolutionLabel: "1 day timeframe" },
+  { id: "3M", label: "3 months", resolution: "1W", resolutionLabel: "1 week timeframe" },
+  { id: "6M", label: "6 months", resolution: "1W", resolutionLabel: "1 week timeframe" },
+  { id: "YTD", label: "Year to date", resolution: "1W", resolutionLabel: "1 week timeframe" },
+  { id: "1Y", label: "1 year", resolution: "1M", resolutionLabel: "1 month timeframe" },
   { id: "5Y", label: "5 years", resolution: "1M", resolutionLabel: "1 month timeframe" },
   { id: "All", label: "All data", resolution: "1M", resolutionLabel: "1 month timeframe" },
 ] as const;

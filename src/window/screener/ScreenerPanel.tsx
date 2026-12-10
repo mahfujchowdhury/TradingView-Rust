@@ -59,6 +59,7 @@ import { emitTo } from "@tauri-apps/api/event";
 /** Event to the main window from the screener's own window: show the screener there, at `placement`. */
 export const SCREENER_PLACE_EVENT = "screener-placement";
 import type { FlagColor } from "../../data/watchlist";
+import { listingsFor } from "../../data/datafeed";
 import { allFlags } from "../../data/symbol-flags";
 import { FilterPills, watchlistTickers } from "./FilterPills";
 import { PopDivider, PopItem, PopSectionTitle, Popover } from "./Popover";
@@ -204,7 +205,12 @@ export function ScreenerPanel(props: Props) {
   /** A result opened on the chart. */
   const pick = (t: string) => {
     trackScreener("screener_result_opened", script() ? { screener: "script", view: "table" } : { screener: screenerStore.type(), view: view() });
-    props.onSymbolPicked(t);
+    // A row carries the bare ticker; the chart opens its listed pair (the app's bare-ticker lookup can name one the
+    // history endpoint refuses).
+    void listingsFor(t).then(
+      (list) => props.onSymbolPicked(list[0] ?? t),
+      () => props.onSymbolPicked(t),
+    );
   };
   const refreshNow = () => {
     setLastRefresh(Date.now());
