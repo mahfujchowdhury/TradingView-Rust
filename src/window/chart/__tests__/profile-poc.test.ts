@@ -5,6 +5,7 @@ vi.mock("../../../bindings", () => ({ commands: { getSymbolSession: vi.fn() } })
 vi.mock("../../../data/providers", () => ({ defaultExchange: () => "NASDAQ" }));
 
 import { SymbolSessions } from "../../../data/session/symbol-sessions";
+import type { TpoChartStyle } from "../../header/chart-settings";
 import { toProfile } from "../custom-series";
 import { pocOf, valueArea } from "../profiles/vbp-engine";
 import type { OHLC } from "../chart-types";
@@ -64,5 +65,17 @@ describe("chart-type TPO block profile", () => {
     expect(t.poc).toBeCloseTo(t.gridLow + (firstRow + poc + 0.5) * t.rowSize, 8);
     expect(t.val).toBeCloseTo(t.gridLow + (firstRow + lo) * t.rowSize, 8);
     expect(t.vah).toBeCloseTo(t.gridLow + (firstRow + hi + 1) * t.rowSize, 8);
+  });
+
+  it("groups bars into fixed-length block periods", () => {
+    // 150 one-minute bars: 0-59, 60-119 and 120-149 are three one-hour blocks.
+    const bars = Array.from({ length: 150 }, (_, i) => bar(i, 100, 124));
+    const tpo = { period: "day", blockMinutes: 60, rowTicks: 0, vaPercent: 70 } as TpoChartStyle;
+    const [first] = toProfile(bars, "tpo", undefined, new SymbolSessions(session), tpo);
+    const t = first.tpo!;
+    expect(t.periods.length).toBe(3);
+    expect(t.rows.every((r) => r.periods.every((p) => p >= 0 && p < 3))).toBe(true);
+    // Every row traded in all three blocks, so each holds three TPOs.
+    expect(Math.max(...t.rows.map((r) => r.periods.length))).toBe(3);
   });
 });

@@ -587,10 +587,16 @@ export type TpoBlockMode = 'brightness' | 'solid' | 'heatmap' | 'candle';
 export type TpoChartStyle = {
   blockMode: TpoBlockMode;
   period: 'day' | 'week' | 'month';
+  /** TPO block length in minutes: one letter / column per block. */
+  blockMinutes: number;
   /** 0 = auto (a median day cut into ~40 rows). */
   rowTicks: number;
   vaPercent: number;
-  showText: boolean;
+  /** off: blocks only; on: blocks + letters; compact: pixel letters only. */
+  letters: 'off' | 'on' | 'compact';
+  /** Width of one compact letter column, media px. */
+  letterWidth: number;
+  showCandles: boolean;
   showLabels: boolean;
   highlight: boolean;
   showPoor: boolean;
@@ -674,12 +680,17 @@ function seriesStylesFrom(d: Draft): SeriesStyles {
   const tpoLine = (id: string): SvpLine => ({ ...spec('tpo', id), on: R('tpo').checked(id), extend: false });
   const blockModes: Record<string, TpoBlockMode> = { Brightness: 'brightness', Solid: 'solid', 'Heat map': 'heatmap', Candle: 'candle' };
   const tpoPeriods: Record<string, TpoChartStyle['period']> = { Day: 'day', Week: 'week', Month: 'month' };
+  const tpoBlockMinutes: Record<string, number> = { '30 minutes': 30, '1 hour': 60, '4 hours': 240 };
+  const tpoLetters: Record<string, TpoChartStyle['letters']> = { Off: 'off', On: 'on', Compact: 'compact' };
   const tpoStyle = (): TpoChartStyle => ({
     blockMode: blockModes[pick('tpo', (r) => r.sel('Block mode')) ?? 'Brightness'] ?? 'brightness',
-    period: tpoPeriods[pick('tpo', (r) => r.sel('Period')) ?? 'Day'] ?? 'day',
+    period: tpoPeriods[pick('tpo', (r) => r.sel('Session')) ?? 'Day'] ?? 'day',
+    blockMinutes: tpoBlockMinutes[pick('tpo', (r) => r.sel('Block period')) ?? '30 minutes'] ?? 30,
     rowTicks: pick('tpo', (r) => r.num('Row ticks')),
     vaPercent: pick('tpo', (r) => r.num('Value area')),
-    showText: R('tpo').checked('Show text'),
+    letters: tpoLetters[pick('tpo', (r) => r.sel('Letters')) ?? 'On'] ?? 'on',
+    letterWidth: pick('tpo', (r) => r.num('Letter width')),
+    showCandles: R('tpo').checked('Show candles'),
     showLabels: R('tpo').checked('Show labels'),
     highlight: R('tpo').checked('Highlight open/close'),
     showPoor: R('tpo').checked('Poor high/low'),

@@ -280,7 +280,9 @@ export function readChartTokens(o: AppearanceOverride = {}): ChartTokens {
     autoHideToasts: o.autoHideToasts ?? true,
     // A pane committed before the TPO style existed has no `tpo`: fill it in so
     // the chart type never reads an undefined style.
-    styles: o.styles ? { ...o.styles, tpo: o.styles.tpo ?? DEFAULT_SERIES_STYLES.tpo } : DEFAULT_SERIES_STYLES,
+    // Fill any field a pane saved before it existed (the TPO style grew new
+    // ones) without dropping the ones it did save.
+    styles: o.styles ? { ...o.styles, tpo: { ...DEFAULT_SERIES_STYLES.tpo, ...o.styles.tpo } } : DEFAULT_SERIES_STYLES,
     fontFamily: readFontFamily(),
   };
 }
