@@ -15,7 +15,9 @@
  */
 import * as base from "@ferrochart/core/lightweight-charts";
 import type { PluginCtx } from "@ferrochart/core";
+import { pinnedAxisPlates, stackedPlateTops } from "./axis-plates";
 import { priceAxisArea, priceOfY, priceSamples, timeAxisArea, yOfPrice, type PriceSample, type Rect } from "./pane-geometry";
+import { priceLinePlate } from "./price-line-label";
 import { chooseAxisTicks, tickMarkTypeOfWeight, unitAt } from "./time-ticks";
 // The app's pane views take the old library's rendering target (a fancy-canvas
 // class) and pass it to their own draw helpers typed with it. The adapter hands
@@ -232,6 +234,8 @@ export interface PriceLineOptions {
   color?: string;
   lineWidth?: number;
   lineStyle?: number;
+  /** Draw the line itself; false keeps only the axis plate. */
+  lineVisible?: boolean;
   axisLabelVisible?: boolean;
   axisLabelColor?: string;
   axisLabelTextColor?: string;
@@ -1638,6 +1642,121 @@ function withPricePrecision(options: SeriesOptions | undefined): SeriesOptions |
   return { ...options, priceFormat: { ...pf, precision: digits } } as SeriesOptions;
 }
 
+/**
+ * What FerroChart keeps of a price line. Its own axis label (the value in the
+ * line's colour) and its `title` (plain text over the plot) would double the
+ * adapter's plates, so they go; a line the app hides keeps no body.
+ */
+function ferroPriceLine(options: Partial<PriceLineOptions>): base.PriceLineOptions {
+  return {
+    ...options,
+    axisLabelVisible: false,
+    title: "",
+    ...(options.lineVisible === false ? { color: "transparent" } : {}),
+  } as base.PriceLineOptions;
+}
+
+/**
+ * The plates of price lines, drawn as the previous library drew them: the title
+ * in a small plate at the plot's right edge, the value in the plate that starts
+ * at the axis' plot side, both in the line's label colours. Plates at close
+ * prices (bid and ask) slide apart rather than cover each other. `lines` is
+ * read live, so `applyOptions` needs no bookkeeping. Used by the extended
+ * series and by a custom series' carrier.
+ */
+function pricePlatePrimitive(
+  host: ChartHost,
+  paneIndex: () => number,
+  lines: () => readonly Partial<PriceLineOptions>[],
+  hidden: () => boolean,
+  format: (price: number) => string,
+): ISeriesPrimitive<any> {
+  const FONT = '12px -apple-system, "Trebuchet MS", sans-serif';
+  /** Local y of a line inside the pane, or null when it is off the pane. */
+  const yOf = (price: number | undefined) => {
+    const rect = host.paneRect(paneIndex());
+    const y = host.priceToY(price ?? Number.NaN, paneIndex());
+    if (!rect || y === null) return null;
+    const local = y - rect.y;
+    return local >= 0 && local <= rect.height ? local : null;
+  };
+  const shown = (o: Partial<PriceLineOptions>) => !hidden() && o.axisLabelVisible !== false;
+  /** The visible labels and the plate top each one gets (18px rows). */
+  const laidOut = () => {
+    const items: { plate: NonNullable<ReturnType<typeof priceLinePlate>>; y: number }[] = [];
+    for (const options of lines()) {
+      if (!shown(options)) continue;
+      const plate = priceLinePlate(options, format);
+      const y = yOf(options.price);
+      if (plate && y !== null) items.push({ plate, y });
+    }
+    const tops = stackedPlateTops(
+      items.map((item) => ({ y: item.y, height: 18 })),
+      pinnedAxisPlates(host.chart, paneIndex()),
+    );
+    return items.map((item, i) => ({ plate: item.plate, top: tops[i] }));
+  };
+  /** Plate width for `text` with `pad` px of padding on both sides. */
+  const widthOf = (context: CanvasRenderingContext2D, text: string, pad: number) => {
+    context.font = FONT;
+    return Math.ceil(context.measureText(text).width) + pad;
+  };
+  /** One plate, 18px tall from `top`, text right-aligned 6px in. */
+  const drawPlate = (
+    context: CanvasRenderingContext2D,
+    text: string,
+    back: string,
+    color: string,
+    left: number,
+    top: number,
+    width: number,
+    radius: number[],
+  ) => {
+    context.font = FONT;
+    context.textBaseline = "middle";
+    context.textAlign = "right";
+    context.fillStyle = back;
+    context.beginPath();
+    context.roundRect(Math.round(left), Math.round(top), width, 18, radius);
+    context.fill();
+    context.fillStyle = color;
+    context.fillText(text, left + width - 6, top + 9);
+  };
+  return {
+    // Titles: a plate at the plot's right edge, above the bars.
+    paneViews: () => [
+      {
+        zOrder: () => "top" as const,
+        renderer: () => ({
+          draw: (target: unknown) => {
+            (target as DrawTarget).useMediaCoordinateSpace(({ context, mediaSize }) => {
+              for (const { plate, top } of laidOut()) {
+                if (!plate.title) continue;
+                const width = widthOf(context, plate.title, 11);
+                const color = plate.textColor ?? textOnColor(plate.back);
+                drawPlate(context, plate.title, plate.back, color, mediaSize.width - 1 - width, top, width, [2, 0, 0, 2]);
+              }
+            });
+          },
+        }),
+      },
+    ],
+    // Values: from the axis' plot side rightwards, the rest of the axis free.
+    priceAxisPaneViews: () =>
+      laidOut().map(({ plate, top }) => ({
+        renderer: () => ({
+          draw: (target: unknown) => {
+            (target as DrawTarget).useMediaCoordinateSpace(({ context }) => {
+              const width = widthOf(context, plate.value, 12);
+              const color = plate.textColor ?? textOnColor(plate.back);
+              drawPlate(context, plate.value, plate.back, color, 0, top, width, [0, 2, 2, 0]);
+            });
+          },
+        }),
+      })),
+  };
+}
+
 function extendSeries<T extends base.SeriesType>(
   series: base.ISeriesApi<T>,
   chart: IChartApi,
@@ -1786,8 +1905,54 @@ function extendSeries<T extends base.SeriesType>(
     host.invalidate();
   };
   const baseApplyOptions = (internals as unknown as { applyOptions: (o: unknown) => void }).applyOptions.bind(series);
+  const baseCreatePriceLine = series.createPriceLine.bind(series) as (o: base.PriceLineOptions) => base.IPriceLine;
+  const baseRemovePriceLine = series.removePriceLine.bind(series);
+
+  // Price-line labels (the title plate at the plot's edge, the value plate on
+  // the axis), shared with the custom series' carrier below.
+  type PlateLine = { options: Partial<PriceLineOptions>; line: base.IPriceLine };
+  const plateLines: PlateLine[] = [];
+  const plateOfLine = new WeakMap<base.IPriceLine, PlateLine>();
+  const formatPlatePrice = (p: number) => (series as unknown as SeriesExtras).priceFormatter().format(p);
+  const platePrimitive = pricePlatePrimitive(
+    host,
+    paneIndex,
+    () => plateLines.map((line) => line.options),
+    () => hidden,
+    formatPlatePrice,
+  );
+  let platesAttached = false;
 
   const api = Object.assign(series as unknown as ISeriesApi<T>, {
+    createPriceLine(options: Partial<PriceLineOptions>) {
+      const entry: PlateLine = { options: { ...options }, line: baseCreatePriceLine(ferroPriceLine(options)) };
+      plateLines.push(entry);
+      if (!platesAttached) {
+        platesAttached = true;
+        primitives.add(platePrimitive);
+        host.add(platePrimitive, paneIndex);
+      }
+      const handle: base.IPriceLine = {
+        applyOptions(next: Partial<base.PriceLineOptions>) {
+          Object.assign(entry.options, next);
+          entry.line.applyOptions(ferroPriceLine(entry.options));
+          host.invalidate();
+        },
+        options: () => entry.options,
+      };
+      plateOfLine.set(handle, entry);
+      host.invalidate();
+      return handle;
+    },
+    removePriceLine(target: base.IPriceLine) {
+      const entry = plateOfLine.get(target);
+      if (!entry) return;
+      plateOfLine.delete(target);
+      const at = plateLines.indexOf(entry);
+      if (at >= 0) plateLines.splice(at, 1);
+      baseRemovePriceLine(entry.line);
+      host.invalidate();
+    },
     attachPrimitive(primitive: ISeriesPrimitive<any>) {
       primitives.add(primitive);
       host.add(primitive, paneIndex);
@@ -2724,12 +2889,27 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       entry.paneAt = paneNow;
       // Price lines draw on the first price column: a custom series has no
       // FerroChart series of its own.
-      type PendingLine = { options: base.PriceLineOptions; handle: base.IPriceLine | null };
+      type PendingLine = { options: Partial<PriceLineOptions>; handle: base.IPriceLine | null };
       const lines: PendingLine[] = [];
+      // The carrier columns are plain FerroChart series, so their price lines
+      // are labelled here too or a custom chart type would lose the app's plates.
+      let plates: ISeriesPrimitive<any> | null = null;
+      const attachPlates = () => {
+        if (plates) return;
+        plates = pricePlatePrimitive(
+          host,
+          paneNow,
+          () => lines.map((line) => line.options),
+          () => !entry.visible,
+          (p) => api.priceFormatter().format(p),
+        );
+        primitives.add(plates);
+        host.add(plates, paneNow);
+      };
       const applyLines = () => {
         const carrier = columns[0];
         if (!carrier) return;
-        for (const line of lines) line.handle ??= carrier.createPriceLine(line.options);
+        for (const line of lines) line.handle ??= carrier.createPriceLine(ferroPriceLine(line.options));
       };
       // Markers have no custom-series series to sit on: the first price column
       // (a transparent line at the same times) carries them.
@@ -2898,14 +3078,17 @@ export function createChart(container: HTMLElement | string, options?: base.Char
           preserveEmptyPane: () => false,
           setPreserveEmptyPane: () => {},
         }),
-        createPriceLine(options: base.PriceLineOptions) {
-          const line: PendingLine = { options, handle: null };
+        createPriceLine(options: Partial<PriceLineOptions>) {
+          const line: PendingLine = { options: { ...options }, handle: null };
           lines.push(line);
+          attachPlates();
           applyLines();
+          host.invalidate();
           return {
-            applyOptions(next: Partial<base.PriceLineOptions>) {
+            applyOptions(next: Partial<PriceLineOptions>) {
               Object.assign(line.options, next);
-              line.handle?.applyOptions(next);
+              line.handle?.applyOptions(ferroPriceLine(line.options));
+              host.invalidate();
             },
             options: () => line.options,
             // Identity for `removePriceLine`.
@@ -2917,6 +3100,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
           if (i < 0) return;
           const [removed] = lines.splice(i, 1);
           if (removed.handle) columns[0]?.removePriceLine(removed.handle);
+          host.invalidate();
         },
         setMarkers(list: base.SeriesMarker[]) {
           markerList = list.slice();

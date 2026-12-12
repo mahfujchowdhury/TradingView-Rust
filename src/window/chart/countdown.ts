@@ -23,6 +23,7 @@ import type {
   Time,
 } from "lightweight-charts";
 import type { CanvasRenderingTarget2D } from "fancy-canvas";
+import { pinAxisPlate, unpinAxisPlate, type PlateRect } from "../../chart-engine/ferro/axis-plates";
 import { firstAxisWidth } from "./scales/extra-axes";
 import { lightUpdate } from "./light-update";
 import { localDay, weekdayOf, type SessionId, type SymbolSessions } from "../../data/session";
@@ -36,6 +37,9 @@ export type CountdownState = {
    *  when the Symbol price-label setting is off: the plate then shows only
    *  the countdown row. */
   priceText: string;
+  /** The ticker in its own plate beside the price row (the Symbol name
+   *  option); empty when it is off. */
+  titleText: string;
   /** Row 2 ("Price and percentage value" mode): change from the first
    *  visible bar; empty otherwise. */
   pctText: string;
@@ -49,9 +53,10 @@ export type CountdownState = {
 
 /** Draws the combined last-price label on the price axis: one plate, price
  *  row on top and the countdown row under it (the countdown is a second row
- *  INSIDE the price label, not a separate badge). While this
- *  plate is visible ChartView turns the library's own last-value label off so
- *  the two don't double-draw. */
+ *  INSIDE the price label, not a separate badge), with the ticker in its own
+ *  plate over the plot beside the price row. While this plate is visible
+ *  ChartView turns the library's own last-value label off so the two don't
+ *  double-draw. */
 export class CountdownPrimitive implements ISeriesPrimitive<Time> {
   private _series: ISeriesApi<SeriesType> | null = null;
   private _chart: IChartApi | null = null;
@@ -60,6 +65,7 @@ export class CountdownPrimitive implements ISeriesPrimitive<Time> {
     visible: false,
     price: 0,
     priceText: "",
+    titleText: "",
     pctText: "",
     text: "",
     backColor: "#4caf50",
@@ -68,16 +74,28 @@ export class CountdownPrimitive implements ISeriesPrimitive<Time> {
     fontFamily: "sans-serif",
   };
   private _views: IPrimitivePaneView[] = [new CountdownPaneView(this)];
+  private _titleView = new CountdownTitleView(this);
 
   attached(p: SeriesAttachedParameter<Time, SeriesType>): void {
     this._series = p.series;
     this._chart = p.chart as IChartApi;
     this._requestUpdate = p.requestUpdate;
+    // Price lines (bid and ask) lay their plates around this one.
+    pinAxisPlate(this._chart, this, () => this.pane(), () => plateRect(this._state, this._series));
   }
   detached(): void {
+    if (this._chart) unpinAxisPlate(this._chart, this);
     this._series = null;
     this._chart = null;
     this._requestUpdate = null;
+  }
+  /** The pane the series sits in (it moves with reordering). */
+  private pane(): number {
+    try {
+      return (this._series?.getPane() as { paneIndex?: () => number } | undefined)?.paneIndex?.() ?? 0;
+    } catch {
+      return 0;
+    }
   }
 
   setState(next: CountdownState): void {
@@ -96,6 +114,7 @@ export class CountdownPrimitive implements ISeriesPrimitive<Time> {
       prev.text === next.text &&
       prev.price === next.price &&
       prev.priceText === next.priceText &&
+      prev.titleText === next.titleText &&
       prev.pctText === next.pctText &&
       prev.backColor === next.backColor &&
       prev.textColor === next.textColor &&
@@ -123,6 +142,39 @@ export class CountdownPrimitive implements ISeriesPrimitive<Time> {
   priceAxisPaneViews(): readonly IPrimitivePaneView[] {
     return this._views;
   }
+  /** The ticker's plate, over the plot beside the price row. */
+  paneViews(): readonly IPrimitivePaneView[] {
+    return [this._titleView];
+  }
+}
+
+/** The rows the plate shows, price row first. */
+function plateRows(s: CountdownState): string[] {
+  return [s.priceText, s.pctText, s.text].filter((r) => r.length > 0);
+}
+
+/** The plate on the pane (its price row centred on the price), or null when
+ *  it does not show. Price lines lay their plates around this one. */
+function plateRect(s: CountdownState, series: ISeriesApi<SeriesType> | null): PlateRect | null {
+  const rows = plateRows(s);
+  if (!s.visible || rows.length === 0) return null;
+  const y = series?.priceToCoordinate(s.price);
+  if (y == null) return null;
+  const rowH = s.fontSize + 6;
+  return { top: y - rowH / 2, bottom: y - rowH / 2 + rowH * rows.length };
+}
+
+/** True when the series is on a left-side price scale. */
+function onLeftScale(series: ISeriesApi<SeriesType> | null): boolean {
+  return (series?.options() as { priceScaleId?: string } | undefined)?.priceScaleId === "left";
+}
+
+/** The series' first axis strip in a canvas `full` px wide: the plot-side
+ *  edge and the width (other scales of the side are painted outwards of it). */
+function firstAxis(source: CountdownPrimitive, series: ISeriesApi<SeriesType> | null, full: number) {
+  const onLeft = onLeftScale(series);
+  const width = firstAxisWidth(source.getChart(), onLeft ? "left" : "right", full);
+  return { x: onLeft ? full - width : 0, onLeft };
 }
 
 class CountdownPaneView implements IPrimitivePaneView {
@@ -142,35 +194,75 @@ class CountdownPaneRenderer implements IPrimitivePaneRenderer {
   constructor(private _source: CountdownPrimitive) {}
   draw(target: CanvasRenderingTarget2D): void {
     const s = this._source.getState();
-    const rows = [s.priceText, s.pctText, s.text].filter((r) => r.length > 0);
-    if (!s.visible || rows.length === 0) return;
+    const rows = plateRows(s);
     const series = this._source.getSeries();
     const y = series?.priceToCoordinate(s.price);
-    if (y == null) return;
+    if (!s.visible || rows.length === 0 || y == null) return;
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
-      // On the series' own axis (other scales of the side are painted next to it).
-      const side = (series?.options() as { priceScaleId?: string } | undefined)?.priceScaleId;
-      const w = firstAxisWidth(this._source.getChart(), side, mediaSize.width);
-      const x0 = side === "left" ? mediaSize.width - w : 0;
+      const axis = firstAxis(this._source, series, mediaSize.width);
       const rowH = s.fontSize + 6;
       // Price row centred on the price coordinate — exactly where the
-      // library's last-value label sat; the countdown row extends below.
-      const top = (y as number) - rowH / 2;
-      ctx.fillStyle = s.backColor;
-      ctx.fillRect(x0, top, w, rowH * rows.length);
+      // library's last-value label sat; the other rows extend below.
+      const top = y - rowH / 2;
       ctx.font = `${s.fontSize}px ${s.fontFamily}`;
+      const width = Math.ceil(Math.max(...rows.map((r) => ctx.measureText(r).width))) + 12;
+      // From the axis' plot side outwards, as the price-line plates are.
+      const left = axis.onLeft ? axis.x - width : axis.x;
+      ctx.beginPath();
+      ctx.roundRect(left, Math.round(top), width, rowH * rows.length, axis.onLeft ? [2, 0, 0, 2] : [0, 2, 2, 0]);
+      ctx.fillStyle = s.backColor;
+      ctx.fill();
       ctx.textBaseline = "middle";
-      ctx.textAlign = "left";
+      // Rows end at the plate's outer edge.
+      ctx.textAlign = axis.onLeft ? "left" : "right";
+      const x = axis.onLeft ? left + 6 : left + width - 6;
       for (let i = 0; i < rows.length; i++) {
-        // The third line (countdown) uses the text colour at 25 %
-        // transparency; price and percentage rows use it as is.
+        // The countdown row uses the text colour at 75 % opacity; price and
+        // percentage rows use it as is.
         const isCountdown = rows[i] === s.text && i === rows.length - 1 && s.text.length > 0;
         ctx.globalAlpha = isCountdown ? 0.75 : 1;
         ctx.fillStyle = s.textColor;
-        ctx.fillText(rows[i], x0 + 6, top + rowH * i + rowH / 2);
+        ctx.fillText(rows[i], x, top + rowH * i + rowH / 2);
       }
       ctx.globalAlpha = 1;
     });
+  }
+}
+
+/** The ticker in its own plate: over the plot, one price row tall, against the
+ *  price plate (the block reads as one label, as the previous library's did). */
+class CountdownTitleView implements IPrimitivePaneView {
+  constructor(private _source: CountdownPrimitive) {}
+  renderer(): IPrimitivePaneRenderer | null {
+    const s = this._source.getState();
+    if (!s.visible || s.titleText.length === 0) return null;
+    return {
+      draw: (target: CanvasRenderingTarget2D) => {
+        const series = this._source.getSeries();
+        const y = series?.priceToCoordinate(s.price);
+        if (y == null) return;
+        target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
+          ctx.font = `${s.fontSize}px ${s.fontFamily}`;
+          ctx.textBaseline = "middle";
+          const width = Math.ceil(ctx.measureText(s.titleText).width) + 11;
+          const rowH = s.fontSize + 6;
+          const top = y - rowH / 2;
+          // 1px seam against the price plate; rounded away from it.
+          const onLeft = onLeftScale(series);
+          const left = onLeft ? 1 : mediaSize.width - 1 - width;
+          ctx.beginPath();
+          ctx.roundRect(Math.round(left), Math.round(top), width, rowH, onLeft ? [0, 2, 2, 0] : [2, 0, 0, 2]);
+          ctx.fillStyle = s.backColor;
+          ctx.fill();
+          ctx.fillStyle = s.textColor;
+          ctx.textAlign = onLeft ? "left" : "right";
+          ctx.fillText(s.titleText, onLeft ? left + 6 : left + width - 6, top + rowH / 2);
+        });
+      },
+    };
+  }
+  zOrder(): "top" {
+    return "top";
   }
 }
 

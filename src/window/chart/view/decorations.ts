@@ -431,13 +431,10 @@ export function createDecorations(cx: ChartCx): DecorationsApi {
       visible: active,
       price: labelPrice,
       // Row 1 of the combined label — empty when the Symbol price-label
-      // setting is off (the plate then shows the countdown row alone). The
-      // "Name" option prefixes the ticker, like the library label it replaces.
-      priceText:
-        active && labelOn && cx.series
-          ? (t.symbolNameLabel ? `${splitSymbol(props.symbol ?? "").ticker} ` : "") +
-            cx.series.priceFormatter().format(labelPrice)
-          : "",
+      // setting is off (the plate then shows the countdown row alone).
+      priceText: active && labelOn && cx.series ? cx.series.priceFormatter().format(labelPrice) : "",
+      // The ticker in its own plate (the "Name" option), beside the price row.
+      titleText: active && labelOn && t.symbolNameLabel ? splitSymbol(props.symbol ?? "").ticker : "",
       pctText: active && labelOn ? pctText : "",
       text: showCountdown ? text ?? "" : "",
       backColor: labelUp ? t.up : t.down,

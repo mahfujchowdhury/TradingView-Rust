@@ -93,7 +93,7 @@ describe("countdownText — daily and above", () => {
 
 describe("CountdownPrimitive.setState", () => {
   const state = (over: Partial<CountdownState> = {}): CountdownState => ({
-    visible: true, price: 10, priceText: "10.00", pctText: "", text: "01:00",
+    visible: true, price: 10, priceText: "10.00", titleText: "", pctText: "", text: "01:00",
     backColor: "#000", textColor: "#fff", fontSize: 12, fontFamily: "x", ...over,
   });
 
