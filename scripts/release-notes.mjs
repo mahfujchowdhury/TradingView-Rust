@@ -27,7 +27,6 @@ if (now && before) {
   const libs = [
     ["oakscriptjs", (p) => p.dependencies?.oakscriptjs?.replace(/^[\^~]/, "")],
     ["lightweight-charts-indicators", (p) => p.dependencies?.["lightweight-charts-indicators"]?.replace(/^[\^~]/, "")],
-    ["lightweight-charts-drawing", (p) => p.config?.drawingRef?.replace(/^v/, "")],
   ];
   const bumps = libs
     .map(([name, get]) => [name, get(before), get(now)])

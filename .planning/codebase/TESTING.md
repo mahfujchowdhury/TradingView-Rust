@@ -34,7 +34,7 @@ Consequences that matter:
 
 - **A test outside a `__tests__` folder is never collected.** A file named `foo.test.ts` next to `foo.ts` does not run.
 - The environment is **node**. No test currently uses `// @vitest-environment jsdom`; Solid components are not rendered in tests. Logic is extracted into plain modules (`line-diff.ts`, `open-script-list.ts`, `metrics.ts`, `undo-history.ts`) and tested there. If you truly need the DOM, opt in with the per-file comment the config's header names — but prefer extracting the logic.
-- The shared drawing core is read **from source** at `../lightweight-charts-drawing`, resolved by walking up to a sibling checkout; a worktree nested in another folder still finds it. Tests therefore need that sibling repo present.
+- The shared drawing core is read **from source** at `vendor/lightweight-charts-drawing`; it ships with this repo, so tests need no sibling checkout.
 - `src/bindings.ts` is generated and git-ignored. On a fresh clone, `src/__tests__/bindings-stub.ts` stands in for it, so `vi.mock("../bindings", …)` and imports both resolve.
 
 **Assertion library:** vitest's built-in `expect` (jest-compatible). No `@testing-library`, no `chai`, no snapshot serializers beyond vitest file snapshots.

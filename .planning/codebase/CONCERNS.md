@@ -380,11 +380,11 @@ No open, reproducible bug markers were found in the tree: a scan of `src/`, `src
 - **Impact:** Legal exposure, supply-chain reproducibility, runtime hangs, output regressions.
 - **Migration plan:** Vendor a pinned revision, add SPDX headers and notices, isolate behind a trait (`PineEngine`) with a mock for tests, and treat every semantic gap as an explicit feature flag.
 
-### DEP-4: `lightweight-charts-drawing` sibling checkout
+### DEP-4: `lightweight-charts-drawing` (vendored)
 
-- **Risk:** `vite.config.ts` reads `../lightweight-charts-drawing/src/core` and `src/runtime` from a sibling directory; `src/agent/guide.ts` globs its `skills/`. CI and new contributors need the sibling checkout.
-- **Impact:** Build failure or missing agent guide resources if the sibling is absent.
-- **Migration plan:** Not affected by PineWASM directly, but keep the checkout requirement documented and the guide glob optional.
+- **Resolved:** the drawing core is vendored at `vendor/lightweight-charts-drawing` (v0.11.2); `vite.config.ts`, `vitest.config.ts` and `tsconfig.json` read it there and no workflow checks out a sibling repository.
+- **Risk:** the vendored copy no longer follows upstream fixes automatically; it is updated by hand.
+- **Note:** `src/agent/guide.ts` globs the vendored `skills/` folder, so the guide ships with the source.
 
 ### DEP-5: Tauri 2 / `tauri-specta` 2.0.0-rc.25 / `specta` 2.0.0-rc.25
 

@@ -87,11 +87,10 @@ The engine, its commands and its known limits are in [docs/pine-engine.md](docs/
 
 ### Get the code
 
-The drawing core is read from a sibling folder, so clone both repositories side by side:
+The drawing core is vendored in `vendor/lightweight-charts-drawing`, so one clone is enough:
 
 ```bash
 git clone https://github.com/mahfujchowdhury/TradingView-Rust.git
-git clone https://github.com/deepentropy/lightweight-charts-drawing.git
 cd TradingView-Rust
 npm ci
 ```
@@ -125,12 +124,13 @@ src-tauri/            backend and app config
   crates/pine/        PineWASM engine boundary (user Pine scripts)
 docs/assets/          README images
 docs/pine-engine.md   Pine engine architecture, commands and limits
+vendor/lightweight-charts-drawing/   vendored drawing core, chart bridge and agent guide
 .github/workflows/    release build
 ```
 
 ## Release
 
-1. The [Prepare release workflow](.github/workflows/prepare-release.yml) bumps `oakscriptjs`, `lightweight-charts-indicators` and the drawing core (`config.drawingRef` in `package.json`) to their latest release, bumps the app version, runs the checks, then commits, tags and pushes to `main`. It runs daily (releases only when a library has a new version) and from the Actions tab with "Run workflow" (also releases new commits since the last tag).
+1. The [Prepare release workflow](.github/workflows/prepare-release.yml) bumps `oakscriptjs` and `lightweight-charts-indicators` to their latest release, bumps the app version, runs the checks, then commits, tags and pushes to `main`. It runs daily (releases only when a library has a new version) and from the Actions tab with "Run workflow" (also releases new commits since the last tag). The drawing core is vendored and is not bumped automatically.
 2. The [Release workflow](.github/workflows/release.yml) then builds Windows, macOS and Linux installers into a release for the tag, with notes from the commits, and publishes it once all three are built. A manually pushed version tag (`git tag v0.1.0 && git push origin v0.1.0`) runs the same build.
 3. Installed apps (Windows and macOS) find the new version at their next start or within an hour, download it, and offer "Update the app".
 

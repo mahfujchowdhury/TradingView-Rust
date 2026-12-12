@@ -86,7 +86,7 @@ cd src-tauri && cargo test --lib   # Rust; also regenerates ../src/bindings.ts
 There is no enforced alphabetical order within a group; group by concern and keep related imports adjacent. Several files put a translator import above the file's docblock (`src/window/shell/chart-edits.ts`, `src/window/drawings/drawing-store.ts`) — match that file if you edit it, but prefer docblock-first for new files.
 
 **Path aliases:**
-- Only two aliases exist, and only for the sibling drawing repo: `lightweight-charts-drawing/core/*` and `lightweight-charts-drawing/runtime/*` (`tsconfig.json` `paths`, mirrored in `vitest.config.ts` `resolve.alias`).
+- Two aliases exist, and only for the vendored drawing core: `lightweight-charts-drawing/core/*` and `lightweight-charts-drawing/runtime/*` (`tsconfig.json` `paths`, mirrored in `vitest.config.ts` `resolve.alias`, pointing into `vendor/lightweight-charts-drawing/src`).
 - `lightweight-charts` is redirected to `src/chart-engine/ferro/lightweight-charts.ts` for types.
 - No `@/` alias. Use relative paths.
 - `src/bindings.ts` is generated and git-ignored; import it as `commands` from `../bindings` (a relative path), and mock it as such in tests (`src/__tests__/bindings-stub.ts`).

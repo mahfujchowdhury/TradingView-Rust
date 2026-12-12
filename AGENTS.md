@@ -18,16 +18,18 @@ src-tauri/               Rust: commands (src/commands/), windows, alerts, update
   crates/core            data side shared with the web server; Pine DTOs/cache/commands in src/pine.rs
   crates/pine            the `candlecraft-pine` crate: PineWASM boundary, no Tauri
   crates/server          the web build's backend (including the web Pine quotas)
-../lightweight-charts-drawing   drawing core, read from a sibling checkout (see README)
+vendor/lightweight-charts-drawing   drawing core/runtime and agent guide, vendored (edit here)
 ```
 
-Indicators come from `lightweight-charts-indicators`, drawings from `lightweight-charts-drawing`. User scripts are
+Indicators come from `lightweight-charts-indicators`; drawings come from the vendored
+`lightweight-charts-drawing` copy in `vendor/` (see its `VENDOR.md`). User scripts are
 **Pine Script v6**, not JavaScript: the engine is the `candlecraft-pine` crate (`src-tauri/crates/pine`) over a
 pinned PineWASM revision, and the app-facing DTOs, compiled-program cache and command entry points are
 `candlecraft_core::pine` (`src-tauri/crates/core/src/pine.rs`). The window-side host is `src/window/pine/`.
 `oakscriptjs` stays only because `lightweight-charts-indicators` imports it; legacy JavaScript is
-archived read-only and is never the runtime for new or edited scripts. A change to an indicator or a drawing tool
-belongs in that library; each ships its own agent guide in `skills/`.
+archived read-only and is never the runtime for new or edited scripts. A change to an indicator belongs in
+`lightweight-charts-indicators`; a change to a drawing tool belongs in the vendored copy; each ships its own
+agent guide in `skills/`.
 
 ## Commands
 

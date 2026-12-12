@@ -23,26 +23,10 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      # Two checkouts side by side, the layout vite.config.ts expects:
-      #   candlecraft/                 this repo
-      #   lightweight-charts-drawing/ the drawing core
       - name: Checkout CandleCraft
         uses: actions/checkout@v7
         with:
           path: candlecraft
-
-      - name: Read drawing core ref
-        id: refs
-        shell: bash
-        working-directory: candlecraft
-        run: echo "drawing=$(node -p "require('./package.json').config.drawingRef")" >> "$GITHUB_OUTPUT"
-
-      - name: Checkout drawing core
-        uses: actions/checkout@v7
-        with:
-          repository: deepentropy/lightweight-charts-drawing
-          ref: ${{ steps.refs.outputs.drawing }}
-          path: lightweight-charts-drawing
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable

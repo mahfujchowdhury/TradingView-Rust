@@ -21,12 +21,12 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
 
-    /* Shared drawing core (sibling repo lightweight-charts-drawing); its
+    /* Shared drawing core (vendored lightweight-charts-drawing); its
        lightweight-charts type imports resolve to this project's build. */
     "paths": {
       "lightweight-charts": ["./src/chart-engine/ferro/lightweight-charts.ts"],
-      "lightweight-charts-drawing/core/*": ["../lightweight-charts-drawing/src/core/*"],
-      "lightweight-charts-drawing/runtime/*": ["../lightweight-charts-drawing/src/runtime/*"]
+      "lightweight-charts-drawing/core/*": ["./vendor/lightweight-charts-drawing/src/core/*"],
+      "lightweight-charts-drawing/runtime/*": ["./vendor/lightweight-charts-drawing/src/runtime/*"]
     }
   },
   "include": ["src"],

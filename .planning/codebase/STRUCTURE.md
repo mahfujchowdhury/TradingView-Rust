@@ -70,8 +70,8 @@ CandleCraft/
 └── package.json · package-lock.json
 ```
 
-Sibling checkouts read from source (not in this repo):
-- `../lightweight-charts-drawing` — drawing core/runtime, aliased in `vite.config.ts`/`vitest.config.ts`.
+Vendored source in this repo:
+- `vendor/lightweight-charts-drawing` — drawing core/runtime and agent guide, aliased in `vite.config.ts`/`vitest.config.ts`.
 - `lightweight-charts-indicators`, `oakscriptjs` — npm packages under `node_modules`, with their own `skills/`.
 
 ## Directory Purposes

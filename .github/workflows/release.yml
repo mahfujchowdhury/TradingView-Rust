@@ -90,29 +90,11 @@ jobs:
       VITE_POSTHOG_KEY: ${{ secrets.POSTHOG_KEY }}
 
     steps:
-      # Two checkouts side by side, the layout vite.config.ts expects:
-      #   candlecraft/                  this repo
-      #   lightweight-charts-drawing/  the drawing core
       - name: Checkout CandleCraft
         uses: actions/checkout@v7
         with:
           path: candlecraft
           ref: ${{ env.TAG || github.ref }}
-
-      # Drawing core release CandleCraft is tested against: package.json
-      # config.drawingRef (bumped by scripts/release-bump.mjs).
-      - name: Read drawing core ref
-        id: refs
-        shell: bash
-        working-directory: candlecraft
-        run: echo "drawing=$(node -p "require('./package.json').config.drawingRef")" >> "$GITHUB_OUTPUT"
-
-      - name: Checkout drawing core
-        uses: actions/checkout@v7
-        with:
-          repository: deepentropy/lightweight-charts-drawing
-          ref: ${{ steps.refs.outputs.drawing }}
-          path: lightweight-charts-drawing
 
       - name: Check secrets and version
         shell: bash

@@ -1,5 +1,5 @@
-// Prepares a release (prepare-release.yml): bumps the three libraries to their
-// latest release, then the app version in every file that carries it.
+// Prepares a release (prepare-release.yml): bumps the two npm libraries to
+// their latest release, then the app version in every file that carries it.
 //
 //   node scripts/release-bump.mjs <part>
 //     part: "patch" | "minor"
@@ -38,24 +38,16 @@ const npmLibs = ["oakscriptjs", "lightweight-charts-indicators"].map((name) => (
   to: sh(`npm view ${name} version`),
 }));
 
-// Drawing core: imported from source at a git tag (package.json config.drawingRef).
-const drawingTags = sh("git ls-remote --tags --refs https://github.com/deepentropy/lightweight-charts-drawing.git")
-  .split("\n")
-  .map((line) => line.split("refs/tags/")[1])
-  .filter((tag) => /^v\d+\.\d+\.\d+$/.test(tag))
-  .sort((a, b) => semverCmp(a.slice(1), b.slice(1)));
-const drawing = { from: pkg.config.drawingRef, to: drawingTags.at(-1) };
+// Drawing core: vendored under vendor/lightweight-charts-drawing, so a release
+// does not move it (see VENDOR.md there).
 
 const libChanges = npmLibs.filter((l) => semverCmp(l.to, l.from) > 0);
-const drawingChanged = semverCmp(drawing.to.slice(1), drawing.from.slice(1)) > 0;
 const commits = Number(sh(`git rev-list --count v${current}..HEAD`));
 
 for (const l of npmLibs) console.error(`${l.name}: ${l.from} -> ${l.to}`);
-console.error(`lightweight-charts-drawing: ${drawing.from} -> ${drawing.to}`);
 console.error(`commits since v${current}: ${commits}`);
 
-const libsChanged = libChanges.length > 0 || drawingChanged;
-if (!libsChanged && commits === 0) {
+if (libChanges.length === 0 && commits === 0) {
   console.error("Nothing to release.");
   output({ release: "false", version: current });
   process.exit(0);
@@ -71,7 +63,6 @@ const version = part === "minor" ? `${major}.${minor + 1}.0` : `${major}.${minor
 
 const pkgNext = readJson("package.json");
 pkgNext.version = version;
-pkgNext.config.drawingRef = drawing.to;
 writeJson("package.json", pkgNext);
 
 const lock = readJson("package-lock.json");

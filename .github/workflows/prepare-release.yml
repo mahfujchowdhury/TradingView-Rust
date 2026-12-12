@@ -1,8 +1,8 @@
 name: Prepare release
 
 # Cuts a release without manual steps (scripts/release-bump.mjs):
-#   1. bumps oakscriptjs, lightweight-charts-indicators and the drawing core
-#      (package.json config.drawingRef) to their latest release;
+#   1. bumps oakscriptjs and lightweight-charts-indicators to their latest
+#      release (the drawing core is vendored under vendor/);
 #   2. bumps the app version (patch, or minor on a manual run);
 #   3. runs the CI checks on the result;
 #   4. commits "CandleCraft <version>" to main, tags v<version>, pushes both;
@@ -62,21 +62,6 @@ jobs:
         run: node scripts/release-bump.mjs ${{ inputs.part || 'patch' }}
 
       # The CI checks (ci.yml) on the bumped tree.
-      - name: Read drawing core ref
-        if: steps.bump.outputs.release == 'true'
-        id: refs
-        shell: bash
-        working-directory: candlecraft
-        run: echo "drawing=$(node -p "require('./package.json').config.drawingRef")" >> "$GITHUB_OUTPUT"
-
-      - name: Checkout drawing core
-        if: steps.bump.outputs.release == 'true'
-        uses: actions/checkout@v7
-        with:
-          repository: deepentropy/lightweight-charts-drawing
-          ref: ${{ steps.refs.outputs.drawing }}
-          path: lightweight-charts-drawing
-
       - name: Install Rust
         if: steps.bump.outputs.release == 'true'
         uses: dtolnay/rust-toolchain@stable

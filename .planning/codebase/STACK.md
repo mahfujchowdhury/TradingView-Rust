@@ -126,7 +126,7 @@ members = ["crates/core", "crates/server"]
 - `src-tauri/tauri.conf.json`: `devUrl` `http://localhost:1420`, `frontendDist` `../dist`, `beforeDevCommand: npm run dev`, `beforeBuildCommand: npm run build`, `bundle.targets: "all"`, `createUpdaterArtifacts: true`
 - Tauri CSP: **`"security": { "csp": null }`** in `src-tauri/tauri.conf.json` (no Content-Security-Policy is applied)
 - `vite.config.ts`: three modes — default desktop, `web` (aliases `@tauri-apps/*` to `src/web/*`, `/api` proxy to `CANDLECRAFT_SERVER` default `http://127.0.0.1:8787`, `outDir: dist-web`), `community` (root `src/community-site`, `outDir deploy/community/site`)
-- Path aliases: `lightweight-charts` -> FerroChart adapter, `lightweight-charts-drawing/core` and `/runtime` -> sibling checkout `../lightweight-charts-drawing/src/*` (also in `tsconfig.json` paths and `vitest.config.ts`)
+- Path aliases: `lightweight-charts` -> FerroChart adapter, `lightweight-charts-drawing/core` and `/runtime` -> vendored source `vendor/lightweight-charts-drawing/src/*` (also in `tsconfig.json` paths and `vitest.config.ts`)
 - Vitest: `environment: "node"`, `testTimeout: 60_000`, includes `src/**/__tests__/**/*.test.ts`, and stubs `src/bindings.ts` when absent (`src/__tests__/bindings-stub.ts`)
 
 ## Build Commands
@@ -148,7 +148,7 @@ npm run i18n:extract | report | prune | missing | merge | walk
 **Development:**
 - Windows is the main development platform (CI runs `windows-latest`)
 - Rust stable, Node.js 22+, Tauri system prerequisites (MSVC build tools + WebView2 on Windows, `libwebkit2gtk-4.1-dev` on Linux, Xcode CLT on macOS)
-- The drawing core must be checked out as a sibling directory `../lightweight-charts-drawing` at the tag in `package.json` `config.drawingRef` (`v0.11.1`)
+- The drawing core is vendored at `vendor/lightweight-charts-drawing` (tag `v0.11.2`, see `VENDOR.md`); no sibling checkout is needed
 
 **Production:**
 - Desktop bundles for Windows (`.exe`, `.msi`), macOS (`.dmg`, ad-hoc signed), Linux (`.AppImage`, `.deb`, `.rpm`)

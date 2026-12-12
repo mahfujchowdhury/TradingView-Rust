@@ -10,11 +10,11 @@ import { indicatorManifest } from "./scripts/indicator-manifest-plugin.mjs";
 // @ts-expect-error process is a nodejs global
 const host = process.env.TAURI_DEV_HOST;
 
-// Shared drawing core: the sibling repo deepentropy/lightweight-charts-drawing
-// (its src/core, and src/runtime for the chart bridge), read from source so
-// edits there reload here without a build.
-const drawingCore = fileURLToPath(new URL("../lightweight-charts-drawing/src/core", import.meta.url));
-const drawingRuntime = fileURLToPath(new URL("../lightweight-charts-drawing/src/runtime", import.meta.url));
+// Shared drawing core: the vendored lightweight-charts-drawing (its src/core,
+// and src/runtime for the chart bridge), read from source so edits there
+// reload here without a build.
+const drawingCore = fileURLToPath(new URL("./vendor/lightweight-charts-drawing/src/core", import.meta.url));
+const drawingRuntime = fileURLToPath(new URL("./vendor/lightweight-charts-drawing/src/runtime", import.meta.url));
 
 // Web build (`--mode web`): the desktop bridge modules are replaced by src/web,
 // which talks to the CandleCraft server (src-tauri/crates/server) instead.

@@ -75,7 +75,7 @@ Writing a GitHub issue for the user (a bug or a feature request for CandleCraft)
 // The libraries' agent guides (skills/ in each package), bundled as text; empty until a library ships one.
 const oakGuides = import.meta.glob("../../node_modules/oakscriptjs/skills/**/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const indicatorGuides = import.meta.glob("../../node_modules/lightweight-charts-indicators/skills/**/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
-const drawingGuides = import.meta.glob("../../../lightweight-charts-drawing/skills/**/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const drawingGuides = import.meta.glob("../../vendor/lightweight-charts-drawing/skills/**/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
 const LIBRARY_GUIDES: { lib: string; about: string; files: Record<string, string> }[] = [
   { lib: "oakscriptjs", about: "Legacy JavaScript (JavaScript) indicators and strategies", files: oakGuides },
