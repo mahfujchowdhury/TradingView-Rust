@@ -6,20 +6,20 @@
  */
 import {
   GLYPH_HALF,
-  handleHitRadius,
-  hitTolerance,
+  HANDLE_RADIUS,
+  HIT_TOLERANCE,
   type HitResult,
   type Pt,
 } from "../_shared";
 
 export function glyphHitTest(pts: Pt[], cursor: Pt): HitResult | null {
   const c = pts[0];
-  if (Math.hypot(c.x - cursor.x, c.y - cursor.y) <= handleHitRadius()) {
+  if (Math.hypot(c.x - cursor.x, c.y - cursor.y) <= HANDLE_RADIUS + HIT_TOLERANCE) {
     return { hit: "handle", handleIndex: 0 };
   }
   if (
-    Math.abs(cursor.x - c.x) <= GLYPH_HALF + hitTolerance() &&
-    Math.abs(cursor.y - c.y) <= GLYPH_HALF + hitTolerance()
+    Math.abs(cursor.x - c.x) <= GLYPH_HALF + HIT_TOLERANCE &&
+    Math.abs(cursor.y - c.y) <= GLYPH_HALF + HIT_TOLERANCE
   ) {
     return { hit: "body" };
   }

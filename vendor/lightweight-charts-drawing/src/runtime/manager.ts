@@ -12,7 +12,7 @@
  */
 import type { IChartApi, ISeriesApi, ISeriesPrimitive, ISeriesPrimitiveAxisView, IPrimitivePaneRenderer, IPrimitivePaneView, PrimitiveHoveredItem, SeriesAttachedParameter, SeriesType, Time } from "lightweight-charts";
 import type { CanvasRenderingTarget2D } from "fancy-canvas";
-import { HIT_TOLERANCE, type HitResult, type Pt } from "../core/_shared";
+import type { HitResult, Pt } from "../core/_shared";
 import type { Coords, OHLC } from "../core/coords";
 import type { LabelFormatter } from "../core/labels";
 import { isVisibleOnInterval, type DataPoint, type Drawing, type DrawingKind, type NewDrawing } from "../core/types";
@@ -25,7 +25,7 @@ import { drawingImageFailed, imageInitialSize, onImagesChanged } from "../core/k
 import { sceneLockedAnchors, sceneOf } from "../core/scene";
 import type { Scene } from "../core/scene/types";
 import { parseDrawings } from "../core/serialize";
-import { DRAG_THRESHOLD, FREEHAND_SAMPLE_PX, MIN_DISTANCE_BETWEEN_POINTS, TAP_MAX_DURATION, TAP_SLOP } from "../core/interact/constants";
+import { DRAG_THRESHOLD, FREEHAND_SAMPLE_PX, MIN_DISTANCE_BETWEEN_POINTS } from "../core/interact/constants";
 import { magnetSnap, magnetSnapSource, projectAll, projectPoint, screenPoints, translateDrawing, unproject } from "../core/interact/project";
 import { buildNewDrawing, finishPlacement, SEGMENT_PREVIEW_KINDS, snapGannSquare } from "../core/interact/placement";
 import { lockAxisDelta, shiftPlacementPoint } from "../core/interact/shift";
@@ -73,22 +73,6 @@ export type DrawingManagerOptions = {
    *  event is stopped, so the chart pans and zooms over them. A tool armed meanwhile places nothing until it is
    *  switched back. Change it later with setInteractive(). */
   interactive?: boolean;
-  /** Hit slop in px for touch and pen presses (a fingertip is wider than the 6 px mouse slop). Off by default:
-   *  every pointer uses the mouse values (strokes 6 px, handles 12 px from their centre). The value is the whole
-   *  slop on each side of a stroke, not an amount added to the mouse slop: 16 hits a line within 16 px (a 32 px
-   *  band); 22 gives the 44 px touch target of the iOS / Android guidelines. Handles and text boxes grow by the
-   *  same difference over 6 (22: handles within 28 px of their centre); the mouse is unchanged. A drawing that a
-   *  touch hits with the mouse slop still wins over one that only the widened slop reaches, so a precise touch
-   *  picks the drawing under the finger. Change it later with setTouchHitTolerance(). */
-  touchHitTolerance?: number;
-  /** Touch / pen press on an unselected drawing: the longest press (ms) that still selects it at the lift. A
-   *  longer hold selects nothing, so a host's long-press menu does not also select. Default 240 (the
-   *  lightweight-charts long tap); Infinity = no limit (0.11.0). */
-  tapMaxDuration?: number;
-  /** A second finger during a touch / pen placement cancels the unfinished drawing. Default false: the chart
-   *  stays held (no pan, no pinch) until every finger has lifted, so the pinch that cancelled does not also zoom.
-   *  The same applies to a second finger during a drag. true = the chart gets pan and pinch back at once (0.11.0). */
-  secondFingerPinch?: boolean;
 };
 
 export type DrawingManagerEvents = {
@@ -106,9 +90,7 @@ export type DrawingManagerEvents = {
   /** A text tool was placed (or double-clicked): the host opens its editor
    *  at `screen` (pane coordinates) and calls update with the text. */
   textEdit: (d: Drawing, screen: Pt) => void;
-  /** A drag / placement gesture ended (undo coalescing), also when nothing was placed: a placement dropped by a
-   *  second finger or Escape, a touch press of a placement that the browser cancels or that lifts outside the
-   *  pane with no point left pending. */
+  /** A drag / placement gesture ended (undo coalescing). */
   gestureEnd: () => void;
   /** A click on a cell of a selected table (TV in-place editing): the host
    *  opens its editor over `box` (pane coordinates) and calls
@@ -163,18 +145,8 @@ export class DrawingManager {
   private readonly gestureOff: (() => void)[] = [];
   /** Remover of the touchmove guard of a touch / pen hold. */
   private touchGuardOff: (() => void) | null = null;
-  /** Touch / pen pointers down while the chart is held (pointerId): the chart is given back once they have all
-   *  lifted (not with secondFingerPinch). */
-  private heldTouches: Set<number> | null = null;
-  private heldTouchesOff: (() => void) | null = null;
-  /** The gesture asked for the chart back while a finger was still down. */
-  private releaseWanted = false;
   /** The last press was a touch: the double-click that follows it hits fills. */
   private lastTouch = false;
-  /** The last press was a touch or a pen: the double-click that follows it is hit with touchHitTolerance. */
-  private lastTouchLike = false;
-  /** Drops the pending tap of a touch press on an unselected drawing (a second finger). */
-  private cancelTap: (() => void) | null = null;
   private readonly off: (() => void)[] = [];
 
   constructor(chart: IChartApi, series: ISeriesApi<SeriesType>, opts: DrawingManagerOptions = {}) {
@@ -275,10 +247,6 @@ export class DrawingManager {
   }
   setStayInDrawingMode(on: boolean): void {
     this.opts.stayInDrawingMode = on;
-  }
-  /** Change the `touchHitTolerance` option; undefined = mouse slop for every pointer. */
-  setTouchHitTolerance(px: number | undefined): void {
-    this.opts.touchHitTolerance = px;
   }
   /** View-only switch (see the `interactive` option). Turning it off clears the selection, the pending points of
    *  a half-placed drawing, the hover and the preview cursor; the armed tool and the drawings are left as they are,
@@ -444,7 +412,6 @@ export class DrawingManager {
 
   destroy(): void {
     this.endGesture();
-    this.releaseChart(true);
     for (const f of [...this.gestureOff]) f();
     for (const f of this.off) f();
     this.series.detachPrimitive(this.primitive as ISeriesPrimitive<Time>);
@@ -622,27 +589,17 @@ export class DrawingManager {
   }
 
   /** `touch`: a fill counts as the drawing's body; a mouse or pen press on
-   *  a fill passes through to the chart (TV MOVEPOINT_BACKGROUND).
-   *  `touchLike`: a touch / pen pointer, hit with `touchHitTolerance`. */
-  private hitTopmost(sp: Pt, touch: boolean, touchLike: boolean): { drawing: Drawing; mode: HitResult; pts: Pt[] } | null {
+   *  a fill passes through to the chart (TV MOVEPOINT_BACKGROUND). */
+  private hitTopmost(sp: Pt, touch: boolean): { drawing: Drawing; mode: HitResult; pts: Pt[] } | null {
     const { w, h } = this.paneSize();
     // Drawings are clipped to the pane (TV): nothing hits over the axes.
     if (sp.x < 0 || sp.x > w || sp.y < 0 || sp.y > h) return null;
-    const test = (tolerance?: number) => (d: Drawing): HitResult | null => {
+    // Strokes, handles and text of every drawing before any fill (TV).
+    const pick = pickTopmostHit(this.list, (d) => {
       if (!this.shown(d)) return null;
       const pts = screenPoints(this.coords, d, { w, h });
-      return pts ? hitTestKind(d, pts, sp, w, h, this.coords, this.selected.includes(d.id), tolerance) : null;
-    };
-    const wide = touchLike ? this.opts.touchHitTolerance : undefined;
-    let pick: { item: Drawing; hit: HitResult } | null = null;
-    if (wide != null && wide > HIT_TOLERANCE) {
-      // The drawing a mouse would hit stays the pick (the finger is on it); the wide slop then chooses its
-      // handle or body. Only when no stroke is that close does the wide slop reach the drawings around.
-      const exact = pickTopmostHit(this.list, test(), { fills: false });
-      if (exact) pick = { item: exact.item, hit: test(wide)(exact.item) ?? exact.hit };
-    }
-    // Strokes, handles and text of every drawing before any fill (TV).
-    pick ??= pickTopmostHit(this.list, test(wide), { fills: touch });
+      return pts ? hitTestKind(d, pts, sp, w, h, this.coords, this.selected.includes(d.id)) : null;
+    }, { fills: touch });
     const pts = pick && screenPoints(this.coords, pick.item, { w, h });
     return pick && pts ? { drawing: pick.item, mode: pick.hit, pts } : null;
   }
@@ -666,37 +623,9 @@ export class DrawingManager {
       const stop = (ev: Event) => ev.preventDefault();
       this.el.addEventListener("touchmove", stop, { passive: false });
       this.touchGuardOff = () => this.el.removeEventListener("touchmove", stop);
-      if (!this.opts.secondFingerPinch) this.trackTouches(e.pointerId);
     }
   }
-  /** Follow the touch / pen pointers of a hold: a later finger joins (onPointerDown), each lift leaves; the
-   *  release the gesture asked for meanwhile happens when the last one is up. */
-  private trackTouches(id: number): void {
-    this.heldTouches = new Set([id]);
-    const up = (ev: Event) => {
-      const p = ev as PointerEvent;
-      if (!isTouchLike(p) || !this.heldTouches) return;
-      this.heldTouches.delete(p.pointerId);
-      if (!this.heldTouches.size && this.releaseWanted) this.releaseChart();
-    };
-    // Capture on window: seen before any gesture listener, and even when a host stops the event.
-    window.addEventListener("pointerup", up, true);
-    window.addEventListener("pointercancel", up, true);
-    this.heldTouchesOff = () => {
-      window.removeEventListener("pointerup", up, true);
-      window.removeEventListener("pointercancel", up, true);
-    };
-  }
-  /** Give the chart its pan / zoom back; deferred while a finger of the hold is still down, unless `force`. */
-  private releaseChart(force = false): void {
-    if (!force && this.heldTouches?.size) {
-      this.releaseWanted = true;
-      return;
-    }
-    this.releaseWanted = false;
-    this.heldTouchesOff?.();
-    this.heldTouchesOff = null;
-    this.heldTouches = null;
+  private releaseChart(): void {
     this.touchGuardOff?.();
     this.touchGuardOff = null;
     if (!this.savedScroll) return;
@@ -752,7 +681,6 @@ export class DrawingManager {
       if (this.pending.length) {
         this.pending = [];
         this.redraw();
-        this.emit("gestureEnd");
       } else if (this.spec) this.setTool(null);
       else if (this.selected.length) this.select([]);
       else return;
@@ -774,7 +702,7 @@ export class DrawingManager {
       this.redraw();
       return;
     }
-    const hit = this.hitTopmost(sp, e.pointerType === "touch", isTouchLike(e));
+    const hit = this.hitTopmost(sp, e.pointerType === "touch");
     this.setHover(hit ? { id: hit.drawing.id, anchor: hit.mode.hit === "handle" ? hit.mode.handleIndex : -1 } : null);
     // TV table: the hovered row / column edge of the selected table.
     const edge = hit?.drawing.kind === "table" && hit.mode.hit === "handle" ? tableEdgeOf(hit.mode.handleIndex) : null;
@@ -803,18 +731,8 @@ export class DrawingManager {
     if (this.opts.interactive === false || e.button !== 0) return;
     // A second finger belongs to the chart (pinch). Scoped to touch / pen: a synthetic mouse event may have
     // isPrimary false or missing and stays on the old path.
-    if (isTouchLike(e) && e.isPrimary === false) {
-      // A held chart stays held until this finger lifts too (secondFingerPinch off).
-      this.heldTouches?.add(e.pointerId);
-      // It cancels an unfinished drawing or brush stroke (the tool stays armed) and a pending tap.
-      if (this.spec) this.cancelPlacement();
-      this.cancelTap?.();
-      return;
-    }
-    // A first finger: no other touch is down, so a hold still waiting for fingers missed their lift.
-    if (isTouchLike(e) && this.heldTouches) this.releaseChart(true);
+    if (isTouchLike(e) && e.isPrimary === false) return;
     this.lastTouch = e.pointerType === "touch";
-    this.lastTouchLike = isTouchLike(e);
     this.pointerMods(e);
     let sp = this.panePoint(e);
     const { w, h } = this.paneSize();
@@ -827,11 +745,7 @@ export class DrawingManager {
       e.stopPropagation();
       this.holdChart(e);
       if (this.spec.freehand) this.startFreehand(sp);
-      else if (isTouchLike(e) && !(this.pending.length === 0 && (this.spec.variableLength || this.spec.pointCount > 1))) {
-        // Touch / pen: a later point or a one-point tool would land under the finger: it follows the finger
-        // and is placed where it lifts. The first point of a multi-point tool is placed at the press.
-        this.liftPlace(this.spec, sp);
-      } else {
+      else {
         const first = this.pending.length === 0;
         this.placementClick(sp);
         // Point 1 of a fixed multi-point tool is down (a placed one-point tool leaves nothing pending).
@@ -853,7 +767,7 @@ export class DrawingManager {
       return;
     }
     if (this.spec) return;
-    const hit = this.hitTopmost(this.panePoint(e), this.lastTouch, this.lastTouchLike);
+    const hit = this.hitTopmost(this.panePoint(e), this.lastTouch);
     if (hit && findOverlaySpec(hit.drawing.kind)?.textEditable) {
       e.stopPropagation();
       this.emit("textEdit", hit.drawing, textAnchor(hit.drawing, hit.pts));
@@ -930,78 +844,6 @@ export class DrawingManager {
     });
   }
 
-  /** Touch / pen placement: the preview follows the finger from the press; the release places the point
-   *  (a release outside the pane only with clampToPane). pointercancel places nothing. */
-  private liftPlace(spec: OverlaySpec, sp0: Pt): void {
-    this.cursor = this.placementPoint(sp0);
-    this.redraw();
-    const rmMove = this.gestureListen(document, "pointermove", (ev) => {
-      this.pointerMods(ev as PointerEvent);
-      this.cursor = this.placementPoint(this.panePoint(ev as PointerEvent));
-      this.redraw();
-    });
-    this.onRelease(window, (ev) => {
-      rmMove();
-      this.releaseChart();
-      if (this.spec !== spec) return;
-      // Nothing placed: the placement is over unless a point is still pending.
-      const dropped = () => {
-        if (!this.pending.length) this.emit("gestureEnd");
-      };
-      if (ev.type === "pointercancel") return dropped();
-      this.pointerMods(ev as PointerEvent);
-      let up = this.panePoint(ev as PointerEvent);
-      const { w, h } = this.paneSize();
-      if (up.x < 0 || up.x > w || up.y < 0 || up.y > h) {
-        if (!this.opts.clampToPane) return dropped();
-        up = this.toPane(up);
-      }
-      this.placementClick(up);
-    });
-  }
-
-  /** A second finger during a placement: drop the pending points, the brush stroke and the press in progress
-   *  (nothing is placed; gestureEnd when something was in progress); the tool stays armed. The chart is given
-   *  back once every finger has lifted (at once with secondFingerPinch). */
-  private cancelPlacement(): void {
-    const active = this.gestureOff.length > 0 || this.pending.length > 0;
-    for (const f of [...this.gestureOff]) f();
-    this.releaseChart();
-    this.pending = [];
-    this.cursor = null;
-    this.redraw();
-    if (active) this.emit("gestureEnd");
-  }
-
-  /** Touch / pen press on an unselected drawing (TV mobile): the chart keeps the gesture, so a swipe pans; a
-   *  release within TAP_SLOP and tapMaxDuration of the press (a tap) selects the drawing; a longer hold does not. */
-  private tapSelect(id: string, sp0: Pt): void {
-    const t0 = performance.now();
-    let moved = false;
-    const far = (ev: Event) => {
-      const p = this.panePoint(ev as PointerEvent);
-      return Math.hypot(p.x - sp0.x, p.y - sp0.y) >= TAP_SLOP;
-    };
-    const rmMove = this.gestureListen(document, "pointermove", (ev) => {
-      if (far(ev)) moved = true;
-    });
-    const done = () => {
-      rmMove();
-      rmUp();
-      rmCancel();
-      this.cancelTap = null;
-    };
-    const rmUp = this.gestureListen(document, "pointerup", (ev) => {
-      done();
-      const held = performance.now() - t0 > (this.opts.tapMaxDuration ?? TAP_MAX_DURATION);
-      if (moved || held || far(ev) || !this.get(id)) return;
-      this.select([id]);
-      this.emit("gestureEnd");
-    });
-    const rmCancel = this.gestureListen(document, "pointercancel", done);
-    this.cancelTap = done;
-  }
-
   private finishVariable(closed: boolean): void {
     const spec = this.spec;
     if (!spec?.variableLength || this.pending.length < 2) return;
@@ -1063,17 +905,12 @@ export class DrawingManager {
   }
 
   private selectionDown(e: PointerEvent, sp: Pt): void {
-    const hit = this.hitTopmost(sp, e.pointerType === "touch", isTouchLike(e));
+    const hit = this.hitTopmost(sp, e.pointerType === "touch");
     const multiKey = e.ctrlKey || e.metaKey;
     if (!hit) {
       // Ctrl+click on empty space keeps the selection (TV); a plain click
       // clears it and the chart pans as usual.
       if (!multiKey && this.selected.length) this.select([]);
-      return;
-    }
-    // Touch / pen on an unselected drawing: a swipe pans the chart, a tap selects (TV mobile).
-    if (isTouchLike(e) && !this.selected.includes(hit.drawing.id)) {
-      this.tapSelect(hit.drawing.id, sp);
       return;
     }
     e.stopPropagation();

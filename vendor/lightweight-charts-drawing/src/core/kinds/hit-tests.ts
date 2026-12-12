@@ -6,15 +6,11 @@
  * or null. The overlay's render switch handles the visual side.
  *
  * Geometry primitives (distToSegment, pointInPolygon, bboxCorners,
- * GLYPH_HALF, HIT_TOLERANCE, HANDLE_RADIUS) live in ../_shared.ts. The slop
- * is read through hitTolerance() / handleHitRadius() / hitSlopExtra(), so
- * hitTestKind's `tolerance` (a touch press) widens every test at once.
+ * GLYPH_HALF, HIT_TOLERANCE, HANDLE_RADIUS) live in ../_shared.ts.
  */
 import {
-  handleHitRadius,
-  hitSlopExtra,
-  hitTolerance,
-  withHitTolerance,
+  HANDLE_RADIUS,
+  HIT_TOLERANCE,
   bboxCorners,
   distToSegment,
   pointInPolygon,
@@ -23,18 +19,14 @@ import {
   type Pt,
 } from "../_shared";
 import { glyphHitTest } from "./_glyph";
-import { elliottLabelLayout } from "./elliott";
 import { rotatedRectCorners } from "../rotated-rect";
 import type { Drawing } from "../types";
-import { FIB_TREND_LINE_DEFAULT, GANN_ARC_DEFAULTS, GANN_FAN_DEFAULTS, GANN_LEVEL_DEFAULTS, TREND_FIB_TIME_LEVEL_DEFAULTS } from "../specs";
+import { TREND_FIB_TIME_LEVEL_DEFAULTS } from "../specs";
 import { FIB_CIRCLE_LEVEL_DEFAULTS, FIB_LEVEL_DEFAULTS, FIB_TIMEZONE_LEVEL_DEFAULTS, FIB_WEDGE_LEVEL_DEFAULTS, GANN_FAN_LEVEL_DEFAULTS, PARALLEL_CHANNEL_LEVEL_DEFAULTS, PITCHFORK_LEVEL_DEFAULTS, SPEED_ARC_LEVEL_DEFAULTS, SPEED_FAN_LEVEL_DEFAULTS } from "../specs";
 import type { Coords } from "../coords";
 import { withLabelContext } from "../labels";
 import { positionAnchors } from "./position";
-import { gannArcs, gannBox, gannFanLines, gannFrame, gannLevelLines } from "./gann-square";
-import { gannBoxGeom } from "./gann-box";
-import { FIB_CIRCLE_LEGACY_LEVELS, fibLevelGeom } from "./fib-levels";
-import { activeLevels, levelWidth } from "../scene/levels";
+import { gannBox, gannFrame } from "./gann-square";
 import { gannFanDir } from "./gann-fan";
 import { pitchforkExtendRight, pitchforkGeom } from "./pitchfork";
 import { trendFibTimeLevels } from "./fib-time";
@@ -49,13 +41,14 @@ import { imageAnchors, imageBox } from "./images";
 import { signpostLayout } from "./signpost";
 import { calloutLayout, commentLayout, noteLayout, pinLayout, priceLabelLayout, priceLabelText, textToolLayout } from "./text-tools";
 
+const HANDLE_R = HANDLE_RADIUS + HIT_TOLERANCE;
+
 /** A press on a fill, off the strokes (see HitResult `background`). */
 const background = (): HitResult => ({ hit: "body", background: true });
 
-/** Rectangle, circle, ellipse and the box tools (ranges, positions; TV
- *  backgroundHitTarget = MovePoint while selected): the fill of the selected
- *  shape is its body, so a press there keeps the selection and drags it;
- *  unselected it stays a background hit. */
+/** Rectangle, circle and ellipse (TV backgroundHitTarget = MovePoint while
+ *  selected): the fill of the selected shape is its body, so a press there
+ *  keeps the selection and drags it; unselected it stays a background hit. */
 const grabbedWhenSelected = (hit: HitResult | null, selected: boolean): HitResult | null =>
   selected && hit?.hit === "body" && hit.background ? { hit: "body" } : hit;
 
@@ -69,31 +62,6 @@ function onOutline(cursor: Pt, poly: Pt[], tol: number): boolean {
   }
   return false;
 }
-
-/** Cursor within `tol` of the horizontal segment at `y` from `x0` to `x1`. */
-function nearH(c: Pt, y: number, x0: number, x1: number, tol: number): boolean {
-  return Math.abs(c.y - y) <= tol && c.x >= Math.min(x0, x1) - tol && c.x <= Math.max(x0, x1) + tol;
-}
-
-/** Cursor within `tol` of the vertical segment at `x` from `y0` to `y1`. */
-function nearV(c: Pt, x: number, y0: number, y1: number, tol: number): boolean {
-  return Math.abs(c.x - x) <= tol && c.y >= Math.min(y0, y1) - tol && c.y <= Math.max(y0, y1) + tol;
-}
-
-/** Cursor inside the box spanned by two corners (no slop: the edges hit as lines). */
-function inSpan(c: Pt, x0: number, y0: number, x1: number, y1: number): boolean {
-  return c.x >= Math.min(x0, x1) && c.x <= Math.max(x0, x1) && c.y >= Math.min(y0, y1) && c.y <= Math.max(y0, y1);
-}
-
-/** (dx, dy) from the centre within `tol` of the outline of an axis-aligned
- *  ellipse with half-axes rx, ry (a thin ellipse is all outline). */
-function onEllipse(dx: number, dy: number, rx: number, ry: number, tol: number): boolean {
-  if ((dx / (rx + tol)) ** 2 + (dy / (ry + tol)) ** 2 > 1) return false;
-  return !(rx > tol && ry > tol && (dx / (rx - tol)) ** 2 + (dy / (ry - tol)) ** 2 < 1);
-}
-
-/** Stroke slop of a line drawn at its own width. */
-const lineTol = (s: Drawing["style"], width: number | undefined): number => strokeTolerance({ ...s, width: width ?? s.width });
 
 /** The hit under the cursor in a z-ordered list (last = topmost): the topmost
  *  handle / stroke / text hit of any drawing, else the topmost background
@@ -120,57 +88,52 @@ export function pickTopmostHit<T>(
   return bg;
 }
 
-/** Inside a box drawn without hit slop (text, label), grown by the extra slop
- *  of a touch press (none for a mouse). */
 function inBox(c: Pt, b: { left: number; top: number; width: number; height: number }): boolean {
-  return inRect(c, b.left, b.top, b.left + b.width, b.top + b.height);
+  return c.x >= b.left && c.x <= b.left + b.width && c.y >= b.top && c.y <= b.top + b.height;
 }
 
-/** inBox for left / top / right / bottom bounds. */
-function inRect(c: Pt, left: number, top: number, right: number, bottom: number): boolean {
-  const e = hitSlopExtra();
-  return c.x >= left - e && c.x <= right + e && c.y >= top - e && c.y <= bottom + e;
-}
-
-/** The anchor nearest the cursor within the grab radius (the nearest, not the
- *  first: with a wide touch radius the anchors of a small drawing overlap). */
 function endpointHit(pts: Pt[], cursor: Pt): HitResult | null {
-  let best = -1;
-  let bestD = handleHitRadius();
   for (let i = 0; i < pts.length; i++) {
-    const d = Math.hypot(pts[i].x - cursor.x, pts[i].y - cursor.y);
-    if (d <= bestD && (best < 0 || d < bestD)) {
-      best = i;
-      bestD = d;
+    if (Math.hypot(pts[i].x - cursor.x, pts[i].y - cursor.y) <= HANDLE_R) {
+      return { hit: "handle", handleIndex: i };
     }
   }
-  return best < 0 ? null : { hit: "handle", handleIndex: best };
+  return null;
 }
 
+function bboxCornerHit(a: Pt, b: Pt, cursor: Pt): HitResult | null {
+  const cs = bboxCorners(a, b);
+  for (let i = 0; i < 4; i++) {
+    if (Math.hypot(cs[i].x - cursor.x, cs[i].y - cursor.y) <= HANDLE_R) {
+      return { hit: "handle", handleIndex: i };
+    }
+  }
+  return null;
+}
 
-function horizontalLineHit(pts: Pt[], cursor: Pt, w: number, tol = hitTolerance()): HitResult | null {
+function horizontalLineHit(pts: Pt[], cursor: Pt, w: number, tol = HIT_TOLERANCE): HitResult | null {
   const a = pts[0];
   // Anchor at 90% of the pane width (TV line-tool-horizontal-line).
-  if (Math.hypot(0.9 * w - cursor.x, a.y - cursor.y) <= handleHitRadius()) {
+  if (Math.hypot(0.9 * w - cursor.x, a.y - cursor.y) <= HANDLE_R) {
     return { hit: "handle", handleIndex: 0 };
   }
   if (Math.abs(cursor.y - a.y) <= tol) return { hit: "body" };
   return null;
 }
 
-function verticalLineHit(pts: Pt[], cursor: Pt, h: number, tol = hitTolerance()): HitResult | null {
+function verticalLineHit(pts: Pt[], cursor: Pt, h: number, tol = HIT_TOLERANCE): HitResult | null {
   const a = pts[0];
   // Anchor at 90% of the pane height (TV line-tool-vertical-line).
-  if (Math.hypot(a.x - cursor.x, 0.9 * h - cursor.y) <= handleHitRadius()) {
+  if (Math.hypot(a.x - cursor.x, 0.9 * h - cursor.y) <= HANDLE_R) {
     return { hit: "handle", handleIndex: 0 };
   }
   if (Math.abs(cursor.x - a.x) <= tol) return { hit: "body" };
   return null;
 }
 
-function crossLineHit(pts: Pt[], cursor: Pt, tol = hitTolerance()): HitResult | null {
+function crossLineHit(pts: Pt[], cursor: Pt, tol = HIT_TOLERANCE): HitResult | null {
   const a = pts[0];
-  if (Math.hypot(a.x - cursor.x, a.y - cursor.y) <= handleHitRadius()) {
+  if (Math.hypot(a.x - cursor.x, a.y - cursor.y) <= HANDLE_R) {
     return { hit: "handle", handleIndex: 0 };
   }
   if (Math.abs(cursor.y - a.y) <= tol || Math.abs(cursor.x - a.x) <= tol) {
@@ -179,41 +142,35 @@ function crossLineHit(pts: Pt[], cursor: Pt, tol = hitTolerance()): HitResult | 
   return null;
 }
 
-function horizontalRayHit(pts: Pt[], cursor: Pt, tol = hitTolerance()): HitResult | null {
+function horizontalRayHit(pts: Pt[], cursor: Pt, tol = HIT_TOLERANCE): HitResult | null {
   const a = pts[0];
-  if (Math.hypot(a.x - cursor.x, a.y - cursor.y) <= handleHitRadius()) {
+  if (Math.hypot(a.x - cursor.x, a.y - cursor.y) <= HANDLE_R) {
     return { hit: "handle", handleIndex: 0 };
   }
   // Body only to the right of the anchor (the ray extends rightward).
-  if (cursor.x >= a.x - handleHitRadius() && Math.abs(cursor.y - a.y) <= tol) {
+  if (cursor.x >= a.x - HANDLE_R && Math.abs(cursor.y - a.y) <= tol) {
     return { hit: "body" };
   }
   return null;
 }
 
-/** Fib retracement / trend-based fib extension (#40): the visible level lines
- *  (kinds/fib-levels, as drawn) and the trend line are the body; the band
- *  between the outermost levels is a background hit while the fill is on
- *  (like the fib channel), so a mouse press between the lines pans the chart. */
-function fibLevelsHit(drawing: Drawing, pts: Pt[], cursor: Pt, width: number, coords: Coords | null): HitResult | null {
+function fibHit(drawing: Drawing, pts: Pt[], cursor: Pt): HitResult | null {
   const h = endpointHit(pts, cursor);
   if (h) return h;
+  // Body anywhere within the price band the levels span, limited to the
+  // anchors' x-range (TV: levels don't extend unless the extend flags are on).
   const s = drawing.style;
-  const g = fibLevelGeom(drawing, pts, width, coords);
-  if (!g) return null;
-  const ys: number[] = [];
-  for (const lvl of activeLevels(s, FIB_LEVEL_DEFAULTS)) {
-    const y = g.yOf(lvl.coeff);
-    if (nearH(cursor, y, g.left, g.right, lineTol(s, levelWidth(lvl, s)))) return { hit: "body" };
-    ys.push(y);
+  const left = s.extendLeft ? -Infinity : Math.min(pts[0].x, pts[1].x);
+  const right = s.extendRight ? Infinity : Math.max(pts[0].x, pts[1].x);
+  const top = Math.min(pts[0].y, pts[1].y);
+  const bottom = Math.max(pts[0].y, pts[1].y);
+  if (
+    cursor.x >= left - HIT_TOLERANCE && cursor.x <= right + HIT_TOLERANCE &&
+    cursor.y >= top - HIT_TOLERANCE && cursor.y <= bottom + HIT_TOLERANCE
+  ) {
+    return { hit: "body" };
   }
-  const tl = s.fibTrendLine ?? FIB_TREND_LINE_DEFAULT;
-  if (tl.visible) {
-    const legs: [Pt, Pt][] = drawing.kind === "trend-based-fib-extension" ? [[pts[0], pts[1]], [pts[1], pts[2]]] : [[pts[0], pts[1]]];
-    for (const [p, q] of legs) if (distToSegment(cursor.x, cursor.y, p, q) <= lineTol(s, tl.width)) return { hit: "body" };
-  }
-  if (!filled(drawing) || ys.length < 2) return null;
-  return inSpan(cursor, g.left, Math.min(...ys), g.right, Math.max(...ys)) ? background() : null;
+  return null;
 }
 
 /** Trend-line family: the hit segment follows the RENDERED extension (TV's
@@ -241,7 +198,7 @@ function extendableLineHit(d: Drawing, pts: Pt[], cursor: Pt, width: number, hei
   return null;
 }
 
-function lineHit(pts: Pt[], cursor: Pt, tol = hitTolerance()): HitResult | null {
+function lineHit(pts: Pt[], cursor: Pt, tol = HIT_TOLERANCE): HitResult | null {
   const h = endpointHit(pts, cursor);
   if (h) return h;
   if (distToSegment(cursor.x, cursor.y, pts[0], pts[1]) <= tol) {
@@ -262,13 +219,17 @@ function positionHit(drawing: Drawing, pts: Pt[], cursor: Pt, coords: Coords | n
   const [a, b] = pts;
   const ah = endpointHit(anchors, cursor);
   if (ah) return ah;
-  // The entry, target and stop lines (#40); the zones (always filled) are a
-  // background hit, the body while selected (box tools, like the rectangle).
   const left = Math.min(a.x, b.x);
   const right = Math.max(a.x, b.x);
-  const tol = strokeTolerance(drawing.style);
-  for (const y of [a.y, yTarget, yStop]) if (nearH(cursor, y, left, right, tol)) return { hit: "body" };
-  return inSpan(cursor, left, yTarget, left + Math.max(8, right - left), yStop) ? background() : null;
+  const top = Math.min(yTarget, yStop);
+  const bottom = Math.max(yTarget, yStop);
+  if (
+    cursor.x >= left - HIT_TOLERANCE && cursor.x <= right + HIT_TOLERANCE &&
+    cursor.y >= top - HIT_TOLERANCE && cursor.y <= bottom + HIT_TOLERANCE
+  ) {
+    return { hit: "body" };
+  }
+  return null;
 }
 
 /** A segment continued past its ends to beyond the pane (TV extendleft /
@@ -318,7 +279,7 @@ function pitchforkHit(drawing: Drawing, pts: Pt[], cursor: Pt, width: number, he
     }
   }
   for (const [a, b] of lines) {
-    if (distToSegment(cursor.x, cursor.y, a, b) <= hitTolerance()) return { hit: "body" };
+    if (distToSegment(cursor.x, cursor.y, a, b) <= HIT_TOLERANCE) return { hit: "body" };
   }
   // TV ChannelRenderer (hittestOnBackground): the filled bands between the
   // median and the outermost visible level on each side, forward from the
@@ -327,6 +288,25 @@ function pitchforkHit(drawing: Drawing, pts: Pt[], cursor: Pt, width: number, he
     const kmax = Math.max(...levels.map((l) => l.coeff));
     const b = { x: g.mid.x + g.dir.x, y: g.mid.y + g.dir.y };
     if (inBand(cursor, g.mid, b, g.half, -kmax, kmax, !!s.extendLines, true)) return background();
+  }
+  return null;
+}
+
+/** Trend-based fib extension: pts 0-1 are the measured move, pt2 the projection
+ *  anchor. Hit an endpoint or anywhere within the projected band. */
+function fibExtHit(drawing: Drawing, pts: Pt[], cursor: Pt): HitResult | null {
+  const h = endpointHit(pts, cursor);
+  if (h) return h;
+  const s = drawing.style;
+  const left = s.extendLeft ? -Infinity : Math.min(pts[1].x, pts[2].x);
+  const right = s.extendRight ? Infinity : Math.max(pts[1].x, pts[2].x);
+  const top = Math.min(pts[0].y, pts[1].y, pts[2].y);
+  const bottom = Math.max(pts[0].y, pts[1].y, pts[2].y);
+  if (
+    cursor.x >= left - HIT_TOLERANCE && cursor.x <= right + HIT_TOLERANCE &&
+    cursor.y >= top - HIT_TOLERANCE && cursor.y <= bottom + HIT_TOLERANCE
+  ) {
+    return { hit: "body" };
   }
   return null;
 }
@@ -343,7 +323,7 @@ function gannFanHit(drawing: Drawing, pts: Pt[], cursor: Pt, width: number, heig
     const v = gannFanDir(a, b, lvl.coeff);
     const len = Math.hypot(v.x, v.y) || 1;
     const e = { x: a.x + (v.x / len) * big, y: a.y + (v.y / len) * big };
-    if (distToSegment(cursor.x, cursor.y, a, e) <= hitTolerance()) return { hit: "body" };
+    if (distToSegment(cursor.x, cursor.y, a, e) <= HIT_TOLERANCE) return { hit: "body" };
   }
   return null;
 }
@@ -364,38 +344,25 @@ function fibTimeZoneHit(drawing: Drawing, pts: Pt[], cursor: Pt, tol: number): H
   return null;
 }
 
-/** Fib circles (#40): the rings (and the trend line) are the body; inside the
- *  outermost ring is a background hit while the fill is on, so a mouse press
- *  between the rings pans the chart. Legacy entries (fmt 1): fixed rings
- *  around p0, no fill. */
+/** Fib circles: concentric rings centred on pt0, outer radius = |pt1 - pt0|. */
 function fibCirclesHit(drawing: Drawing, pts: Pt[], cursor: Pt): HitResult | null {
   const h = endpointHit(pts, cursor);
   if (h) return h;
-  const s = drawing.style;
-  const [a, b] = pts;
-  if (drawing.fmt !== 2) {
-    const r = Math.hypot(b.x - a.x, b.y - a.y);
-    const d = Math.hypot(cursor.x - a.x, cursor.y - a.y);
-    const tol = strokeTolerance(s);
-    if (FIB_CIRCLE_LEGACY_LEVELS.some((k) => Math.abs(d - r * k) <= tol)) return { hit: "body" };
-    return distToSegment(cursor.x, cursor.y, a, b) <= hitTolerance() ? { hit: "body" } : null;
+  if (drawing.fmt === 2) {
+    // TV model: inside the outermost visible ellipse (centre = p0-p1 midpoint).
+    const coeffs = (drawing.style.levels ?? FIB_CIRCLE_LEVEL_DEFAULTS).filter((l) => l.visible).map((l) => l.coeff);
+    if (coeffs.length === 0) return null;
+    const k = Math.max(...coeffs);
+    const hx = (Math.abs(pts[1].x - pts[0].x) / 2) * k + HIT_TOLERANCE;
+    const hy = (Math.abs(pts[1].y - pts[0].y) / 2) * k + HIT_TOLERANCE;
+    const dx = (cursor.x - (pts[0].x + pts[1].x) / 2) / hx;
+    const dy = (cursor.y - (pts[0].y + pts[1].y) / 2) / hy;
+    return dx * dx + dy * dy <= 1 ? { hit: "body" } : null;
   }
-  // TV model: ellipses centred on the p0-p1 midpoint, half-axes x coeff.
-  const cx = (a.x + b.x) / 2;
-  const cy = (a.y + b.y) / 2;
-  const hx = Math.abs(b.x - a.x) / 2;
-  const hy = Math.abs(b.y - a.y) / 2;
-  const dx = cursor.x - cx;
-  const dy = cursor.y - cy;
-  const levels = (s.levels ?? FIB_CIRCLE_LEVEL_DEFAULTS).filter((l) => l.visible);
-  for (const lvl of levels) {
-    if (onEllipse(dx, dy, hx * lvl.coeff, hy * lvl.coeff, lineTol(s, levelWidth(lvl, s)))) return { hit: "body" };
-  }
-  const tl = s.fibTrendLine ?? FIB_TREND_LINE_DEFAULT;
-  if (tl.visible && distToSegment(cursor.x, cursor.y, a, b) <= lineTol(s, tl.width)) return { hit: "body" };
-  if (!filled(drawing) || levels.length === 0) return null;
-  const k = Math.max(...levels.map((l) => l.coeff));
-  return hx * k > 0 && hy * k > 0 && (dx / (hx * k)) ** 2 + (dy / (hy * k)) ** 2 <= 1 ? background() : null;
+  const r = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+  const d = Math.hypot(cursor.x - pts[0].x, cursor.y - pts[0].y);
+  if (d <= r + HIT_TOLERANCE) return { hit: "body" };
+  return null;
 }
 
 /** Parallel channel (TV anchors): 0/1 = main-edge ends, 2/3 = offset-edge
@@ -530,18 +497,25 @@ export function rectEdgeMidpoints(a: Pt, b: Pt): [Pt, Pt, Pt, Pt] {
 
 function rectangleHit(pts: Pt[], cursor: Pt, withMidpoints = false): HitResult | null {
   const [a, b] = pts;
-  // Corners 0-3, then (TV rectangle) the edge midpoints 4-7.
-  const ch = endpointHit(withMidpoints ? [...bboxCorners(a, b), ...rectEdgeMidpoints(a, b)] : bboxCorners(a, b), cursor);
+  const ch = bboxCornerHit(a, b, cursor);
   if (ch) return ch;
+  if (withMidpoints) {
+    const mids = rectEdgeMidpoints(a, b);
+    for (let i = 0; i < 4; i++) {
+      if (Math.hypot(mids[i].x - cursor.x, mids[i].y - cursor.y) <= HANDLE_R) {
+        return { hit: "handle", handleIndex: 4 + i };
+      }
+    }
+  }
   const left = Math.min(a.x, b.x);
   const right = Math.max(a.x, b.x);
   const top = Math.min(a.y, b.y);
   const bottom = Math.max(a.y, b.y);
   if (
-    cursor.x >= left - hitTolerance() &&
-    cursor.x <= right + hitTolerance() &&
-    cursor.y >= top - hitTolerance() &&
-    cursor.y <= bottom + hitTolerance()
+    cursor.x >= left - HIT_TOLERANCE &&
+    cursor.x <= right + HIT_TOLERANCE &&
+    cursor.y >= top - HIT_TOLERANCE &&
+    cursor.y <= bottom + HIT_TOLERANCE
   ) {
     return { hit: "body" };
   }
@@ -581,49 +555,33 @@ function circleHit(drawing: Drawing, pts: Pt[], cursor: Pt, tol: number): HitRes
   return d < r && filled(drawing) ? background() : null;
 }
 
-/** Range tools (#40): the drawn lines are the body (price range: the two price
- *  lines and the vertical distance line; date range: the two time lines and
- *  the horizontal distance line; date and price range: both distance lines
- *  and the border when drawn); the box is a background hit while the fill is
- *  on, the body while selected (like the rectangle). */
 function priceRangeHit(drawing: Drawing, pts: Pt[], cursor: Pt, width: number): HitResult | null {
   const h = endpointHit(pts, cursor);
   if (h) return h;
   // TV: the box between the two prices over the P0-P1 x range (extend flags
   // stretch it to the pane edges).
-  const [a, b] = pts;
-  const left = drawing.style.extendLeft ? 0 : Math.min(a.x, b.x);
-  const right = drawing.style.extendRight ? width : Math.max(a.x, b.x);
-  const tol = strokeTolerance(drawing.style);
-  if (nearH(cursor, a.y, left, right, tol) || nearH(cursor, b.y, left, right, tol)) return { hit: "body" };
-  if (nearV(cursor, Math.round((a.x + b.x) / 2), a.y, b.y, tol)) return { hit: "body" };
-  return filled(drawing) && inSpan(cursor, left, a.y, right, b.y) ? background() : null;
+  const left = drawing.style.extendLeft ? 0 : Math.min(pts[0].x, pts[1].x);
+  const right = drawing.style.extendRight ? width : Math.max(pts[0].x, pts[1].x);
+  const top = Math.min(pts[0].y, pts[1].y);
+  const bottom = Math.max(pts[0].y, pts[1].y);
+  if (cursor.x >= left - HIT_TOLERANCE && cursor.x <= right + HIT_TOLERANCE && cursor.y >= top - HIT_TOLERANCE && cursor.y <= bottom + HIT_TOLERANCE) {
+    return { hit: "body" };
+  }
+  return null;
 }
 
-function dateRangeHit(drawing: Drawing, pts: Pt[], cursor: Pt, height: number): HitResult | null {
+function dateRangeHit(pts: Pt[], cursor: Pt): HitResult | null {
   const h = endpointHit(pts, cursor);
   if (h) return h;
-  // TV: the box between the two times over the P0-P1 price range (extendTop /
-  // extendBottom: to the pane edge).
-  const [a, b] = pts;
-  const top = drawing.style.extendTop ? 0 : Math.min(a.y, b.y);
-  const bottom = drawing.style.extendBottom ? height : Math.max(a.y, b.y);
-  const tol = strokeTolerance(drawing.style);
-  if (nearV(cursor, a.x, top, bottom, tol) || nearV(cursor, b.x, top, bottom, tol)) return { hit: "body" };
-  if (nearH(cursor, Math.round((a.y + b.y) / 2), a.x, b.x, tol)) return { hit: "body" };
-  return filled(drawing) && inSpan(cursor, a.x, top, b.x, bottom) ? background() : null;
-}
-
-function dateAndPriceRangeHit(drawing: Drawing, pts: Pt[], cursor: Pt): HitResult | null {
-  const h = endpointHit(pts, cursor);
-  if (h) return h;
-  // TV: 2 anchors (P0, P1), the box, the border only with drawBorder.
-  const s = drawing.style;
-  const [a, b] = pts;
-  const tol = strokeTolerance(s);
-  if (nearH(cursor, Math.round((a.y + b.y) / 2), a.x, b.x, tol) || nearV(cursor, Math.round((a.x + b.x) / 2), a.y, b.y, tol)) return { hit: "body" };
-  if (s.drawBorder && onOutline(cursor, bboxCorners(a, b), lineTol(s, s.borderWidth ?? 1))) return { hit: "body" };
-  return filled(drawing) && inSpan(cursor, a.x, a.y, b.x, b.y) ? background() : null;
+  // TV: the box between the two times over the P0-P1 price range.
+  const left = Math.min(pts[0].x, pts[1].x);
+  const right = Math.max(pts[0].x, pts[1].x);
+  const top = Math.min(pts[0].y, pts[1].y);
+  const bottom = Math.max(pts[0].y, pts[1].y);
+  if (cursor.x >= left - HIT_TOLERANCE && cursor.x <= right + HIT_TOLERANCE && cursor.y >= top - HIT_TOLERANCE && cursor.y <= bottom + HIT_TOLERANCE) {
+    return { hit: "body" };
+  }
+  return null;
 }
 
 /** Rotated rectangle: pts 0-1 are one edge; pt2 sets the perpendicular width. */
@@ -647,7 +605,7 @@ function triangleHit(drawing: Drawing, pts: Pt[], cursor: Pt, tol: number): HitR
 
 /* ---------- fib-fan / cycle / curve family (mirror DrawingsOverlay renderers) ---------- */
 
-function polylineHit(samples: Pt[], cursor: Pt, tol = hitTolerance()): HitResult | null {
+function polylineHit(samples: Pt[], cursor: Pt, tol = HIT_TOLERANCE): HitResult | null {
   for (let i = 1; i < samples.length; i++) {
     if (distToSegment(cursor.x, cursor.y, samples[i - 1], samples[i]) <= tol) {
       return { hit: "body" };
@@ -662,7 +620,7 @@ function polylineHit(samples: Pt[], cursor: Pt, tol = hitTolerance()): HitResult
 /** Bars pattern (TV): the anchors, then the drawn bars (each 2px bar, x ± 1,
  *  top to bottom, widened by the hit tolerance) or the line in line modes.
  *  Without a snapshot: the two vertical lines and the P0-P1 median. */
-function barsPatternHit(drawing: Drawing, pts: Pt[], cursor: Pt, coords: Coords | null, tol = hitTolerance()): HitResult | null {
+function barsPatternHit(drawing: Drawing, pts: Pt[], cursor: Pt, coords: Coords | null, tol = HIT_TOLERANCE): HitResult | null {
   const h = endpointHit(pts, cursor);
   if (h) return h;
   const g = barsPatternGeometry(drawing, pts, coords);
@@ -690,10 +648,10 @@ function arrowMarkHit(drawing: Drawing, pts: Pt[], cursor: Pt, dir: "up" | "down
   if (h) return h;
   const c = pts[0];
   const top = dir === "up" ? c.y : c.y - 22;
-  if (inRect(cursor, c.x - 9.75, top, c.x + 9.75, top + 22)) return { hit: "body" };
+  if (cursor.x >= c.x - 9.75 && cursor.x <= c.x + 9.75 && cursor.y >= top && cursor.y <= top + 22) return { hit: "body" };
   // TV TextRenderer.hitTest: inside the text box.
   const box = arrowMarkTextBox(drawing, c);
-  if (box && inBox(cursor, box)) return { hit: "body" };
+  if (box && cursor.x >= box.left && cursor.x <= box.left + box.width && cursor.y >= box.top && cursor.y <= box.top + box.height) return { hit: "body" };
   return null;
 }
 
@@ -708,13 +666,13 @@ function speedFanHit(drawing: Drawing, pts: Pt[], cursor: Pt, width: number, coo
   const targets: Pt[] = [...g.h.map((l) => ({ x: b.x, y: l.y })), ...g.v.map((l) => ({ x: l.x, y: b.y }))];
   for (const t of targets) {
     const far = extendRay(a, t, width, size);
-    if (distToSegment(cursor.x, cursor.y, a, far) <= hitTolerance()) return { hit: "body" };
+    if (distToSegment(cursor.x, cursor.y, a, far) <= HIT_TOLERANCE) return { hit: "body" };
   }
   // Box edges.
   const c2 = { x: b.x, y: a.y };
   const c3 = { x: a.x, y: b.y };
   for (const [u, v] of [[a, c2], [c2, b], [b, c3], [c3, a]] as [Pt, Pt][]) {
-    if (distToSegment(cursor.x, cursor.y, u, v) <= hitTolerance()) return { hit: "body" };
+    if (distToSegment(cursor.x, cursor.y, u, v) <= HIT_TOLERANCE) return { hit: "body" };
   }
   return null;
 }
@@ -740,9 +698,9 @@ function pitchfanHit(drawing: Drawing, pts: Pt[], cursor: Pt, width: number): Hi
     const dx = t.x - p0.x, dy = t.y - p0.y;
     const len = Math.hypot(dx, dy) || 1;
     const e = { x: p0.x + (dx / len) * big, y: p0.y + (dy / len) * big };
-    if (distToSegment(cursor.x, cursor.y, p0, e) <= hitTolerance()) return { hit: "body" };
+    if (distToSegment(cursor.x, cursor.y, p0, e) <= HIT_TOLERANCE) return { hit: "body" };
   }
-  if (distToSegment(cursor.x, cursor.y, p1, p2) <= hitTolerance()) return { hit: "body" };
+  if (distToSegment(cursor.x, cursor.y, p1, p2) <= HIT_TOLERANCE) return { hit: "body" };
   return null;
 }
 
@@ -762,57 +720,15 @@ function trendFibTimeHit(drawing: Drawing, pts: Pt[], cursor: Pt, tol: number, c
 }
 
 /** Gann squares: the anchors, then the box (levels / fans / arcs cover it). */
-/** Gann square / Gann square fixed (#40): the level grid, the fan lines and
- *  the arcs (inside the box) are the body; inside the outermost arc (the
- *  arc fills) is a background hit while the fill is on, so a mouse press
- *  between the lines pans the chart. */
 function gannSquareHit(drawing: Drawing, pts: Pt[], cursor: Pt): HitResult | null {
   const h = endpointHit(pts, cursor);
   if (h) return h;
   const f = gannFrame(drawing, pts);
   if (!f) return null;
-  const s = drawing.style;
-  for (const l of gannLevelLines(f, s.gannLevels ?? GANN_LEVEL_DEFAULTS)) {
-    const tol = lineTol(s, l.width);
-    if (nearV(cursor, l.x, f.start.y, f.end.y, tol) || nearH(cursor, l.y, f.start.x, f.end.x, tol)) return { hit: "body" };
-  }
-  for (const l of gannFanLines(f, s.gannFans ?? GANN_FAN_DEFAULTS)) {
-    if (distToSegment(cursor.x, cursor.y, l.from, l.to) <= lineTol(s, l.width)) return { hit: "body" };
-  }
-  // Arcs: quarter ellipses around the start, half-axes r by r*k, clipped to the box.
   const b = gannBox(f);
-  const k = f.dx !== 0 ? Math.abs(f.dy / f.dx) : 1;
-  const dx = cursor.x - f.start.x;
-  const dy = cursor.y - f.start.y;
-  const arcs = gannArcs(f, s.gannArcs ?? GANN_ARC_DEFAULTS);
-  const inBoxNear = (tol: number) => cursor.x >= b.left - tol && cursor.x <= b.right + tol && cursor.y >= b.top - tol && cursor.y <= b.bottom + tol;
-  for (const a of arcs) {
-    const tol = lineTol(s, a.width);
-    if (inBoxNear(tol) && onEllipse(dx, dy, a.r, a.r * k, tol)) return { hit: "body" };
-  }
-  if (!filled(drawing) || arcs.length === 0 || !inBoxNear(0)) return null;
-  const r = Math.max(...arcs.map((a) => a.r));
-  return r > 0 && r * k > 0 && (dx / r) ** 2 + (dy / (r * k)) ** 2 <= 1 ? background() : null;
-}
-
-/** Gann box (#40): the price and time level lines and the fan lines are the
- *  body; between the outermost price levels (fill on) or time levels (time
- *  fill on) is a background hit, so a mouse press between the lines pans
- *  the chart. Anchors: the four corners. */
-function gannBoxHit(drawing: Drawing, pts: Pt[], cursor: Pt, coords: Coords | null): HitResult | null {
-  const h = endpointHit(bboxCorners(pts[0], pts[1]), cursor);
-  if (h) return h;
-  const s = drawing.style;
-  const g = gannBoxGeom(drawing, pts, coords);
-  const tol = strokeTolerance(s);
-  if (g.h.some((l) => nearH(cursor, l.y, g.left, g.right, tol))) return { hit: "body" };
-  if (g.v.some((l) => nearV(cursor, l.x, g.top, g.bottom, tol))) return { hit: "body" };
-  if (g.fanLines.some(([p, q]) => distToSegment(cursor.x, cursor.y, p, q) <= tol)) return { hit: "body" };
-  const ys = g.h.map((l) => l.y);
-  const xs = g.v.map((l) => l.x);
-  if (s.fillBackground !== false && ys.length >= 2 && inSpan(cursor, g.left, Math.min(...ys), g.right, Math.max(...ys))) return background();
-  if (s.fillVertBackground !== false && xs.length >= 2 && inSpan(cursor, Math.min(...xs), g.top, Math.max(...xs), g.bottom)) return background();
-  return null;
+  return cursor.x >= b.left - HIT_TOLERANCE && cursor.x <= b.right + HIT_TOLERANCE && cursor.y >= b.top - HIT_TOLERANCE && cursor.y <= b.bottom + HIT_TOLERANCE
+    ? { hit: "body" }
+    : null;
 }
 
 /** Sector: the anchors, the edges, the arc, then the filled wedge. */
@@ -850,8 +766,8 @@ function wedgeHit(drawing: Drawing, pts: Pt[], cursor: Pt): HitResult | null {
   const a1 = Math.atan2(p1.y - p0.y, p1.x - p0.x);
   const a2 = Math.atan2(p2raw.y - p0.y, p2raw.x - p0.x);
   const p2 = { x: p0.x + Math.cos(a2) * len1, y: p0.y + Math.sin(a2) * len1 };
-  if (distToSegment(cursor.x, cursor.y, p0, p1) <= hitTolerance()) return { hit: "body" };
-  if (distToSegment(cursor.x, cursor.y, p0, p2) <= hitTolerance()) return { hit: "body" };
+  if (distToSegment(cursor.x, cursor.y, p0, p1) <= HIT_TOLERANCE) return { hit: "body" };
+  if (distToSegment(cursor.x, cursor.y, p0, p2) <= HIT_TOLERANCE) return { hit: "body" };
   // Level arcs: radius within tolerance of coeff·edge AND angle inside the sweep.
   let sweep = a2 - a1;
   while (sweep > Math.PI) sweep -= 2 * Math.PI;
@@ -864,7 +780,7 @@ function wedgeHit(drawing: Drawing, pts: Pt[], cursor: Pt): HitResult | null {
   if (inSweep) {
     const levels = (drawing.style.levels ?? FIB_WEDGE_LEVEL_DEFAULTS).filter((l) => l.visible);
     for (const lvl of levels) {
-      if (Math.abs(r - len1 * lvl.coeff) <= hitTolerance()) return { hit: "body" };
+      if (Math.abs(r - len1 * lvl.coeff) <= HIT_TOLERANCE) return { hit: "body" };
     }
   }
   return null;
@@ -880,11 +796,11 @@ function arcsHit(drawing: Drawing, pts: Pt[], cursor: Pt): HitResult | null {
   // TV geometry: half circles cut by the horizontal through p0, opening
   // toward p1's vertical side — the cursor must be on that side.
   const dir = edge.y >= c.y ? 1 : -1;
-  if ((cursor.y - c.y) * dir < -hitTolerance()) return null;
+  if ((cursor.y - c.y) * dir < -HIT_TOLERANCE) return null;
   const dist = Math.hypot(cursor.x - c.x, cursor.y - c.y);
   const levels = (drawing.style.levels ?? SPEED_ARC_LEVEL_DEFAULTS).filter((l) => l.visible);
   for (const lvl of levels) {
-    if (Math.abs(dist - unit * lvl.coeff) <= hitTolerance()) return { hit: "body" };
+    if (Math.abs(dist - unit * lvl.coeff) <= HIT_TOLERANCE) return { hit: "body" };
   }
   return null;
 }
@@ -1031,36 +947,18 @@ function labeledPolylineHit(drawing: Drawing, pts: Pt[], cursor: Pt): HitResult 
   return null;
 }
 
-/** Elliott waves (TV line-tool-elliott, measured live): the anchors, then
- *  each shown label in the square of its circle, which grabs its point (TV
- *  ChangePoint: a drag moves the point to the cursor), then the wave line
- *  only while it shows. */
-function elliottHit(drawing: Drawing, pts: Pt[], cursor: Pt, selected: boolean): HitResult | null {
-  const h = endpointHit(pts, cursor);
-  if (h) return h;
-  for (const l of elliottLabelLayout(drawing, pts, selected)) {
-    if (inRect(cursor, l.cx - l.radius, l.cy - l.radius, l.cx + l.radius, l.cy + l.radius)) return { hit: "handle", handleIndex: l.index };
-  }
-  if (drawing.style.showWave === false) return null;
-  const tol = strokeTolerance(drawing.style);
-  for (let i = 1; i < pts.length; i++) {
-    if (distToSegment(cursor.x, cursor.y, pts[i - 1], pts[i]) <= tol) return { hit: "body" };
-  }
-  return null;
-}
-
 /** Freehand stroke (brush/highlighter): the sampled path has many vertices, but
  *  only its two endpoints are draggable handles — the rest is body (the whole
  *  stroke moves together). Mirrors how the overlay renders freehand handles. */
-function freehandHit(pts: Pt[], cursor: Pt, tol = hitTolerance()): HitResult | null {
+function freehandHit(pts: Pt[], cursor: Pt, tol = HIT_TOLERANCE): HitResult | null {
   if (pts.length === 0) return null;
   const last = pts.length - 1;
-  const end = endpointHit([pts[0], pts[last]], cursor);
-  if (end?.hit === "handle") return { hit: "handle", handleIndex: end.handleIndex === 0 ? 0 : last };
+  if (Math.hypot(pts[0].x - cursor.x, pts[0].y - cursor.y) <= HANDLE_R) return { hit: "handle", handleIndex: 0 };
+  if (Math.hypot(pts[last].x - cursor.x, pts[last].y - cursor.y) <= HANDLE_R) return { hit: "handle", handleIndex: last };
   return polylineHit(pts, cursor, tol);
 }
 
-function sampledHit(samples: Pt[], pts: Pt[], cursor: Pt, tol = hitTolerance()): HitResult | null {
+function sampledHit(samples: Pt[], pts: Pt[], cursor: Pt, tol = HIT_TOLERANCE): HitResult | null {
   const h = endpointHit(pts, cursor);
   if (h) return h;
   return polylineHit(samples, cursor, tol);
@@ -1111,10 +1009,10 @@ function timeCyclesHit(pts: Pt[], cursor: Pt, paneW: number, tol: number): HitRe
 function priceNoteHit(d: Drawing, pts: Pt[], cursor: Pt, coords: Coords | null | undefined): HitResult | null {
   const h = endpointHit(pts, cursor);
   if (h) return h;
-  if (pts[1] && distToSegment(cursor.x, cursor.y, pts[0], pts[1]) <= hitTolerance()) return { hit: "body" };
+  if (pts[1] && distToSegment(cursor.x, cursor.y, pts[0], pts[1]) <= HIT_TOLERANCE) return { hit: "body" };
   const pip = coords?.pipSize() ?? 0.01;
   const box = priceNoteLabel(d, pts, Math.max(0, Math.min(8, Math.round(-Math.log10(pip)))), coords)?.box;
-  if (box && inBox(cursor, box)) return { hit: "body" };
+  if (box && cursor.x >= box.left && cursor.x <= box.left + box.width && cursor.y >= box.top && cursor.y <= box.top + box.height) return { hit: "body" };
   return null;
 }
 
@@ -1131,7 +1029,7 @@ function regressionHit(d: Drawing, pts: Pt[], cursor: Pt, width: number, coords:
   if (!lines) return lineHit(pts, cursor);
   const segs: ([Pt, Pt] | null)[] = [lines.center, lines.upper, lines.lower];
   for (const seg of segs) {
-    if (seg && distToSegment(cursor.x, cursor.y, seg[0], seg[1]) <= hitTolerance()) {
+    if (seg && distToSegment(cursor.x, cursor.y, seg[0], seg[1]) <= HIT_TOLERANCE) {
       return { hit: "body" };
     }
   }
@@ -1142,7 +1040,7 @@ function regressionHit(d: Drawing, pts: Pt[], cursor: Pt, width: number, coords:
  *  visible ±σ band (recomputed via the shared helper). Falls back to a
  *  near-anchor ray before bars load. */
 function vwapHit(d: Drawing, pts: Pt[], cursor: Pt, coords: Coords | null): HitResult | null {
-  if (Math.hypot(pts[0].x - cursor.x, pts[0].y - cursor.y) <= handleHitRadius()) {
+  if (Math.hypot(pts[0].x - cursor.x, pts[0].y - cursor.y) <= HANDLE_R) {
     return { hit: "handle", handleIndex: 0 };
   }
   const series = vwapScreenSeries(d, coords);
@@ -1159,7 +1057,7 @@ function vwapHit(d: Drawing, pts: Pt[], cursor: Pt, coords: Coords | null): HitR
 /** Position forecast: endpoint handles + the quarter-ellipse vector (TV hit
  *  tests the ellipse; the source/target balloons stay grabbable through their
  *  anchor handles). */
-function forecastHit(pts: Pt[], cursor: Pt, tol = hitTolerance()): HitResult | null {
+function forecastHit(pts: Pt[], cursor: Pt, tol = HIT_TOLERANCE): HitResult | null {
   const h = endpointHit(pts, cursor);
   if (h) return h;
   return polylineHit(forecastArcSamples(pts[0], pts[1]), cursor, tol);
@@ -1169,11 +1067,11 @@ function forecastHit(pts: Pt[], cursor: Pt, tol = hitTolerance()): HitResult | n
  *  flies up-and-right of it (matches renderFlagMark's box). */
 function flagMarkHit(pts: Pt[], cursor: Pt): HitResult | null {
   const c = pts[0];
-  if (Math.hypot(c.x - cursor.x, c.y - cursor.y) <= handleHitRadius()) return { hit: "handle", handleIndex: 0 };
+  if (Math.hypot(c.x - cursor.x, c.y - cursor.y) <= HANDLE_R) return { hit: "handle", handleIndex: 0 };
   const POLE_H = 22, FLAG_W = 17;
   if (
-    cursor.x >= c.x - hitTolerance() && cursor.x <= c.x + FLAG_W + hitTolerance() &&
-    cursor.y >= c.y - POLE_H - hitTolerance() && cursor.y <= c.y + hitTolerance()
+    cursor.x >= c.x - HIT_TOLERANCE && cursor.x <= c.x + FLAG_W + HIT_TOLERANCE &&
+    cursor.y >= c.y - POLE_H - HIT_TOLERANCE && cursor.y <= c.y + HIT_TOLERANCE
   ) {
     return { hit: "body" };
   }
@@ -1188,7 +1086,7 @@ function ghostFeedHit(drawing: Drawing, pts: Pt[], cursor: Pt, coords: Coords | 
   if (!drawing.ghost) return rectangleHit(pts, cursor);
   const h = endpointHit(pts, cursor);
   if (h) return h;
-  let band = hitTolerance();
+  let band = HIT_TOLERANCE;
   if (coords) {
     const y0 = coords.priceToY(drawing.points[0].price);
     const y1 = coords.priceToY(drawing.points[0].price + drawing.ghost.amplitude);
@@ -1211,14 +1109,9 @@ export function hitTestKind(
   coords: Coords | null,
   /** The drawing is selected (table: its row / column edges resize). */
   selected = false,
-  /** Hit slop in px; default HIT_TOLERANCE (6, a mouse). A wider one (a
-   *  finger) grows every handle, stroke and box by the difference; a
-   *  narrower one is ignored. */
-  tolerance?: number,
 ): HitResult | null {
   // Hit boxes build the same labels as the scene (price note / price label), so the hook sees the same context.
-  const run = () => withLabelContext(coords, drawing, () => hitTestKindOf(drawing, pts, cursor, width, height, coords, selected));
-  return tolerance == null ? run() : withHitTolerance(tolerance, run);
+  return withLabelContext(coords, drawing, () => hitTestKindOf(drawing, pts, cursor, width, height, coords, selected));
 }
 
 function hitTestKindOf(
@@ -1262,7 +1155,7 @@ function hitTestKindOf(
       if (!b) return null;
       const a = endpointHit(imageAnchors(b), cursor);
       if (a) return a;
-      return inRect(cursor, b.left, b.top, b.right, b.bottom) ? { hit: "body" } : null;
+      return cursor.x >= b.left && cursor.x <= b.right && cursor.y >= b.top && cursor.y <= b.bottom ? { hit: "body" } : null;
     }
     case "price-label": {
       const h = endpointHit(pts, cursor);
@@ -1285,13 +1178,13 @@ function hitTestKindOf(
       return forecastHit(pts, cursor, tol);
     case "long-position":
     case "short-position":
-      return grabbedWhenSelected(positionHit(drawing, pts, cursor, coords), selected);
+      return positionHit(drawing, pts, cursor, coords);
     case "bar-pattern":
       return barsPatternHit(drawing, pts, cursor, coords, tol);
     case "ghost-feed":
       return ghostFeedHit(drawing, pts, cursor, coords);
     case "gann-box":
-      return gannBoxHit(drawing, pts, cursor, coords);
+      return rectangleHit(pts, cursor);
     case "gann-fan":
       return gannFanHit(drawing, pts, cursor, width, height);
     case "fib-time-zone":
@@ -1365,7 +1258,7 @@ function hitTestKindOf(
       if (a) return a;
       const t = pinLayout(drawing, pts[0], width, coords);
       const m = t.marker;
-      if (inRect(cursor, m.left, m.top, m.right, m.bottom)) return { hit: "body" };
+      if (cursor.x >= m.left && cursor.x <= m.right && cursor.y >= m.top && cursor.y <= m.bottom) return { hit: "body" };
       if (selected && inBox(cursor, { left: t.left, top: t.top, width: t.width, height: t.height })) return { hit: "body" };
       return null;
     }
@@ -1373,16 +1266,16 @@ function hitTestKindOf(
       // TV: the anchor (label point), the pole (3px), the plate, the label.
       if (!coords) return null;
       const g = signpostLayout(drawing, pts[0], coords, height);
-      if (Math.hypot(g.anchor.x - cursor.x, g.anchor.y - cursor.y) <= handleHitRadius()) return { hit: "handle", handleIndex: 0 };
-      if (distToSegment(cursor.x, cursor.y, { x: g.x, y: g.poleStart }, { x: g.x, y: g.poleEnd }) < 3 + hitSlopExtra()) return { hit: "body" };
-      if (drawing.style.showImage && Math.hypot(cursor.x - g.x, cursor.y - g.plateY) <= 38 + hitSlopExtra()) return { hit: "body" };
+      if (Math.hypot(g.anchor.x - cursor.x, g.anchor.y - cursor.y) <= HANDLE_R) return { hit: "handle", handleIndex: 0 };
+      if (distToSegment(cursor.x, cursor.y, { x: g.x, y: g.poleStart }, { x: g.x, y: g.poleEnd }) < 3) return { hit: "body" };
+      if (drawing.style.showImage && Math.hypot(cursor.x - g.x, cursor.y - g.plateY) <= 38) return { hit: "body" };
       return inBox(cursor, g.l.box) ? { hit: "body" } : null;
     }
     case "note": {
       // TV text note: the leader line or the label box around P1.
       const h = endpointHit(pts, cursor);
       if (h) return h;
-      if (pts[1] && distToSegment(cursor.x, cursor.y, pts[0], pts[1]) <= hitTolerance()) return { hit: "body" };
+      if (pts[1] && distToSegment(cursor.x, cursor.y, pts[0], pts[1]) <= HIT_TOLERANCE) return { hit: "body" };
       // The box as drawn (noteLayout); TV TextRenderer.hitTest: inside it.
       if (pts[1] && inBox(cursor, noteLayout(drawing, drawing.style, pts[0], pts[1], coords).box)) return { hit: "body" };
       return null;
@@ -1393,8 +1286,8 @@ function hitTestKindOf(
       // TV callout: p0 (3px), the wrap anchor (index 1, while wrapping), the
       // box.
       const c = calloutLayout(drawing, pts[1], coords);
-      if (Math.hypot(pts[0].x - cursor.x, pts[0].y - cursor.y) <= handleHitRadius()) return { hit: "handle", handleIndex: 0 };
-      if (selected && c.wrap != null && Math.hypot(pts[1].x + c.wrap / 2 + 10 - cursor.x, pts[1].y - cursor.y) <= handleHitRadius()) return { hit: "handle", handleIndex: 1 };
+      if (Math.hypot(pts[0].x - cursor.x, pts[0].y - cursor.y) <= HANDLE_R) return { hit: "handle", handleIndex: 0 };
+      if (selected && c.wrap != null && Math.hypot(pts[1].x + c.wrap / 2 + 10 - cursor.x, pts[1].y - cursor.y) <= HANDLE_R) return { hit: "handle", handleIndex: 1 };
       return inBox(cursor, { left: c.x, top: c.y, width: c.w, height: c.h }) ? { hit: "body" } : null;
     }
     case "regression-trend":
@@ -1404,29 +1297,28 @@ function hitTestKindOf(
       if (h) return h;
       const box = fixedVpBox(drawing, pts, coords);
       if (!box) return null;
-      return inRect(cursor, box.left, box.top, box.right, box.bottom) ? { hit: "body" } : null;
+      return cursor.x >= box.left && cursor.x <= box.right && cursor.y >= box.top && cursor.y <= box.bottom ? { hit: "body" } : null;
     }
     case "anchored-volume-profile": {
       const h = endpointHit([pts[0]], cursor);
       if (h) return h;
       const box = anchoredVpBox(drawing, pts, coords);
       if (!box) return null;
-      return inRect(cursor, box.left, box.top, box.right, box.bottom) ? { hit: "body" } : null;
+      return cursor.x >= box.left && cursor.x <= box.right && cursor.y >= box.top && cursor.y <= box.bottom ? { hit: "body" } : null;
     }
     case "anchored-vwap":
       return vwapHit(drawing, pts, cursor, coords);
-    case "elliott-impulse":
-    case "elliott-correction":
-    case "elliott-triangle":
-    case "elliott-double-combo":
-    case "elliott-triple-combo":
-      return elliottHit(drawing, pts, cursor, selected);
     case "abcd-pattern":
     case "xabcd-pattern":
     case "cypher-pattern":
     case "head-and-shoulders":
     case "triangle-pattern":
     case "three-drives-pattern":
+    case "elliott-impulse":
+    case "elliott-correction":
+    case "elliott-triangle":
+    case "elliott-double-combo":
+    case "elliott-triple-combo":
     case "polyline":
     case "path":
       return labeledPolylineHit(drawing, pts, cursor);
@@ -1449,8 +1341,9 @@ function hitTestKindOf(
     case "rotated-rectangle":
       return rotatedRectHit(drawing, pts, cursor, tol);
     case "trend-based-fib-extension":
+      return fibExtHit(drawing, pts, cursor);
     case "fib-retracement":
-      return fibLevelsHit(drawing, pts, cursor, width, coords);
+      return fibHit(drawing, pts, cursor);
     case "rectangle":
       return grabbedWhenSelected(rectangleToolHit(drawing, pts, cursor, coords?.timeAxis().width || width, tol), selected);
     case "circle":
@@ -1458,11 +1351,12 @@ function hitTestKindOf(
     case "ellipse":
       return grabbedWhenSelected(ellipse3Hit(drawing, pts, cursor, tol), selected);
     case "price-range":
-      return grabbedWhenSelected(priceRangeHit(drawing, pts, cursor, width), selected);
+      return priceRangeHit(drawing, pts, cursor, width);
     case "date-range":
-      return grabbedWhenSelected(dateRangeHit(drawing, pts, cursor, height), selected);
+      return dateRangeHit(pts, cursor);
     case "date-and-price-range":
-      return grabbedWhenSelected(dateAndPriceRangeHit(drawing, pts, cursor), selected);
+      // TV: 2 anchors (P0, P1) + the box.
+      return dateRangeHit(pts, cursor);
     case "triangle":
       return triangleHit(drawing, pts, cursor, tol);
   }
