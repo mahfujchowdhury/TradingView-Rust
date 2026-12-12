@@ -29,7 +29,6 @@ export {
 export { OVERLAY_SPECS, defaultStyleFor, factoryStyleFor, findOverlaySpec, setDefaultStyleOverride, volumeProfileDefaults, volumeProfileStyle, type OverlaySpec } from "./core/specs";
 export type { Coords, OHLC } from "./core/coords";
 export type { DrawingLabel, LabelContext, LabelFormatter } from "./core/labels";
-export { setNumberFormat, getNumberFormat, ENGLISH_NUMBER_FORMAT, type NumberFormat } from "./core/numbers";
 export type { Pt, HitResult } from "./core/_shared";
 export { parseDrawings, migrateDrawing } from "./core/serialize";
 
@@ -37,7 +36,7 @@ export { parseDrawings, migrateDrawing } from "./core/serialize";
 export { sceneOf, sceneLockedAnchors, type SceneContext } from "./core/scene";
 export { fibLevelAt } from "./core/scene/fib";
 export type { Scene, SceneItem, Paint, Shadow } from "./core/scene/types";
-export { hitTestKind, pickTopmostHit } from "./core/kinds/hit-tests";
+export { hitTestKind } from "./core/kinds/hit-tests";
 export { drawingAxisLabels, type PriceAxisLabel, type TimeAxisLabel } from "./core/kinds/axis-labels";
 
 // ============ Host hooks: images, tables ============

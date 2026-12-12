@@ -1,46 +1,5 @@
 # Changelog
 
-## 0.10.1 (16/11/2026)
-
-### Fixed
-
-- Selected rectangle, circle and ellipse (#32): the fill of the selected shape is its body
-  (`{ hit: "body" }`), so a mouse press inside it keeps the selection and drags it, and a right-click
-  there is the drawing's. Unselected, the fill still lets a mouse press through to the chart (#31).
-  The other filled tools keep a background-only fill.
-
-## 0.10.0 (16/11/2026)
-
-### Changed
-
-- Filled areas, mouse (#31): the `DrawingManager` ignores a mouse or pen press on a fill (no hover,
-  selection, drag or double-click), so a drag inside a filled rectangle, circle, channel or pattern
-  pans the chart; the outline, text and handles select and move the drawing. A touch on a fill still counts as the drawing's body. `pickTopmostHit(items, test,
-  { fills: false })` drops the fill hits for hosts that hit-test themselves (the default keeps them).
-- Filled areas (#30): a press inside a fill is a background hit (`{ hit: "body", background: true }`, TV
-  MOVEPOINT_BACKGROUND). It ranks below the handles, strokes and text of every drawing, so a filled
-  rectangle on top no longer hides the trend line under it; `pickTopmostHit(items, test)` (exported)
-  applies that order for hosts that hit-test themselves. Background hits: rectangle, circle, ellipse,
-  triangle, rotated rectangle, sector, parallel channel, pitchforks, fib channel, closed polyline,
-  XABCD / cypher / triangle pattern fills.
-
-### Fixed
-
-- Rectangle, circle, ellipse, triangle, rotated rectangle, sector and the XABCD / cypher / triangle
-  pattern fills (#30): with Background off the interior no longer hits (a press passes through to the
-  chart); the border still hits. The outline of these shapes now hits with the stroke tolerance.
-
-## 0.9.0 (10/11/2026)
-
-### Added
-
-- `setNumberFormat({ formatNumber, formatPercent, formatVolume })` (#29): a host number format for
-  every number the drawings draw (ruler and range stats, position and forecast labels, price notes
-  and labels, channel / fib / Gann prices, coefficients, pattern ratios, Pearson's r, volumes), so a
-  host can write "1 234,56", "−5,81%", "103,47 M". `setNumberFormat(undefined)` restores the English
-  text; `getNumberFormat()`, `ENGLISH_NUMBER_FORMAT` and the `NumberFormat` type are exported.
-  Without a format nothing changes (tests pin the English text).
-
 ## 0.8.0 (09/11/2026)
 
 ### Added
