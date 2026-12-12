@@ -15,6 +15,7 @@ on:
     paths:
       - 'src/**'
       - 'src-tauri/**'
+      - 'vendor/**'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/test-build.yml'
