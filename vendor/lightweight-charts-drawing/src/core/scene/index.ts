@@ -42,11 +42,6 @@ export type SceneContext = {
   textSelected?: boolean;
   /** Table: the host's UI state for this table (active cell, edge, editor). */
   tableUi?: TableUi | null;
-  /** Text a line tool shows while it is hovered / selected and has no label
-   *  yet (the host's "+ Add text" pill). Only its cut-out is used here, so the
-   *  line breaks behind the placeholder instead of striking through it; the
-   *  host draws the placeholder itself (it needs a DOM press target). */
-  placeholder?: string;
 };
 
 /** Screen scene of drawing `d` at the screen points `pts`. Every label built
@@ -61,11 +56,6 @@ function buildScene(d: Drawing, pts: Pt[], c: SceneContext): Scene {
   const hovered = !!c.hovered;
   const active = selected || hovered;
   const s = d.style;
-  // The "+ Add text" placeholder of an empty line label: cut the line behind
-  // it like the real label does, so it never strikes through the placeholder.
-  // The caller passes `placeholder` only while the placeholder / its editor is
-  // shown, so an inactive drawing keeps its plain label cut.
-  const cutStyle = !s.text && c.placeholder ? { ...s, text: c.placeholder } : s;
   switch (d.kind) {
     case "horizontal-line":
       return sceneHorizontalLine(pts, selected, w, s);
@@ -77,18 +67,18 @@ function buildScene(d: Drawing, pts: Pt[], c: SceneContext): Scene {
       // A plain trendline by default, but honour extend flags if a style sets
       // them (so a trendline toggled to extend renders like a ray/extended-line).
       return s.extendLeft || s.extendRight
-        ? sceneExtendedSegment(d, pts, selected, w, h, s, !!s.extendLeft, !!s.extendRight, coords, active, cutStyle)
-        : sceneTrendLine(d, pts, selected, w, h, s, coords, active, cutStyle);
+        ? sceneExtendedSegment(d, pts, selected, w, h, s, !!s.extendLeft, !!s.extendRight, coords, active)
+        : sceneTrendLine(d, pts, selected, w, h, s, coords, active);
     case "horizontal-ray":
       return sceneHorizontalRay(pts, selected, w, s);
     case "ray":
       // Extends past p2 by default; flags override (fallback keeps old rays right-extended).
-      return sceneExtendedSegment(d, pts, selected, w, h, s, s.extendLeft ?? false, s.extendRight ?? true, coords, active, cutStyle);
+      return sceneExtendedSegment(d, pts, selected, w, h, s, s.extendLeft ?? false, s.extendRight ?? true, coords, active);
     case "extended-line":
       // Extends both ways by default; flags override (fallback keeps old lines both-extended).
-      return sceneExtendedSegment(d, pts, selected, w, h, s, s.extendLeft ?? true, s.extendRight ?? true, coords, active, cutStyle);
+      return sceneExtendedSegment(d, pts, selected, w, h, s, s.extendLeft ?? true, s.extendRight ?? true, coords, active);
     case "info-line":
-      return sceneInfoLine(d, pts, selected, w, h, s, coords, active, cutStyle);
+      return sceneInfoLine(d, pts, selected, w, h, s, coords, active);
     case "trend-angle":
       return sceneTrendAngle(d, pts, selected, w, h, s, coords, active);
     case "arrow": {
@@ -96,8 +86,8 @@ function buildScene(d: Drawing, pts: Pt[], c: SceneContext): Scene {
       // saves from before the line-end rows keep that arrow.
       const as = { ...s, leftEnd: s.leftEnd ?? 0, rightEnd: s.rightEnd ?? 1 };
       return as.extendLeft || as.extendRight
-        ? sceneExtendedSegment(d, pts, selected, w, h, as, !!as.extendLeft, !!as.extendRight, coords, active, cutStyle)
-        : sceneTrendLine(d, pts, selected, w, h, as, coords, active, cutStyle);
+        ? sceneExtendedSegment(d, pts, selected, w, h, as, !!as.extendLeft, !!as.extendRight, coords, active)
+        : sceneTrendLine(d, pts, selected, w, h, as, coords, active);
     }
     case "long-position":
       return scenePosition(d, pts, selected, "long", s, coords);

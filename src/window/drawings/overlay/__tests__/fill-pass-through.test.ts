@@ -97,7 +97,6 @@ function setup(selected: string[] = []) {
     setCursor: vi.fn(),
     setMenu: vi.fn(),
     shiftDown: () => false,
-    hoveredId: () => null,
     drawFrame: () => frame,
     toLocal: (p: { x: number; y: number }, f: Frame) => ({ x: p.x, y: p.y - f.top }),
     size: () => ({ w: W, h: H }),

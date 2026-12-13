@@ -14,8 +14,6 @@ import { anchorCursor } from "lightweight-charts-drawing/core/interact/drag";
 import { tableAnchors, tableHitCell, tableLayout, type TableLayout } from "lightweight-charts-drawing/core/kinds/table";
 import { setTableUi, tableUi } from "../table-ui";
 import { imagesVersion } from "../image-store";
-import { ADD_TEXT, addTextGeom, addTextPillItems } from "./add-text";
-import { labelOrDefault } from "lightweight-charts-drawing/core/labels";
 
 /** ---------- render dispatch ---------- */
 
@@ -33,11 +31,6 @@ export function renderKind(
   hovered = false,
   /** Painted on the chart canvas: only the anchors show here. */
   ghost = false,
-  /** The line's label editor is open on this drawing: the editor itself
-   *  stands in for the pill. */
-  labelEditing = false,
-  /** Text typed in that editor: it sets the width the line is cut behind. */
-  labelText = "",
 ): import("solid-js").JSX.Element {
   switch (d.kind) {
     case "text":
@@ -47,26 +40,7 @@ export function renderKind(
     case "image":
       return <ImageView d={d} p={pts[0]} active={selected} />;
   }
-  // A hovered / selected line shows its on-line label press area (the empty
-  // label's "+ Add text" pill, or the text already typed so a press re-opens
-  // its editor). It is overlay chrome, so it shows on a sunk line too (the line
-  // itself is painted on the chart canvas). The open editor replaces it.
-  const shown = selected || hovered;
-  const pill = shown && !labelEditing ? addTextPillItems(d, pts, coords) : [];
-  // While the label is still empty and the pill (or its editor) is shown, cut
-  // the line behind the placeholder exactly as behind the typed text. The
-  // editor's width grows with what is typed, and it stands in for the old label
-  // text (which the scene must not draw under the input).
-  const placeholderText = labelOrDefault(coords, { id: "caption", text: ADD_TEXT });
-  const pillText = shown && addTextGeom(d, pts, coords) ? placeholderText : undefined;
-  const placeholder = labelEditing ? (labelText || placeholderText) : pillText;
-  const sceneDrawing = labelEditing ? { ...d, style: { ...d.style, text: "" } } : d;
-  return (
-    <>
-      {sceneSvg(sceneOf(sceneDrawing, pts, { w, h, coords, selected, hovered, placeholder }), Handles, d.style.color, ghost)}
-      {pill.length > 0 ? sceneSvg(pill, Handles, d.style.color) : null}
-    </>
-  );
+  return sceneSvg(sceneOf(d, pts, { w, h, coords, selected, hovered }), Handles, d.style.color, ghost);
 }
 
 /** Anchor colour (ot-blue-600), the same for every drawing whatever its line
