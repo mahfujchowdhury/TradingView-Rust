@@ -413,7 +413,7 @@ function fibChannelHit(drawing: Drawing, pts: Pt[], cursor: Pt, tol: number, wid
 
 /** Rotated ellipse (TV): p0/p1 = major axis, p2 = half-height point. Cursor is
  *  transformed into the ellipse frame for the containment test. */
-function ellipse3Hit(pts: Pt[], cursor: Pt): HitResult | null {
+function ellipse3Hit(pts: Pt[], cursor: Pt, selected = false): HitResult | null {
   const h = endpointHit(pts, cursor);
   if (h) return h;
   const [a, b, c] = pts;
@@ -431,7 +431,13 @@ function ellipse3Hit(pts: Pt[], cursor: Pt): HitResult | null {
   const lx = dx * Math.cos(-ang) - dy * Math.sin(-ang);
   const ly = dx * Math.sin(-ang) + dy * Math.cos(-ang);
   const q = (lx / (rx + HIT_TOLERANCE)) ** 2 + (ly / (ry + HIT_TOLERANCE)) ** 2;
-  if (q <= 1) return { hit: "body" };
+  if (q <= 1) {
+    // The ring is the body; the interior is a background hit (a mouse passes
+    // through it, a touch or a selected ellipse takes it).
+    const q0 = (lx / rx) ** 2 + (ly / ry) ** 2;
+    const onRing = q0 > 1 || (1 - Math.sqrt(q0)) * Math.min(rx, ry) <= HIT_TOLERANCE;
+    return onRing || selected ? { hit: "body" } : { hit: "body", background: true };
+  }
   return null;
 }
 
@@ -448,7 +454,7 @@ export function rectEdgeMidpoints(a: Pt, b: Pt): [Pt, Pt, Pt, Pt] {
   ];
 }
 
-function rectangleHit(pts: Pt[], cursor: Pt, withMidpoints = false): HitResult | null {
+function rectangleHit(pts: Pt[], cursor: Pt, withMidpoints = false, selected = false): HitResult | null {
   const [a, b] = pts;
   const ch = bboxCornerHit(a, b, cursor);
   if (ch) return ch;
@@ -464,13 +470,12 @@ function rectangleHit(pts: Pt[], cursor: Pt, withMidpoints = false): HitResult |
   const right = Math.max(a.x, b.x);
   const top = Math.min(a.y, b.y);
   const bottom = Math.max(a.y, b.y);
-  if (
-    cursor.x >= left - HIT_TOLERANCE &&
-    cursor.x <= right + HIT_TOLERANCE &&
-    cursor.y >= top - HIT_TOLERANCE &&
-    cursor.y <= bottom + HIT_TOLERANCE
-  ) {
-    return { hit: "body" };
+  const edge = Math.min(cursor.x - left, right - cursor.x, cursor.y - top, bottom - cursor.y);
+  if (edge >= -HIT_TOLERANCE) {
+    // The outline (and its tolerance) is the body. The fill is a background
+    // hit: a mouse passes through it to pan, a touch or a selected rectangle
+    // takes it (TV).
+    return edge <= HIT_TOLERANCE || selected ? { hit: "body" } : { hit: "body", background: true };
   }
   return null;
 }
@@ -478,12 +483,18 @@ function rectangleHit(pts: Pt[], cursor: Pt, withMidpoints = false): HitResult |
 /** TV circle: center = p0, radius = screen distance to p1. Anything within
  *  radius + tolerance hits (ring or filled interior — TV treats both as the
  *  movable body; the two stored points are the anchors). */
-function circleHit(pts: Pt[], cursor: Pt): HitResult | null {
+function circleHit(pts: Pt[], cursor: Pt, selected = false): HitResult | null {
   const h = endpointHit(pts, cursor);
   if (h) return h;
   const [c, e] = pts;
   const r = Math.hypot(e.x - c.x, e.y - c.y);
-  if (Math.hypot(cursor.x - c.x, cursor.y - c.y) <= r + HIT_TOLERANCE) return { hit: "body" };
+  const d = Math.hypot(cursor.x - c.x, cursor.y - c.y);
+  if (d <= r + HIT_TOLERANCE) {
+    // The ring is the body; the interior is a background hit (a mouse passes
+    // through it, a touch or a selected circle takes it).
+    const onRing = Math.abs(d - r) <= HIT_TOLERANCE;
+    return onRing || selected ? { hit: "body" } : { hit: "body", background: true };
+  }
   return null;
 }
 
@@ -531,8 +542,14 @@ function rotatedRectHit(drawing: Drawing, pts: Pt[], cursor: Pt): HitResult | nu
 function triangleHit(pts: Pt[], cursor: Pt): HitResult | null {
   const h = endpointHit(pts, cursor);
   if (h) return h;
-  if (pointInPolygon(cursor.x, cursor.y, pts)) return { hit: "body" };
-  return null;
+  if (!pointInPolygon(cursor.x, cursor.y, pts)) return null;
+  // The outline is the body; the fill is a background hit even when the
+  // triangle is selected (TV: a selected triangle still pans from its fill).
+  let edge = Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    edge = Math.min(edge, distToSegment(cursor.x, cursor.y, pts[i], pts[(i + 1) % pts.length]));
+  }
+  return edge <= HIT_TOLERANCE ? { hit: "body" } : { hit: "body", background: true };
 }
 
 /* ---------- fib-fan / cycle / curve family (mirror DrawingsOverlay renderers) ---------- */
@@ -1296,7 +1313,7 @@ function hitTestKindOf(
       // TV rectangles carry 8 anchors: 4 corners + 4 edge midpoints; the
       // text box hits too (TV TextRenderer), also outside the box.
       const pw = coords?.timeAxis().width || width;
-      const r = rectangleHit(pts, cursor, true);
+      const r = rectangleHit(pts, cursor, true, selected);
       if (r) return r;
       // TV extend: the box runs to the pane edge on the extended side.
       if (drawing.style.extendLeft || drawing.style.extendRight) {
@@ -1310,9 +1327,9 @@ function hitTestKindOf(
       return box && cursor.x >= box.left && cursor.x <= box.left + box.width && cursor.y >= box.top && cursor.y <= box.top + box.height ? { hit: "body" } : null;
     }
     case "circle":
-      return circleHit(pts, cursor);
+      return circleHit(pts, cursor, selected);
     case "ellipse":
-      return ellipse3Hit(pts, cursor);
+      return ellipse3Hit(pts, cursor, selected);
     case "price-range":
       return priceRangeHit(drawing, pts, cursor, width);
     case "date-range":

@@ -42,6 +42,12 @@ export function createLayers(cx: OverlayCx): LayersApi {
             return pts ? { c: f.coords, pts, f } : null;
           });
           const selected = () => cx.selIds().includes(d.id);
+          // While the line label's editor is open it stands in for the pill.
+          const labelEdit = () => {
+            const te = cx.textEdit?.();
+            return te?.label && te.id === d.id ? te : null;
+          };
+          const labelEditing = () => !!labelEdit();
           // A drawing's anchors show on hover too (not just selection) —
           // locked drawings and armed-tool placement keep hover feedback off.
           const active = () =>
@@ -68,7 +74,7 @@ export function createLayers(cx: OverlayCx): LayersApi {
                       {/* Locked drawings never show the normal grab handles —
                           selection paints lock glyphs on the anchors instead. */}
                       <AnchorCtx.Provider value={{ fillAt: (y: number) => anchorFillAt(y + v().f.top), selected }}>
-                        {renderKind(d, v().pts, active() && !d.locked, v().f.dims.w, v().f.dims.h, v().c, hoveredId() === d.id && !d.locked, cx.isSunk(d))}
+                        {renderKind(d, v().pts, active() && !d.locked, v().f.dims.w, v().f.dims.h, v().c, hoveredId() === d.id && !d.locked, cx.isSunk(d), labelEditing(), labelEdit()?.value ?? "")}
                       </AnchorCtx.Provider>
                       <Show when={selected() && d.locked}>
                         {renderLockedAnchors(v().pts, d.style.color)}

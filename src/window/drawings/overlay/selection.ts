@@ -16,6 +16,7 @@ import { lockAxisDelta } from "lightweight-charts-drawing/core/interact/shift";
 import { applyDrag } from "lightweight-charts-drawing/core/interact/drag";
 import { setTableUi } from "../table-ui";
 import { eventPoint } from "./helpers";
+import { addTextGeom, insidePoly, type AddTextGeom } from "./add-text";
 import { type Frame, type OverlayCx } from "./context";
 
 /** What createSelection adds to the overlay context. */
@@ -85,7 +86,9 @@ export function createSelection(cx: OverlayCx): SelectionApi {
     const spG = eventPoint(cx.svg, e);
     const { w, h } = cx.size();
     const inside = spG.x >= 0 && spG.y >= 0 && spG.x <= w && spG.y <= h;
-    setFillPassThrough(inside && !armedSpec() && cmode() !== "eraser" && hitTopmost(spG) === null);
+    // The "+ Add text" pill is a press target too (its box is a fill, which no
+    // hit test reports): over it the drawings keep the pointer.
+    setFillPassThrough(inside && !armedSpec() && cmode() !== "eraser" && hitTopmost(spG) === null && !addTextAt(spG));
   };
   window.addEventListener("pointermove", onWindowMove, { capture: true, passive: true });
   onCleanup(() => window.removeEventListener("pointermove", onWindowMove, { capture: true }));
@@ -95,6 +98,21 @@ export function createSelection(cx: OverlayCx): SelectionApi {
   /** Current selection as an id list (multi-aware; falls back to the single id). */
   function selIds(): string[] {
     return props.selectedIds ?? (props.selectedId ? [props.selectedId] : []);
+  }
+
+  /** The drawing whose on-line label covers `spG` (overlay px): the empty
+   *  label's "+ Add text" pill, or the label already typed. Only the label of
+   *  a hovered or selected line is drawn (and pressable). The topmost first. */
+  function addTextAt(spG: Pt): { drawing: Drawing; at: AddTextGeom; frame: Frame } | null {
+    for (const d of [...props.drawings].reverse()) {
+      if (d.id !== cx.hoveredId() && !selIds().includes(d.id)) continue;
+      const f = cx.drawFrame(d);
+      if (!f || notShown(d)) continue;
+      const pts = screenPoints(f.coords, d, f.dims);
+      const at = pts && addTextGeom(d, pts, f.coords, true);
+      if (at && insidePoly(at.poly, cx.toLocal(spG, f))) return { drawing: d, at, frame: f };
+    }
+    return null;
   }
 
   /** Delete / Backspace and middle click (remove selected sources): remove the
@@ -118,6 +136,41 @@ export function createSelection(cx: OverlayCx): SelectionApi {
     if (armedSpec()) return;
     lastTouch = isTouch(e);
     const spG = eventPoint(cx.svg, e);
+    // A press on a line's "+ Add text" pill opens the inline editor for the
+    // label (style.text) instead of selecting / dragging the line.
+    if (e.button === 0) {
+      const add = addTextAt(spG);
+      if (add) {
+        e.preventDefault();
+        e.stopPropagation();
+        // The editor is already open on this label: keep it (a second press
+        // must not reset the text typed so far).
+        const cur = cx.textEdit?.();
+        if (cur?.label && cur.id === add.drawing.id) return;
+        props.setSelectedId(add.drawing.id);
+        const at = add.at;
+        const s = add.drawing.style;
+        cx.setTextEdit({
+          mode: "edit",
+          label: {
+            angle: at.angle,
+            dx: at.x - at.u.x,
+            dy: at.top - at.u.y,
+            fs: at.fs,
+            anchor: at.anchor,
+            color: s.textColor ?? s.color,
+            bold: !!s.bold,
+            italic: !!s.italic,
+          },
+          id: add.drawing.id,
+          kind: add.drawing.kind,
+          points: add.drawing.points,
+          pos: { x: at.u.x, y: at.u.y + add.frame.top },
+          value: add.drawing.style.text ?? "",
+        });
+        return;
+      }
+    }
     const hit = hitTopmost(spG, lastTouch);
     // Middle (wheel) click on a drawing removes it: an
     // unselected drawing becomes the selection first, then the selection is

@@ -54,10 +54,39 @@ export function createPanes(cx: ChartCx): PanesApi {
   function refreshPaneBoxes() {
     if (!cx.chart || !cx.paneRoot) return;
     const root = cx.paneRoot.getBoundingClientRect();
-    const boxes: PaneBox[] = cx.chart.panes().map((pn, index) => {
+    const handles = cx.chart.panes();
+    const heights = handles.map((pn) => {
       const el = pn.getHTMLElement();
       const r = el ? el.getBoundingClientRect() : null;
-      return { index, top: r ? r.top - root.top : 0, height: r ? r.height : pn.getHeight() };
+      return r ? r.height : 0;
+    });
+    // A pane proxy the engine has not measured yet (the Ferro adapter before
+    // its first overlay frame, a chart that has not laid its panes out) is a
+    // 0- or 1-px box at the bottom. Drawing frames would then be 0 high and
+    // every placement, hit test and preview in that pane would silently miss:
+    // the whole drawing layer stops. Give the price pane the plot height and
+    // the other unmeasured panes a share of it until a real frame arrives.
+    if (heights.some((h) => !(h > 1))) {
+      const axis = (() => {
+        try {
+          const h = (cx.chart.timeScale() as { height?: () => number }).height?.();
+          return typeof h === "number" && Number.isFinite(h) ? Math.max(0, h) : 0;
+        } catch { return 0; }
+      })();
+      const plot = Math.max(1, root.height - (axis > 0 ? axis : 20));
+      const known = heights.reduce((sum, h) => sum + (h > 1 ? h : 0), 0);
+      const main = untrack(cx.mainPane);
+      for (let i = 0; i < heights.length; i++) {
+        if (heights[i] > 1) continue;
+        heights[i] = i === main ? Math.max(1, plot - known) : Math.max(1, Math.round(plot / Math.max(1, heights.length)));
+      }
+    }
+    // Panes stack top to bottom: the heights alone give their boxes.
+    let top = 0;
+    const boxes: PaneBox[] = heights.map((height, index) => {
+      const box = { index, top, height };
+      top += height;
+      return box;
     });
     setPaneBoxes((prev) => (JSON.stringify(prev) === JSON.stringify(boxes) ? prev : boxes));
   }

@@ -5,10 +5,10 @@
  */
 import { createEffect, createSignal, Show } from "solid-js";
 import type { Accessor, Setter } from "solid-js";
-import { defaultStyleFor } from "lightweight-charts-drawing/core/specs";
+import { defaultStyleFor, type OverlaySpec } from "lightweight-charts-drawing/core/specs";
 import type { DataPoint, Drawing } from "lightweight-charts-drawing/core/types";
 import type { Pt } from "lightweight-charts-drawing/core/_shared";
-import { FREEHAND_SAMPLE_PX, MIN_DISTANCE_BETWEEN_POINTS } from "lightweight-charts-drawing/core/interact/constants";
+import { DRAG_THRESHOLD, FREEHAND_SAMPLE_PX, MIN_DISTANCE_BETWEEN_POINTS } from "lightweight-charts-drawing/core/interact/constants";
 import { magnetSnap, projectAll, projectPoint, unproject } from "lightweight-charts-drawing/core/interact/project";
 import { shiftPlacementPoint } from "lightweight-charts-drawing/core/interact/shift";
 import { buildNewDrawing, finishPlacement, SEGMENT_PREVIEW_KINDS, snapGannSquare } from "lightweight-charts-drawing/core/interact/placement";
@@ -141,6 +141,13 @@ export function createPlacement(cx: OverlayCx): PlacementApi {
         const key = spec.kind === "path" ? PATH_HINT : POLYLINE_HINT;
         if (!hintState(key).dismissed()) setLineToolHint({ key, text: spec.kind === "path" ? "Double-click to finish path" : "Double-click to finish polyline" });
       }
+      // Drag-to-place (the reference / core `dragToPlace`): after the press
+      // that lands point 1 of a fixed tool, the pointer keeps aiming (even if
+      // it leaves the overlay) and the release places point 2 when it moved at
+      // least DRAG_THRESHOLD. A click under the threshold stays pending, so
+      // click-click still works. Without this a press-drag-release left a
+      // pending point and the next click drew instead of selecting.
+      if (next.length === 1 && !spec.freehand) startDragPlace(spec, spG);
       return;
     }
     // Text-family: open the inline editor at the anchor (last click = the text
@@ -172,6 +179,28 @@ export function createPlacement(cx: OverlayCx): PlacementApi {
     // Stay-in-drawing-mode keeps the same tool armed for back-to-back
     // placements without round-tripping the toolbar.
     if (!props.stayMode) props.onDisarm();
+  }
+
+  /** Drag-to-place of a fixed tool: after point 1 the pointer aims (window
+   *  moves keep the preview following even off the overlay), and the release
+   *  places point 2 when it moved DRAG_THRESHOLD or more. A shorter release is
+   *  a click and leaves point 1 pending for click-click. */
+  function startDragPlace(spec: OverlaySpec, sp0: Pt) {
+    const onDragMove = (ev: PointerEvent) => setCursor(eventPoint(cx.svg, ev));
+    const onDragUp = (ev: PointerEvent) => {
+      document.removeEventListener("pointermove", onDragMove);
+      document.removeEventListener("pointerup", onDragUp);
+      document.removeEventListener("pointercancel", onDragUp);
+      if (ev.type === "pointercancel" || !cx.svg?.isConnected) return;
+      // Escape / a tool change while the button was down leaves nothing to place.
+      if (armedSpec()?.kind !== spec.kind || pending().length !== 1) return;
+      const up = eventPoint(cx.svg, ev);
+      if (Math.hypot(up.x - sp0.x, up.y - sp0.y) >= DRAG_THRESHOLD) onPlacementClick(ev);
+      else setCursor(up);
+    };
+    document.addEventListener("pointermove", onDragMove);
+    document.addEventListener("pointerup", onDragUp);
+    document.addEventListener("pointercancel", onDragUp);
   }
 
   /** Freehand placement (brush/highlighter): press-drag-release. The press seeds

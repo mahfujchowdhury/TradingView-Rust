@@ -369,9 +369,11 @@ export function sceneCrossLine(pts: Pt[], selected: boolean, w: number, h: numbe
   ];
 }
 
-export function sceneTrendLine(d: Drawing, pts: Pt[], selected: boolean, w: number, h: number, s: DrawingStyle, coords: Coords | null, active: boolean): Scene {
+export function sceneTrendLine(d: Drawing, pts: Pt[], selected: boolean, w: number, h: number, s: DrawingStyle, coords: Coords | null, active: boolean, cutStyle: DrawingStyle = s): Scene {
   const [a, b] = pts;
-  const cut = cutOf("cut", trendLabelCutPoly(a, b, s));
+  // `cutStyle` is the label used for the cut-out only: the real one, or the
+  // host's "+ Add text" placeholder while the label is empty and active.
+  const cut = cutOf("cut", trendLabelCutPoly(a, b, cutStyle));
   return [
     hit(a, b),
     ...cut.items,
@@ -386,6 +388,7 @@ export function sceneTrendLine(d: Drawing, pts: Pt[], selected: boolean, w: numb
 export function sceneExtendedSegment(
   d: Drawing, pts: Pt[], selected: boolean, w: number, h: number, s: DrawingStyle,
   extendStart: boolean, extendEnd: boolean, coords: Coords | null, active: boolean,
+  cutStyle: DrawingStyle = s,
 ): Scene {
   const [a, b] = pts;
   const dx = b.x - a.x;
@@ -396,7 +399,7 @@ export function sceneExtendedSegment(
   const big = (w + h) * 2;
   const start = extendStart ? { x: a.x - ux * big, y: a.y - uy * big } : a;
   const end = extendEnd ? { x: b.x + ux * big, y: b.y + uy * big } : b;
-  const cut = cutOf("cut", trendLabelCutPoly(a, b, s));
+  const cut = cutOf("cut", trendLabelCutPoly(a, b, cutStyle));
   return [
     hit(a, b),
     ...cut.items,
@@ -419,10 +422,10 @@ export function sceneHorizontalRay(pts: Pt[], selected: boolean, w: number, s: D
   ];
 }
 
-export function sceneInfoLine(d: Drawing, pts: Pt[], selected: boolean, w: number, h: number, s: DrawingStyle, coords: Coords | null, active: boolean): Scene {
+export function sceneInfoLine(d: Drawing, pts: Pt[], selected: boolean, w: number, h: number, s: DrawingStyle, coords: Coords | null, active: boolean, cutStyle: DrawingStyle = s): Scene {
   if (d.kind !== "info-line") return [];
   const [a, b] = pts;
-  const cut = cutOf("cut", trendLabelCutPoly(a, b, s));
+  const cut = cutOf("cut", trendLabelCutPoly(a, b, cutStyle));
   // Info line = the trend line (TV LineToolInfoLine extends LineToolTrendLine)
   // whose identity is the stats badge; extendLeft / extendRight continue the
   // segment past the pane edges.

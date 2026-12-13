@@ -174,6 +174,16 @@ export function DrawingsOverlay(props: OverlayProps) {
     if (pending().length === 0) setPlaceKey(null);
   });
 
+  // A drawing painted on the chart canvas also breaks its line behind the
+  // "+ Add text" placeholder (and the inline editor that replaces it). The
+  // overlay owns that state, so ask the chart to repaint the sunk drawings
+  // when the hover, selection or editor text changes.
+  createEffect(on(
+    () => [hoveredId(), props.selectedId, props.selectedIds?.join("|"), textEdit()],
+    () => props.onRepaintSunk?.(),
+    { defer: true },
+  ));
+
   // Right-axis price pills (overlay/price-lines.ts).
   attach(cx, createPriceLines(cx));
   // Points on the price / time scales (overlay/scale-marks.tsx).
@@ -203,13 +213,13 @@ export function DrawingsOverlay(props: OverlayProps) {
     return undefined;
   }
 
-  // While a tool is armed the overlay captures the whole pane (to receive
-  // placement clicks), which otherwise swallows wheel scroll/zoom. Forward the
-  // wheel to the chart element beneath so it stays scrollable/zoomable while
-  // armed — clicks still place points. No-op when not armed (the
-  // overlay is pointer-events:none then and the chart gets the wheel directly).
+  // The overlay takes pointer events in two cases: a tool is armed (placement
+  // clicks) or the pointer is over a painted drawing while idle (hit areas).
+  // Both would otherwise swallow wheel scroll/zoom, so forward it to the chart
+  // element beneath — clicks still place / select, the wheel still zooms.
+  // (When the pointer is over neither, the overlay is pointer-events:none and
+  // the chart receives the wheel directly.)
   function forwardWheel(e: WheelEvent) {
-    if (!armedSpec()) return;
     const beneath = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el !== svg && !svg.contains(el));
     if (!beneath) return;
     e.preventDefault();
@@ -301,8 +311,15 @@ export function DrawingsOverlay(props: OverlayProps) {
           return;
         }
         if (armedSpec()?.freehand) {
+          e.preventDefault();
+          e.stopPropagation();
           startFreehand(e);
         } else if (armedSpec()) {
+          // The reference arms the tool with a left press only and keeps the
+          // press out of the chart's own handlers (no pan/selection behind it).
+          if (e.button !== 0) return;
+          e.preventDefault();
+          e.stopPropagation();
           onPlacementClick(e);
         } else {
           onSelectionPointerDown(e);

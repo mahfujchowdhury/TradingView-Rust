@@ -24,6 +24,25 @@
   color: var(--color-text-secondary);
 }
 
+/* Line label editor (the "+ Add text" pill): the input is laid on the label
+ * as the text itself, so it carries no frame of its own (text-edit.tsx sets
+ * the spot, rotation, size and colour inline). */
+.ot-drawing-label-input {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transform-origin: 0 0;
+  white-space: pre;
+}
+
+.ot-drawing-label-input::placeholder {
+  color: inherit;
+  opacity: 0.6;
+}
+
 /* Table cell editor: an unframed multi-line field laid over the active
  * cell's text box (the cell keeps its background and blue border). */
 .ot-table-cell-input {

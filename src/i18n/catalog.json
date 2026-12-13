@@ -114,6 +114,7 @@
   "(no text)": {"at":["window/right-rail/community/ModQueue.tsx:105"]},
   "(replaces the series of this name)": {"at":["window/header/ImportSeriesDialog.tsx:332"]},
   "(replaces)": {"at":["window/header/ImportSeriesDialog.tsx:297"]},
+  "+ Add text": {"at":["run time: drawing library, labels translated by i18n/drawing-labels.ts"]},
   ", order {0}": {"at":["window/trading/OrderTicket.tsx:247"],"values":["{0}"]},
   "0 = auto": {"at":["data/chart-properties.ts:305"]},
   "0% to 10%": {"at":["data/screener-query.ts:67"]},

@@ -10,6 +10,9 @@ import type { Pt } from "lightweight-charts-drawing/core/_shared";
 import { buildNewDrawing } from "lightweight-charts-drawing/core/interact/placement";
 import { signpostPositionFor } from "lightweight-charts-drawing/core/kinds/signpost";
 import { TEXT_PLACEHOLDER } from "lightweight-charts-drawing/core/kinds/text-tools";
+import { measureTextStyled } from "lightweight-charts-drawing/core/kinds/tv-text";
+import { translate } from "../../../i18n/translator";
+import { ADD_TEXT } from "./add-text";
 import { type OverlayCx } from "./context";
 
 /** Inline text editor for the text-annotation family. `mode: "create"` commits
@@ -27,6 +30,21 @@ export type TextEditState = {
   /** Fib level text: the level's index in the drawing's level list (the
    *  editor writes `levels[i].text`, one line, 50 characters at most). */
   level?: number;
+  /** A line's on-line label (its "+ Add text" pill): the editor writes
+   *  `style.text`; empty removes it. Carries the label's render spot and text
+   *  style, so the input lies on the label as the text it becomes. `pos` is
+   *  the rotation anchor. */
+  label?: {
+    angle: number;
+    /** Text start and text top, from the anchor (pane px). */
+    dx: number;
+    dy: number;
+    fs: number;
+    anchor: "start" | "end" | "middle";
+    color: string;
+    bold: boolean;
+    italic: boolean;
+  };
 };
 
 /** What createTextEdit adds to the overlay context. */
@@ -39,6 +57,25 @@ export interface TextEditApi {
   textAnchorScreen: (d: Drawing, pts: Pt[]) => Pt;
   textEdit: Accessor<TextEditState | null>;
   readonly textInput: HTMLInputElement | undefined;
+}
+
+/** The label editor input as the label's text: rotated with the line, at the
+ *  label's own spot, as wide as what is typed. */
+function labelInputStyle(te: TextEditState): JSX.CSSProperties {
+  const l = te.label!;
+  const tx = l.anchor === "middle" ? "-50%" : l.anchor === "end" ? "-100%" : "0";
+  return {
+    left: `${te.pos.x}px`,
+    top: `${te.pos.y}px`,
+    transform: `rotate(${l.angle}deg) translate(${l.dx}px, ${l.dy}px) translate(${tx}, 0)`,
+    "font-size": `${l.fs}px`,
+    "line-height": `${l.fs}px`,
+    height: `${l.fs}px`,
+    width: `${Math.ceil(measureTextStyled(te.value || translate(ADD_TEXT), l.fs, l.bold, l.italic)) + 4}px`,
+    color: l.color,
+    "font-weight": l.bold ? 700 : 400,
+    "font-style": l.italic ? "italic" : "normal",
+  };
 }
 
 export function createTextEdit(cx: OverlayCx): TextEditApi {
@@ -67,7 +104,11 @@ export function createTextEdit(cx: OverlayCx): TextEditApi {
       if (!props.stayMode) props.onDisarm();
     } else if (te.id) {
       const d = props.drawings.find((x) => x.id === te.id);
-      if (d && te.level != null) {
+      if (d && te.label) {
+        // The line's on-line label: empty text removes it (no empty pill left).
+        const { text: _old, ...style } = d.style;
+        props.onUpdate(text.trim() ? { ...d, style: { ...style, text } } : { ...d, style });
+      } else if (d && te.level != null) {
         const levels = (d.style.levels ?? FIB_LEVEL_DEFAULTS).map((l) => ({ ...l }));
         if (levels[te.level]) levels[te.level] = { ...levels[te.level], text: text.slice(0, 50) };
         props.onUpdate({ ...d, style: { ...d.style, levels } });
@@ -102,11 +143,11 @@ export function createTextEdit(cx: OverlayCx): TextEditApi {
         {(te) => (
           <input
             ref={(el) => { textInput = el; queueMicrotask(() => { el.focus(); el.select(); }); }}
-            class="ot-drawing-text-input"
+            class={`ot-drawing-text-input${te().label ? " ot-drawing-label-input" : ""}`}
             value={te().value}
             maxLength={te().level != null ? 50 : undefined}
-            placeholder={TEXT_PLACEHOLDER[te().kind] ?? "Text"}
-            style={{ left: `${te().pos.x}px`, top: `${te().pos.y - 12}px` }}
+            placeholder={te().label ? translate(ADD_TEXT) : TEXT_PLACEHOLDER[te().kind] ?? "Text"}
+            style={te().label ? labelInputStyle(te()) : { left: `${te().pos.x}px`, top: `${te().pos.y - 12}px` }}
             onInput={(e) => {
               const cur = textEdit();
               if (cur) setTextEdit({ ...cur, value: e.currentTarget.value });

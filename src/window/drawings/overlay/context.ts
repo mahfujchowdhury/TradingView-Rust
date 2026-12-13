@@ -41,6 +41,10 @@ export type OverlayProps = {
   sunk?: ReadonlySet<string>;
   /** The painter of those drawings, for the chart (null on unmount). */
   onPainter?: (paint: SunkPainter | null) => void;
+  /** Repaint the drawings painted on the chart canvas (they are cut behind
+   *  the hovered / selected line's "+ Add text" placeholder, which the overlay
+   *  shows and edits). Called when the hover, selection or text editor changes. */
+  onRepaintSunk?: () => void;
   /** Chart panes the drawings live in (Drawing.owner). Absent = one pane,
    *  the main series, over the whole overlay. */
   panes?: DrawingPane[];
