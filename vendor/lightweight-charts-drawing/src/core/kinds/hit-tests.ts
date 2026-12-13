@@ -19,6 +19,7 @@ import {
   type Pt,
 } from "../_shared";
 import { glyphHitTest } from "./_glyph";
+import { elliottLabelLayout } from "./elliott";
 import { rotatedRectCorners } from "../rotated-rect";
 import type { Drawing } from "../types";
 import { TREND_FIB_TIME_LEVEL_DEFAULTS } from "../specs";
@@ -849,6 +850,26 @@ const FILLED_PATTERN_KINDS = new Set<string>([
   "triangle-pattern",
 ]);
 
+/** Elliott waves (TV line-tool-elliott, measured live): the anchors, then
+ *  each shown label in the square of its circle, which grabs its point (TV
+ *  ChangePoint: a drag moves the point to the cursor), then the wave line
+ *  only while it shows. */
+function elliottHit(drawing: Drawing, pts: Pt[], cursor: Pt, selected: boolean): HitResult | null {
+  const h = endpointHit(pts, cursor);
+  if (h) return h;
+  for (const l of elliottLabelLayout(drawing, pts, selected)) {
+    if (cursor.x >= l.cx - l.radius && cursor.x <= l.cx + l.radius && cursor.y >= l.cy - l.radius && cursor.y <= l.cy + l.radius) {
+      return { hit: "handle", handleIndex: l.index };
+    }
+  }
+  if (drawing.style.showWave === false) return null;
+  const tol = strokeTolerance(drawing.style);
+  for (let i = 1; i < pts.length; i++) {
+    if (distToSegment(cursor.x, cursor.y, pts[i - 1], pts[i]) <= tol) return { hit: "body" };
+  }
+  return null;
+}
+
 function labeledPolylineHit(drawing: Drawing, pts: Pt[], cursor: Pt): HitResult | null {
   const h = endpointHit(pts, cursor);
   if (h) return h;
@@ -1240,14 +1261,15 @@ function hitTestKindOf(
     case "head-and-shoulders":
     case "triangle-pattern":
     case "three-drives-pattern":
+    case "polyline":
+    case "path":
+      return labeledPolylineHit(drawing, pts, cursor);
     case "elliott-impulse":
     case "elliott-correction":
     case "elliott-triangle":
     case "elliott-double-combo":
     case "elliott-triple-combo":
-    case "polyline":
-    case "path":
-      return labeledPolylineHit(drawing, pts, cursor);
+      return elliottHit(drawing, pts, cursor, selected);
     case "brush":
     case "highlighter":
       return freehandHit(pts, cursor, tol);

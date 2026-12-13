@@ -15,4 +15,10 @@ Two small backports keep the current app compiling against it:
 - `pickTopmostHit` from v0.10.1 in `src/core/kinds/hit-tests.ts`, plus the
   optional `background` flag on `HitResult` (v0.8.0 hit tests never set it).
 
+The one later fix kept on top of v0.8.0 is the Elliott label interaction from
+v0.11.2 (#43): `src/core/kinds/elliott.ts`, the label rendering in
+`src/core/scene/patterns.ts` and the `elliottHit` dispatch in
+`src/core/kinds/hit-tests.ts`. A wave label can now be clicked and dragged by
+its point, and a hidden wave line keeps its points as hover targets.
+
 License: MIT, see `LICENSE`; the upstream changelog is in `CHANGELOG.md`.
