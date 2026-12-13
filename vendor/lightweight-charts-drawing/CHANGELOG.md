@@ -1,5 +1,123 @@
 # Changelog
 
+## 0.11.2 (01/12/2026)
+
+### Fixed
+
+- Level, grid and box tools (#40): a mouse press inside them no longer always grabs the drawing.
+  These tools hit-tested their whole bounding box as the body, so the chart could not be dragged
+  between their lines, the fill switches had no effect on hits, and the box hid the lines of the
+  drawings under it.
+  - Fib retracement, trend-based fib extension, fib circles, Gann box, Gann square and Gann square
+    fixed (like the fib channel): the drawn level, grid, fan and arc lines and the fib trend line
+    are the body; the gaps are a background hit while the fill is on (Gann box: the price-level
+    bands with Background, the time-level bands with the vertical fill), else nothing. A mouse press
+    between the lines pans the chart, selected or not.
+  - Price range, date range, date and price range, long and short position (like the rectangle):
+    the drawn lines (price / time lines, distance lines, the border when drawn, entry / target /
+    stop lines) are the body; the box is a background hit, the body while selected. The ranges'
+    box hits only while filled; the position zones are always filled.
+  - Fib retracement and extension levels past the anchors (1.618 and up) and fib circle rings past
+    ratio 1 are now grabbable: they were outside the old box. The date range box follows
+    `extendTop` / `extendBottom`.
+  - Touch: a touch in a gap still grabs the drawing while the fill is on; with the fill off it no
+    longer does, and a line under the drawing now wins the touch (#30).
+- Elliott waves (#43): each wave label takes the mouse in the square of its circle (22 px at the
+  default degree); a press selects the wave and a drag moves that wave point to the cursor. With the
+  wave line hidden (`showWave: false`) the line no longer takes the mouse: only the labels and the
+  points do, so a press between them reaches the chart or the drawing under it. The "0" label takes
+  the mouse only while it shows.
+
+## 0.11.1 (19/11/2026)
+
+### Added
+
+- Touch tap duration (#39): `DrawingManager` option `tapMaxDuration` (ms, default 240, the
+  lightweight-charts long tap). A touch or pen press on an unselected drawing selects it only when it
+  lifts within that time, so a long press (a host's context menu) no longer selects as well.
+  `Infinity` restores the 0.11.0 behaviour.
+- Second finger (#39): `DrawingManager` option `secondFingerPinch` (default false). A second finger
+  still cancels an unfinished touch placement, but the chart now stays held (no pan, no pinch) until
+  every finger has lifted, so the pinch that cancelled no longer zooms the chart. A second finger
+  during a drag also keeps the chart held past the first lift. `true` gives the chart pan and pinch
+  back at once (0.11.0).
+
+### Changed
+
+- `gestureEnd` (#39) also fires when a placement is dropped without a drawing: by a second finger, by
+  Escape on pending points, or by a touch press of a placement that the browser cancels or that lifts
+  outside the pane, when no point is left pending.
+
+### Documentation
+
+- `touchHitTolerance` (#39) is the whole slop on each side of a stroke, not an amount added to the
+  6 px mouse slop: 16 hits within 16 px (a 32 px band), 22 gives the 44 px touch target of the
+  platform guidelines.
+
+## 0.11.0 (19/11/2026)
+
+### Added
+
+- Touch hit tolerance (#33): `DrawingManager` option `touchHitTolerance` (px, e.g. 16; also
+  `setTouchHitTolerance()`) widens hit testing for touch and pen presses only: handles, strokes,
+  text boxes, markers and table edges grow by the difference over the 6 px mouse slop. The drawing
+  that the mouse slop hits still wins over one only the wide slop reaches. Off by default; the mouse
+  is unchanged. `hitTestKind` takes the slop as an optional last argument for hosts that hit-test
+  themselves.
+
+### Changed
+
+- Touch and pen, selection (#35): a press on an unselected drawing no longer holds the chart. A
+  swipe that starts on it pans the chart; a tap (released within 10 px of the press)
+  selects it at the release. A selected drawing and its handles still drag at once. Mouse unchanged.
+- Touch and pen, placement (#37): the first point of a multi-point tool still lands at the press;
+  later points and one-point tools (text included) follow the finger and are placed where it lifts
+  (pointercancel places nothing). A second finger cancels the unfinished drawing, the pending points
+  or the brush stroke, gives the chart its pinch back and keeps the tool armed. Mouse unchanged.
+- Handles: a press within range of several anchors grabs the nearest one, not the first in index
+  order (a short line's far end, a small rectangle's edge midpoint, a brush's end).
+
+## 0.10.1 (16/11/2026)
+
+### Fixed
+
+- Selected rectangle, circle and ellipse (#32): the fill of the selected shape is its body
+  (`{ hit: "body" }`), so a mouse press inside it keeps the selection and drags it, and a right-click
+  there is the drawing's. Unselected, the fill still lets a mouse press through to the chart (#31).
+  The other filled tools keep a background-only fill.
+
+## 0.10.0 (16/11/2026)
+
+### Changed
+
+- Filled areas, mouse (#31): the `DrawingManager` ignores a mouse or pen press on a fill (no hover,
+  selection, drag or double-click), so a drag inside a filled rectangle, circle, channel or pattern
+  pans the chart; the outline, text and handles select and move the drawing. A touch on a fill still counts as the drawing's body. `pickTopmostHit(items, test,
+  { fills: false })` drops the fill hits for hosts that hit-test themselves (the default keeps them).
+- Filled areas (#30): a press inside a fill is a background hit (`{ hit: "body", background: true }`, TV
+  MOVEPOINT_BACKGROUND). It ranks below the handles, strokes and text of every drawing, so a filled
+  rectangle on top no longer hides the trend line under it; `pickTopmostHit(items, test)` (exported)
+  applies that order for hosts that hit-test themselves. Background hits: rectangle, circle, ellipse,
+  triangle, rotated rectangle, sector, parallel channel, pitchforks, fib channel, closed polyline,
+  XABCD / cypher / triangle pattern fills.
+
+### Fixed
+
+- Rectangle, circle, ellipse, triangle, rotated rectangle, sector and the XABCD / cypher / triangle
+  pattern fills (#30): with Background off the interior no longer hits (a press passes through to the
+  chart); the border still hits. The outline of these shapes now hits with the stroke tolerance.
+
+## 0.9.0 (10/11/2026)
+
+### Added
+
+- `setNumberFormat({ formatNumber, formatPercent, formatVolume })` (#29): a host number format for
+  every number the drawings draw (ruler and range stats, position and forecast labels, price notes
+  and labels, channel / fib / Gann prices, coefficients, pattern ratios, Pearson's r, volumes), so a
+  host can write "1 234,56", "−5,81%", "103,47 M". `setNumberFormat(undefined)` restores the English
+  text; `getNumberFormat()`, `ENGLISH_NUMBER_FORMAT` and the `NumberFormat` type are exported.
+  Without a format nothing changes (tests pin the English text).
+
 ## 0.8.0 (09/11/2026)
 
 ### Added
