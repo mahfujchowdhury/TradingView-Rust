@@ -64,10 +64,29 @@ export function createFrames(cx: OverlayCx): FramesApi {
   // Drawing panes: see Frame (context.ts).
   const frames = createMemo<Frame[]>(() => {
     const all = chartDims();
-    const list = props.panes;
     const c = props.coords;
+    const list = props.panes;
     if (!list || list.length === 0) return c ? [{ key: null, top: 0, dims: all, coords: c, clip: `${paneClipId}-0` }] : [];
-    return list.map((p, i) => ({ key: p.key, top: p.top, dims: { w: all.w, h: p.height }, coords: p.coords, clip: `${paneClipId}-${i}` }));
+    // A chart pane the engine has not measured (the Ferro adapter before its
+    // overlay frame lays the panes out) reports 0 or 1 px. Frames would then
+    // be 0 high and every placement, preview and hit test in that pane would
+    // silently miss — after some drawings the whole drawing layer would stop.
+    // Rebuild the boxes from the drawing area: the price pane (key null) takes
+    // what the measured panes leave, the others share the height.
+    let panes = list;
+    if (panes.some((p) => !(p.height > 1))) {
+      const known = panes.reduce((sum, p) => sum + (p.height > 1 ? p.height : 0), 0);
+      const count = Math.max(1, panes.length);
+      const main = panes.find((p) => p.key === null) ?? panes[0];
+      let top = 0;
+      panes = panes.map((p) => {
+        const height = p.height > 1 ? p.height : p === main ? Math.max(1, all.h - known) : Math.max(1, Math.round(all.h / count));
+        const box = { ...p, top, height };
+        top += height;
+        return box;
+      });
+    }
+    return panes.map((p, i) => ({ key: p.key, top: p.top, dims: { w: all.w, h: p.height }, coords: p.coords, clip: `${paneClipId}-${i}` }));
   });
   const frameByKey = (key: string | null | undefined): Frame | null => frames().find((f) => f.key === (key ?? null)) ?? null;
   const mainFrame = () => frameByKey(null);
