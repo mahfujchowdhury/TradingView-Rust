@@ -28,7 +28,6 @@ const GROUPS: Record<string, string[]> = {
     "PnL",
     "Qty",
     "Risk/reward ratio",
-    "+ Add text",
   ],
   "indicator library, text the studies draw": [
     "Avgs",

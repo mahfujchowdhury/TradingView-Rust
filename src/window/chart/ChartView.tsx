@@ -786,7 +786,6 @@ export function ChartView(props: ChartViewProps) {
           cx.sunkPainter = p;
           cx.scheduleSourceOrder();
         }}
-        onRepaintSunk={() => cx.scheduleSourceOrder()}
         coordEpoch={coordEpoch()}
         drawings={props.drawings ?? []}
         armedTool={props.armedTool ?? null}
