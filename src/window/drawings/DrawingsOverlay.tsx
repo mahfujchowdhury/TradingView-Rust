@@ -58,9 +58,11 @@ import { createLayers } from "./overlay/layers";
  *  drawing finished loading (paint again). */
 export type SunkPainter = (ctx: CanvasRenderingContext2D, id: string, paneKey: string | null, onAsyncLoad?: () => void) => void;
 
-/** Kinds drawn by components (not a plain scene): they stay in the overlay,
- *  in front of every series. */
-export const NEVER_SUNK_KINDS: ReadonlySet<string> = new Set(["table", "image"]);
+/** Kinds that stay in the overlay, in front of every series: they are drawn by
+ *  components (table, image) or their scene has parts only the overlay paints
+ *  (the long/short position's Target/Stop/PnL stats labels, which the sunk
+ *  canvas painter never gets — it builds the scene with `selected: false`). */
+export const NEVER_SUNK_KINDS: ReadonlySet<string> = new Set(["table", "image", "long-position", "short-position"]);
 
 export { PLACE_AT_CURSOR_EVENT } from "./overlay/window-events";
 export type { PlaceAtCursorDetail };
@@ -203,13 +205,15 @@ export function DrawingsOverlay(props: OverlayProps) {
     return undefined;
   }
 
-  // While a tool is armed the overlay captures the whole pane (to receive
-  // placement clicks), which otherwise swallows wheel scroll/zoom. Forward the
-  // wheel to the chart element beneath so it stays scrollable/zoomable while
-  // armed — clicks still place points. No-op when not armed (the
-  // overlay is pointer-events:none then and the chart gets the wheel directly).
+  // The overlay swallowing a wheel must forward it to the chart beneath, so it
+  // stays scrollable/zoomable: while a tool is armed (whole pane captured for
+  // placement clicks), and while a placed drawing takes the pointer (its
+  // <g class="ot-drawing-hit"> is pointer-events:visiblePainted even when idle),
+  // and in the eraser / region modes (svg root pointer-events:auto). Since this
+  // listener is on the svg, receiving a wheel means the overlay was the target;
+  // over empty space while idle the svg is pointer-events:none and the chart
+  // gets the wheel directly, so there is nothing to forward.
   function forwardWheel(e: WheelEvent) {
-    if (!armedSpec()) return;
     const beneath = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el !== svg && !svg.contains(el));
     if (!beneath) return;
     e.preventDefault();
