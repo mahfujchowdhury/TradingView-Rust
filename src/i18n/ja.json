@@ -1261,6 +1261,7 @@
 "Dot": "ドット",
 "Dotted": "点線",
 "Double curve": "ダブルカーブ",
+"Curve fan": "カーブファン",
 "Double exponential moving average": "2重指数移動平均",
 "Double-click any edge to reset layout grid": "境界をダブルクリックするとレイアウトのグリッドをリセットします",
 "Double-click to finish path": "ダブルクリックでパスを完了",

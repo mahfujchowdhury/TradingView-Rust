@@ -225,6 +225,7 @@ export const GROUPS: Group[] = [
           { id: "arc", title: "Arc", iconName: "draw-arc" },
           { id: "curve", title: "Curve", iconName: "draw-curve" },
           { id: "double-curve", title: "Double curve", iconName: "draw-double-curve" },
+          { id: "curve-fan", title: "Curve fan", iconName: "draw-curve-fan" },
         ],
       },
     ],

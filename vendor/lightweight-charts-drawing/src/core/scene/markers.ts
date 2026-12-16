@@ -282,95 +282,97 @@ function seededRng(seed: number) {
 }
 
 const GHOST_BARS = 14;
+/** Candles a single ghost-feed leg may draw (the reference app's cap): a leg
+ *  dragged over thousands of bars stays cheap and the candles stay readable. */
+const GHOST_MAX_STEPS = 500;
+
+/** Deterministic noise in [0, 1) off a step counter, so a ghost feed looks the
+ *  same on every paint (the reference app's generator). */
+function ghostNoise(step: number): number {
+  const v = Math.sin(step * 12.9898 + 78.233) * 43758.5453;
+  return v - Math.floor(v);
+}
 
 export function sceneGhostFeed(d: Drawing, pts: Pt[], selected: boolean, s: DrawingStyle, coords: Coords | null): Scene {
   if (d.kind !== "ghost-feed") return [];
-  // TV model (variable-length): every vertex pair is one drift segment; one
-  // candle per bar index along each leg — legs after the first skip their
-  // start vertex bar (GhostBarsSegment.generate: `_segmentIndex ? t.index + 1
-  // : t.index`) and the end vertex bar is always excluded, so a shared vertex
-  // never gets two candles. Amplitude frozen at placement (ATR-like), seed
-  // persisted so the simulation is stable across moves/reloads and resizes
-  // with a drag.
-  // TV line-tool-ghost-feed (module 868823). Segment n spans the bar indices
-  // [min, min + size) with size = |Δindex| (first segment) or |Δindex| − 1;
-  // its drift runs in screen space from the left point's price (e = 0) to
-  // the right point's price (e = size − 1). Each bar (TV `_createBar`,
-  // averageHL = the frozen amplitude): centre offset amp·(1 − 2r)·v, range
-  // amp·(1 + (0.5 − r)·v), open / close random inside the range. Candles:
-  // body up #ACE5DC / down #FAA1A4, border up #089981 / down #F23645, wick
-  // #808080, the whole candle layer at alpha 1 − transparency / 100 (50);
-  // body half-width floor(0.3 · bar spacing) (TV optimalBarWidth). The
-  // drift lines are cold gray #808080 1px.
-  if (d.ghost && coords && d.points.length >= 2) {
-    const amp = d.ghost.amplitude;
+  // Every vertex pair is one leg; each leg gets one candle per bar it spans,
+  // generated in SCREEN space between the two anchors (the reference app's
+  // model), so the candles always run the whole leg and the last one closes
+  // exactly on the next anchor — the leg still being dragged included. The
+  // noise is keyed off a step counter, so nothing has to be stored and the
+  // live placement preview, a reload and a pan all generate the same candles.
+  // Only the amplitude (a drawing's frozen average bar range, price units) is
+  // kept; before the drawing is committed the leg's own move stands in for it.
+  // Candles: body up #ACE5DC / down #FAA1A4, border up #089981 / down
+  // #F23645, wick #808080, the whole candle layer at alpha 1 − transparency /
+  // 100 (50); body half-width floor(0.3 · bar spacing) (TV optimalBarWidth).
+  // The drift lines are cold gray #808080 1px.
+  if (coords && d.points.length >= 2 && pts.length >= 2) {
+    const cs = s.ghostCandle ?? GHOST_CANDLE_DEFAULTS;
+    const amp = d.ghost?.amplitude ?? 0;
     const vt = Math.max(0, Math.min(1, (s.variance ?? 50) / 100));
     const candles: Candle[] = [];
-    let spacing = 8;
-    let anyLeg = false;
+    let spacing = Infinity;
+    // The walk continues from the previous candle's close (the first anchor's
+    // price at the start), so the candles read as one series across the legs.
+    let open = d.points[0].price;
+    // Noise counter: one stream for the whole drawing, independent of the
+    // number of candles drawn before it (nothing is stored per drawing).
+    let step = 1;
     for (let k = 0; k < d.points.length - 1; k++) {
-      const idxA = coords.timeToBarIndex(d.points[k].time);
-      const idxB = coords.timeToBarIndex(d.points[k + 1].time);
-      if (idxA == null || idxB == null || idxA === idxB) continue;
-      anyLeg = true;
-      const leftFirst = pts[k].x <= pts[k + 1].x;
-      const yL = coords.priceToY(leftFirst ? d.points[k].price : d.points[k + 1].price);
-      const yR = coords.priceToY(leftFirst ? d.points[k + 1].price : d.points[k].price);
-      if (yL == null || yR == null) continue;
-      const lo = Math.min(idxA, idxB);
-      const size = Math.abs(idxB - idxA) - (k === 0 ? 0 : 1);
-      const stepY = size > 1 ? (yR - yL) / (size - 1) : 0;
-      for (let e = 0; e < size; e++) {
-        const t = coords.barIndexToTime(lo + e);
-        const x = t == null ? null : coords.timeToX(t);
-        if (x == null) continue;
-        if (e > 0) {
-          const tp = coords.barIndexToTime(lo + e - 1);
-          const xp = tp == null ? null : coords.timeToX(tp);
-          if (xp != null) spacing = Math.abs(x - xp) || spacing;
-        }
-        const level = coords.yToPrice(yL + e * stepY);
-        if (level == null) continue;
-        // One seed per drawing; the per-bar stream mixes the leg and the bar
-        // offset inside the leg.
-        const r = seededRng((d.ghost.seed ^ Math.imul(k, 0x9e3779b9) ^ Math.imul(e, 2654435761)) >>> 0);
-        const centerOff = amp * (1 - 2 * r()) * vt;
-        const range = Math.max(1e-9, amp * (1 + (0.5 - r()) * vt));
-        const low = centerOff - range / 2;
-        const o = low + r() * range;
-        const c2 = low + r() * range;
-        const oy = coords.priceToY(level + o);
-        const hy = coords.priceToY(level + low + range);
-        const ly = coords.priceToY(level + low);
-        const cy = coords.priceToY(level + c2);
-        if (oy == null || hy == null || ly == null || cy == null) continue;
-        candles.push({ x, openY: oy, highY: hy, lowY: ly, closeY: cy, up: c2 >= o });
+      const from = d.points[k];
+      const to = d.points[k + 1];
+      const idxA = coords.timeToBarIndex(from.time);
+      const idxB = coords.timeToBarIndex(to.time);
+      const span = idxA != null && idxB != null ? Math.abs(idxB - idxA) : 1;
+      const steps = Math.min(Math.max(Math.round(span) || 1, 1), GHOST_MAX_STEPS);
+      const dx = pts[k + 1].x - pts[k].x;
+      spacing = Math.min(spacing, Math.abs(dx) / steps);
+      // The wobble scale: the drawing's frozen average bar range, else this
+      // leg's own per-bar move (the reference app's model) — the placement
+      // preview has no frozen amplitude yet.
+      const move = amp > 0 ? amp : Math.abs(to.price - from.price) / steps || Math.abs(from.price) * 0.001 || 1;
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        // The line the leg drifts along; the last candle closes exactly on the
+        // next anchor (t = 1).
+        const target = from.price + (to.price - from.price) * t;
+        const close = i === steps ? target : target + (ghostNoise(step++) - 0.5) * 2 * vt * move * 1.5;
+        const high = Math.max(open, close) + move * 0.5 * vt * ghostNoise(step++);
+        const low = Math.min(open, close) - move * 0.5 * vt * ghostNoise(step++);
+        const oy = coords.priceToY(open);
+        const cy = coords.priceToY(close);
+        const hy = coords.priceToY(high);
+        const ly = coords.priceToY(low);
+        const up = close >= open;
+        open = close;
+        if (oy == null || cy == null || hy == null || ly == null) continue;
+        candles.push({ x: pts[k].x + dx * t, openY: oy, highY: hy, lowY: ly, closeY: cy, up });
       }
     }
-    if (anyLeg) {
-      const half = Math.floor(0.3 * spacing);
-      const cs = s.ghostCandle ?? GHOST_CANDLE_DEFAULTS;
-      const yA = coords.priceToY(d.points[0].price);
-      const yB = coords.priceToY(d.points[0].price + amp);
-      const bandPx = yA != null && yB != null ? Math.abs(yB - yA) : 10;
-      const items: SceneItem[] = [];
-      for (const bar of candles) {
-        if (cs.drawWick) {
-          items.push({ t: "line", a: { x: bar.x, y: bar.highY }, b: { x: bar.x, y: bar.lowY }, stroke: cs.wickColor, strokeWidth: 1 });
-        }
-        items.push({
-          t: "rect", x: Math.round(bar.x) - half - 0.5, y: Math.min(bar.openY, bar.closeY), w: 2 * half + 1, h: Math.max(1, Math.abs(bar.closeY - bar.openY)),
-          fill: bar.up ? cs.upColor : cs.downColor, stroke: cs.drawBorder ? (bar.up ? cs.borderUpColor : cs.borderDownColor) : "none", strokeWidth: 1,
-        });
+    // Body half-width: 0.3 of the bar spacing, clamped so a leg spanning only
+    // a bar or two cannot blow up into one giant candle.
+    const half = Math.min(20, Math.max(1, Math.floor(0.3 * (Number.isFinite(spacing) && spacing > 0 ? spacing : 8))));
+    const yA = coords.priceToY(d.points[0].price);
+    const yB = coords.priceToY(d.points[0].price + amp);
+    const bandPx = yA != null && yB != null ? Math.abs(yB - yA) : 10;
+    const items: SceneItem[] = [];
+    for (const bar of candles) {
+      if (cs.drawWick) {
+        items.push({ t: "line", a: { x: bar.x, y: bar.highY }, b: { x: bar.x, y: bar.lowY }, stroke: cs.wickColor, strokeWidth: 1 });
       }
-      const out: Scene = [
-        { t: "polyline", pts, fill: "none", stroke: "transparent", strokeWidth: Math.max(12, bandPx * 2) },
-        { t: "polyline", pts, fill: "none", stroke: "#808080", strokeWidth: 1, inert: true },
-        { t: "group", inert: true, opacity: 1 - (s.transparency ?? 50) / 100, items },
-      ];
-      if (selected) out.push({ t: "anchors", pts });
-      return out;
+      items.push({
+        t: "rect", x: Math.round(bar.x) - half - 0.5, y: Math.min(bar.openY, bar.closeY), w: 2 * half + 1, h: Math.max(1, Math.abs(bar.closeY - bar.openY)),
+        fill: bar.up ? cs.upColor : cs.downColor, stroke: cs.drawBorder ? (bar.up ? cs.borderUpColor : cs.borderDownColor) : "none", strokeWidth: 1,
+      });
     }
+    const out: Scene = [
+      { t: "polyline", pts, fill: "none", stroke: "transparent", strokeWidth: Math.max(12, bandPx * 2) },
+      { t: "polyline", pts, fill: "none", stroke: "#808080", strokeWidth: 1, inert: true },
+      { t: "group", inert: true, opacity: 1 - (s.transparency ?? 50) / 100, items },
+    ];
+    if (selected) out.push({ t: "anchors", pts });
+    return out;
   }
   const [pa, pb] = pts;
   const left = Math.min(pa.x, pb.x);

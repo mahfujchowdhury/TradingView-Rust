@@ -1260,6 +1260,7 @@
 "Dot": "Point",
 "Dotted": "Pointillé",
 "Double curve": "Double courbe",
+"Curve fan": "Éventail de courbe",
 "Double exponential moving average": "Moyenne mobile exponentielle double",
 "Double-click any edge to reset layout grid": "Double-cliquez sur un bord pour réinitialiser la grille de disposition",
 "Double-click to finish path": "Double-cliquez pour terminer le tracé",

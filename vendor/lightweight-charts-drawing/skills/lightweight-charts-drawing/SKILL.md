@@ -39,7 +39,7 @@ matches the installed version. Read the reference files below before writing cod
   same `Time` format as the series data (UTC seconds, business-day string or object). A time between
   two bars is drawn on the bar that holds it; a time after the last bar is drawn in the future.
 - **Point count is per tool and is not always the click count.** `long-position` is placed with 1
-  click and stores 2 points, `curve` 2 clicks and 3 points, `double-curve` 2 clicks and 4 points.
+  click and stores 2 points, `curve` 2 clicks and 3 points, `double-curve` 3 clicks and 3 points.
   Give `add` exactly the stored count (column "Points" of `references/tools.md`). The types enforce
   it: `points` is a tuple per `kind`.
 - **`style` replaces the defaults, it does not merge.** `add` uses `defaultStyleFor(kind)` only when

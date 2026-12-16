@@ -27,8 +27,7 @@
  * and pure geometry helpers live in kinds/hit-tests.ts and _shared.ts.
  */
 import { createEffect, createSignal, For, on, Show } from "solid-js";
-import { FIB_LEVEL_DEFAULTS, findOverlaySpec } from "lightweight-charts-drawing/core/specs";
-import { fibLevelAt } from "lightweight-charts-drawing/core/scene/fib";
+import { findOverlaySpec } from "lightweight-charts-drawing/core/specs";
 import { isVisibleOnInterval, type DataPoint, type Drawing } from "lightweight-charts-drawing/core/types";
 import type { Pt } from "lightweight-charts-drawing/core/_shared";
 import type { PlaceAtCursorDetail } from "../../data/app-events";
@@ -44,6 +43,7 @@ import { createRegionTools } from "./overlay/region-tools";
 import { createDemonstration } from "./overlay/demonstration";
 import { createFrames } from "./overlay/frames";
 import { createSunk } from "./overlay/sunk";
+import { FIB_LABEL_KINDS } from "./label-anchor";
 import { createPlacement } from "./overlay/placement";
 import { createTextEdit } from "./overlay/text-edit";
 import { createSelection } from "./overlay/selection";
@@ -99,6 +99,8 @@ export function DrawingsOverlay(props: OverlayProps) {
   // Drawing under the pointer (a hovered drawing shows its anchors before any
   // click). Driven by per-<g> pointer enter/leave — no extra hit-test pass.
   const [hoveredId, setHoveredId] = createSignal<string | null>(null);
+  // Pane-local pointer y over the hovered drawing (fib level pill + its gap).
+  const [hotPoint, setHotPoint] = createSignal<{ id: string; y: number } | null>(null);
   /** Hidden flag OR filtered out by the per-interval Visibility matrix. */
   const notShown = (d: Drawing) =>
     !!d.hidden || !isVisibleOnInterval(d.visibility, props.interval);
@@ -123,6 +125,7 @@ export function DrawingsOverlay(props: OverlayProps) {
     get drag() { return drag; },
     get erasing() { return erasing; }, set erasing(v: OverlayCore["erasing"]) { erasing = v; },
     get hoveredId() { return hoveredId; },
+    get hotPoint() { return hotPoint; },
     get intervalHidden() { return intervalHidden; },
     get menu() { return menu; },
     get notShown() { return notShown; },
@@ -131,6 +134,7 @@ export function DrawingsOverlay(props: OverlayProps) {
     get setCursor() { return setCursor; },
     get setDrag() { return setDrag; },
     get setHoveredId() { return setHoveredId; },
+    get setHotPoint() { return setHotPoint; },
     get setMenu() { return setMenu; },
     get setPending() { return setPending; },
     get setShiftDown() { return setShiftDown; },
@@ -155,12 +159,24 @@ export function DrawingsOverlay(props: OverlayProps) {
   // Placement, magnet, preview and crosshair (overlay/placement.tsx).
   const { crosshairElement, finalizeVariableLength, onPlacementClick, placeKey, previewElement, setPlaceKey, startFreehand } = attach(cx, createPlacement(cx));
   // Inline text editor (overlay/text-edit.tsx).
-  const { TextEditor, setTextEdit, textAnchorScreen, textEdit } = attach(cx, createTextEdit(cx));
+  const { TextEditor, setTextEdit, textAnchorScreen, textEdit, commitTextEdit } = attach(cx, createTextEdit(cx));
   // Hit test, selection, drags, eraser, context menu (overlay/selection.ts).
   const { eraseAt, fillPassThrough, hitTopmost, onContextMenu, onMove, onSelectionPointerDown, touchPress } = attach(cx, createSelection(cx));
   // Window-wide keys, paste, nudge, click-outside, place-at-cursor and the
   // held modifiers, on mount (overlay/window-events.ts).
   attach(cx, createWindowEvents(cx));
+
+  // A sunk drawing's line gap follows hover / selection / the fib level under
+  // the pointer (the reference repaints its primitive on refresh). The key is
+  // a string so a pointer move that changes nothing does not repaint.
+  const repaintKey = () => {
+    const hp = hotPoint();
+    const d = hp && props.drawings.find((x) => x.id === hp.id);
+    const fibY = d && FIB_LABEL_KINDS.has(d.kind) ? Math.round(hp!.y) : null;
+    const te = textEdit();
+    return `${hoveredId()}|${(props.selectedIds ?? []).join(",")}|${te?.id ?? ""}|${te?.level ?? ""}|${te?.value ?? ""}|${fibY ?? ""}`;
+  };
+  createEffect(on(repaintKey, () => props.repaint?.(), { defer: true }));
 
   // A tool change hides the line-tool event hint (not dismissed).
   createEffect(on(() => [props.armedTool, cmode()], () => setLineToolHint(null), { defer: true }));
@@ -272,9 +288,11 @@ export function DrawingsOverlay(props: OverlayProps) {
       on:wheel={{ handleEvent: forwardWheel, passive: false }}
       onPointerMove={onMove}
       onPointerDown={(e) => {
-        // While the inline text editor is open, a click outside it should just
-        // commit (via the input's blur) — not start a new placement/selection.
-        if (textEdit()) return;
+        // An open inline text editor takes this press to commit itself (its
+        // input's blur usually already has). Committing here too means a press
+        // can never be swallowed while the editor's state is set: a stuck
+        // `textEdit` would otherwise block every placement and selection.
+        if (textEdit()) { commitTextEdit(); return; }
         // Right click with a tool armed returns to the cursor, Keep drawing on
         // or off, and opens no menu: a path or polyline in progress is
         // finished with its points, any other half-placed drawing or measure
@@ -327,28 +345,13 @@ export function DrawingsOverlay(props: OverlayProps) {
         }
         // Re-edit an existing text annotation (double-click while not placing);
         // any other drawing opens its settings dialog (the two single-clicks
-        // that preceded the dblclick already selected it).
+        // that preceded the dblclick already selected it). A fib level's text
+        // is edited through its on-chart control (the "+ Add text" pill /
+        // the text itself), not here.
         if (!armedSpec()) {
           const sp = eventPoint(svg, e as unknown as PointerEvent);
           const hit = hitTopmost(sp, touchPress());
-          // Fib retracement / trend-based extension: a double-click on a
-          // level line edits that level's text on the chart.
-          const fibLevel = hit && !hit.drawing.locked && (hit.drawing.kind === "fib-retracement" || hit.drawing.kind === "trend-based-fib-extension")
-            ? fibLevelAt(hit.drawing, hit.pts, { x: sp.x, y: sp.y - hit.frame.top }, hit.frame.dims.w, hit.frame.coords)
-            : null;
-          if (hit && fibLevel) {
-            e.preventDefault();
-            const lvls = hit.drawing.style.levels ?? FIB_LEVEL_DEFAULTS;
-            setTextEdit({
-              mode: "edit",
-              id: hit.drawing.id,
-              kind: hit.drawing.kind,
-              points: hit.drawing.points,
-              pos: { x: fibLevel.textX, y: fibLevel.y + hit.frame.top },
-              value: lvls[fibLevel.index]?.text ?? "",
-              level: fibLevel.index,
-            });
-          } else if (hit && findOverlaySpec(hit.drawing.kind)?.textEditable && !hit.drawing.locked) {
+          if (hit && findOverlaySpec(hit.drawing.kind)?.textEditable && !hit.drawing.locked) {
             e.preventDefault();
             setTextEdit({
               mode: "edit",
@@ -357,6 +360,8 @@ export function DrawingsOverlay(props: OverlayProps) {
               points: hit.drawing.points,
               pos: (() => { const a = textAnchorScreen(hit.drawing, hit.pts); return { x: a.x, y: a.y + hit.frame.top }; })(),
               value: hit.drawing.text ?? "",
+              bold: hit.drawing.style.bold,
+              italic: hit.drawing.style.italic,
             });
           } else if (hit) {
             e.preventDefault();

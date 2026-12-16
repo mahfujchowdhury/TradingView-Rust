@@ -19,7 +19,7 @@ import {
 } from "./fib";
 import { sceneGannBox, sceneGannFan, sceneGannSquare, scenePitchfork } from "./gann";
 import {
-  sceneArc, sceneCircle, sceneCurve, sceneCyclicLines, sceneDoubleCurve, sceneEllipse, sceneRectangle, sceneRotatedRectangle, sceneSector, sceneSineLine,
+  sceneArc, sceneCircle, sceneCurve, sceneCurveFan, sceneCyclicLines, sceneDoubleCurve, sceneEllipse, sceneRectangle, sceneRotatedRectangle, sceneSector, sceneSineLine,
   sceneTimeCycles, sceneTriangle,
 } from "./shapes";
 import { sceneLabeledPolyline } from "./patterns";
@@ -151,6 +151,8 @@ function buildScene(d: Drawing, pts: Pt[], c: SceneContext): Scene {
       return sceneCurve(pts, selected, s);
     case "double-curve":
       return sceneDoubleCurve(pts, selected, s);
+    case "curve-fan":
+      return sceneCurveFan(pts, selected, s);
     case "sector":
       return sceneSector(pts, selected, s);
     case "cyclic-lines":

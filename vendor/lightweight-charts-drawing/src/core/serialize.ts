@@ -159,6 +159,23 @@ export function migrateDrawing(d: Drawing): Drawing {
         return { ...d, fmt: 2, points: [pts[0], pts[2], pts[1]] } as Drawing;
       }
       return d;
+    case "double-curve":
+      // 4-point cubic [start, c1, c2, end] → TV's point-symmetric [start, end,
+      // control]. The old curve's point at the control's parameter becomes the
+      // new control so the first lobe follows the old stroke.
+      if (n === 4) {
+        const t = 0.3208, u = 1 - t;
+        const k = [u ** 3, 3 * u * u * t, 3 * u * t * t, t ** 3];
+        const num = (a: unknown, b: unknown, c: unknown, e: unknown): number => {
+          const v = [Number(a), Number(b), Number(c), Number(e)];
+          return v.every(Number.isFinite) ? k.reduce((s, w, i) => s + w * v[i], 0) : NaN;
+        };
+        const time = num(pts[0].time, pts[1].time, pts[2].time, pts[3].time);
+        const price = k.reduce((s, w, i) => s + w * pts[i].price, 0);
+        const control = { time: Number.isFinite(time) ? time : pts[0].time, price };
+        return { ...d, points: [pts[0], pts[3], control] } as Drawing;
+      }
+      return d;
     default:
       return d;
   }

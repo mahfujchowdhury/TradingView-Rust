@@ -10,3 +10,8 @@ const NEVER_ATTACHED: IPanePrimitive<Time> = {};
 export function lightUpdate(chart: IChartApi): void {
   chart.panes()[0]?.detachPrimitive(NEVER_ATTACHED);
 }
+
+/** A light update of every pane (a drawing may live in any pane). */
+export function lightUpdateAll(chart: IChartApi): void {
+  for (const pane of chart.panes()) pane.detachPrimitive(NEVER_ATTACHED);
+}

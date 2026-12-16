@@ -11,7 +11,7 @@ import type { Pt } from "lightweight-charts-drawing/core/_shared";
 import { FREEHAND_SAMPLE_PX, MIN_DISTANCE_BETWEEN_POINTS } from "lightweight-charts-drawing/core/interact/constants";
 import { magnetSnap, projectAll, projectPoint, unproject } from "lightweight-charts-drawing/core/interact/project";
 import { shiftPlacementPoint } from "lightweight-charts-drawing/core/interact/shift";
-import { buildNewDrawing, finishPlacement, SEGMENT_PREVIEW_KINDS, snapGannSquare } from "lightweight-charts-drawing/core/interact/placement";
+import { buildNewDrawing, finishPlacement, ghostFeedAmplitude, SEGMENT_PREVIEW_KINDS, snapGannSquare } from "lightweight-charts-drawing/core/interact/placement";
 import { hintState, lineToolHint, PATH_HINT, POLYLINE_HINT, setLineToolHint } from "../../../data/hints";
 import { eventPoint } from "./helpers";
 import { renderKind } from "./render";
@@ -300,6 +300,30 @@ export function createPlacement(cx: OverlayCx): PlacementApi {
     const dots = placed.map((pt) => (
       <circle cx={pt.x} cy={pt.y} r={3} fill={baseStyle.color} pointer-events="none" />
     ));
+
+    // Ghost feed: the candles are the tool's own output (the reference app's
+    // model), and the tool derives them from its anchors alone — so the draft
+    // renders them live, with the cursor as the trailing anchor, and the
+    // release only freezes the amplitude the preview already used.
+    if (spec.kind === "ghost-feed") {
+      const cur0 = dataAt(cur, f);
+      if (cur0) {
+        const previewDrawing = {
+          id: "__preview__", kind: spec.kind, points: [...p, cur0], style: baseStyle,
+          ghost: { seed: 0, amplitude: ghostFeedAmplitude(p[0], coords) },
+        } as Drawing;
+        const screen = projectAll(coords, previewDrawing.points);
+        if (screen) {
+          return (
+            <g pointer-events="none">
+              {renderKind(previewDrawing, screen, false, w, h, coords)}
+              {dots}
+              {magnetDot}
+            </g>
+          );
+        }
+      }
+    }
 
     // Fixed-arity tool with at least one anchor down + a live cursor: render
     // the REAL shape via its kind renderer so a ray extends, a rectangle

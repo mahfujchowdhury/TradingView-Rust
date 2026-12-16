@@ -232,6 +232,8 @@ export function toolbarGroups(d: Drawing): ToolbarGroups {
     case "curve":
     case "double-curve":
       return groups({ line: color, bg: shapeBackground, width, style: lineStyle });
+    case "curve-fan":
+      return groups({ line: color, width });
     case "abcd-pattern":
     case "three-drives-pattern":
       return groups({ line: color, text: textColor, width });

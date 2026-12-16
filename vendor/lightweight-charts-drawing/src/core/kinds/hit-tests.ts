@@ -999,6 +999,62 @@ export function cubicSamples(pts: Pt[], extendLeft = false, extendRight = false)
   return out;
 }
 
+/* ---- Double curve (TV point-symmetric double curve) ----
+ * Stored points: start, end, control (lies ON the curve in the first lobe).
+ * The curve is two cubic Béziers joined at the midpoint M of start→end; the
+ * second half is the first reflected through M, so the mirror control also
+ * sits on the curve. Constants fitted against TradingView (rms ~2 px). */
+const DC_T = 0.6416;
+const DC_K = 1.161;
+export function doubleCurveControl(a: Pt, e: Pt, c: Pt | undefined): Pt {
+  if (c && Math.hypot(c.x - e.x, c.y - e.y) >= 2) return c;
+  const mx = (a.x + e.x) / 2, my = (a.y + e.y) / 2;
+  const L = Math.hypot(e.x - a.x, e.y - a.y) || 1;
+  const ux = (e.x - a.x) / L, uy = (e.y - a.y) / L;
+  return { x: mx - uy * 0.575 * L - ux * 0.29 * L, y: my + ux * 0.575 * L - uy * 0.29 * L };
+}
+const cubicRun = (p0: Pt, p1: Pt, p2: Pt, p3: Pt, t0: number, t1: number, n: number): Pt[] => {
+  const out: Pt[] = [];
+  for (let i = 0; i <= n; i++) {
+    const t = t0 + ((t1 - t0) * i) / n, u = 1 - t;
+    out.push({
+      x: u ** 3 * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t ** 3 * p3.x,
+      y: u ** 3 * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t ** 3 * p3.y,
+    });
+  }
+  return out;
+};
+export type DoubleCurveGeom = { stroke: Pt[]; base: Pt[]; anchors: Pt[]; control: Pt; mirror: Pt };
+export function doubleCurveGeom(a: Pt, e: Pt, c0: Pt | undefined, extendLeft = false, extendRight = false): DoubleCurveGeom {
+  const c = doubleCurveControl(a, e, c0);
+  const mx = (a.x + e.x) / 2, my = (a.y + e.y) / 2;
+  const M = { x: mx, y: my };
+  const t = DC_T, u = 1 - t, b0 = u ** 3, b1 = 3 * u * u * t, b2 = 3 * u * t * t, b3 = t ** 3;
+  const q1 = { x: a.x + DC_K * (c.x - a.x), y: a.y };
+  const q2 = { x: (c.x - b0 * a.x - b1 * q1.x - b3 * M.x) / b2, y: (c.y - b0 * a.y - b1 * q1.y - b3 * M.y) / b2 };
+  const mir = (p: Pt): Pt => ({ x: 2 * mx - p.x, y: 2 * my - p.y });
+  const q3 = mir(q2), q4 = mir(q1);
+  const half = (t0: number, t1: number): Pt[] => [
+    ...cubicRun(a, q1, q2, M, t0, 1, 48),
+    ...cubicRun(M, q3, q4, e, 0, t1, 48).slice(1), // M is shared
+  ];
+  const base = half(0, 1);
+  const stroke = extendLeft || extendRight ? half(extendLeft ? -3 : 0, extendRight ? 4 : 1) : base;
+  return { stroke, base, anchors: [a, e, c, mir(c)], control: c, mirror: mir(c) };
+}
+
+/** Curve fan (reference `doublecurve`): two cubics start→inflection→end with
+ *  horizontal tangents at all three points. */
+export function curveFanSamples(pts: Pt[]): Pt[] {
+  const a = pts[0], e = pts[1];
+  const c = pts[2] ?? { x: (a.x + e.x) / 2, y: (a.y + e.y) / 2 };
+  const mx1 = (a.x + c.x) / 2, mx2 = (c.x + e.x) / 2;
+  return [
+    ...cubicRun(a, { x: mx1, y: a.y }, { x: mx1, y: c.y }, c, 0, 1, 40),
+    ...cubicRun(c, { x: mx2, y: c.y }, { x: mx2, y: e.y }, e, 0, 1, 40).slice(1),
+  ];
+}
+
 /** Pattern/Elliott family — the filled kinds also register a body hit anywhere
  *  inside the closed polygon. xabcd/cypher fill the two TRIANGLES (X-A-B and
  *  B-C-D, TV Pattern5pointsPaneView), not the closed hull — hit-tested apart. */
@@ -1335,13 +1391,12 @@ function hitTestKindOf(
         cursor,
         tol,
       );
-    case "double-curve":
-      return sampledHit(
-        cubicSamples(pts, !!drawing.style.extendLeft, !!drawing.style.extendRight),
-        pts,
-        cursor,
-        tol,
-      );
+    case "double-curve": {
+      const g = doubleCurveGeom(pts[0], pts[1], pts[2], !!drawing.style.extendLeft, !!drawing.style.extendRight);
+      return sampledHit(g.stroke, g.anchors, cursor, tol);
+    }
+    case "curve-fan":
+      return sampledHit(curveFanSamples(pts), pts.slice(0, 3), cursor, tol);
     case "text": {
       // TV text: the box; with word wrap (selected) the right-middle anchor
       // (index 1) sets the wrap width.

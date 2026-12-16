@@ -309,6 +309,16 @@ function dragged(
       case "rotated-rectangle":
         if (state.start.fmt === 2) return applyRotatedRectDrag(state, cursor, coords, snap);
         break;
+      // TV double curve: anchor 3 is the mirror control; dragging it sets the
+      // stored control through the chord midpoint.
+      case "double-curve": {
+        if (state.mode.handleIndex !== 3) break;
+        const [a0, e0] = state.startScreen;
+        if (!a0 || !e0) return null;
+        const c = unproject(coords, { x: a0.x + e0.x - cursor.x, y: a0.y + e0.y - cursor.y });
+        if (!c) return null;
+        return replaceDrawingPoints(state.start, [state.start.points[0], state.start.points[1], snap(c)]);
+      }
       // TV: the h-line anchor is a vertical resize (price only), the v-line
       // anchor a horizontal resize (time only).
       case "horizontal-line": {

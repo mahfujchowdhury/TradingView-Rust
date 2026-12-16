@@ -66,7 +66,8 @@ carries a `text` field and fires `textEdit`. **Defaults**: the tool's style on t
 | `rotated-rectangle` | 3 clicks | 3 |  | color #4caf50, width 2, fillBackground true, backgroundColor #4caf50, transparency 50 |
 | `curve` | 2 clicks | 3 |  | width 2, fillBackground false, backgroundColor #2962ff, transparency 50 |
 | `arc` | 3 clicks | 3 |  | width 2, color #e91e63, fillBackground true, backgroundColor #e91e63, transparency 80 |
-| `double-curve` | 2 clicks | 4 |  | color #673ab7, width 2, fillBackground false, backgroundColor #673ab7, transparency 80 |
+| `double-curve` | 3 clicks | 3 |  | color #673ab7, width 2, fillBackground false, backgroundColor #673ab7, transparency 80 |
+| `curve-fan` | 3 clicks | 3 |  | color #673ab7, width 2 |
 | `abcd-pattern` | 4 clicks | 4 |  | color #089981, width 2, textColor #ffffff, fontSize 12 |
 | `xabcd-pattern` | 5 clicks | 5 |  | color #2962ff, width 2, textColor #ffffff, backgroundColor #2962ff, fillBackground true, transparency 85, fontSize 12 |
 | `cypher-pattern` | 5 clicks | 5 |  | color #2962ff, width 2, textColor #ffffff, backgroundColor #2962ff, fillBackground true, transparency 85, fontSize 12 |

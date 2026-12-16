@@ -41,6 +41,9 @@ export type OverlayProps = {
   sunk?: ReadonlySet<string>;
   /** The painter of those drawings, for the chart (null on unmount). */
   onPainter?: (paint: SunkPainter | null) => void;
+  /** Repaint the chart's canvases (the sunk drawings' line gap follows the
+   *  hover / selection state, as the reference's primitive does). */
+  repaint?: () => void;
   /** Chart panes the drawings live in (Drawing.owner). Absent = one pane,
    *  the main series, over the whole overlay. */
   panes?: DrawingPane[];
@@ -142,6 +145,8 @@ export interface OverlayCore {
   drag: Accessor<DragState | null>;
   erasing: boolean;
   hoveredId: Accessor<string | null>;
+  /** Pane-local pointer y over the hovered drawing (fib level pill / its canvas gap). */
+  hotPoint: Accessor<{ id: string; y: number } | null>;
   intervalHidden: (d: Drawing) => boolean;
   menu: Accessor<MenuState | null>;
   notShown: (d: Drawing) => boolean;
@@ -150,6 +155,7 @@ export interface OverlayCore {
   setCursor: Setter<Pt | null>;
   setDrag: Setter<DragState | null>;
   setHoveredId: Setter<string | null>;
+  setHotPoint: Setter<{ id: string; y: number } | null>;
   setMenu: Setter<MenuState | null>;
   setPending: Setter<DataPoint[]>;
   setShiftDown: Setter<boolean>;

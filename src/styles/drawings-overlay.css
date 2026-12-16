@@ -29,3 +29,32 @@
 .drawing-font-icon-box {
   overflow: visible;
 }
+
+/* "+ Add text" placeholder on a line tool: takes the pointer though the layer
+ * itself is pass-through, so a click opens its inline editor. */
+.ot-add-text {
+  pointer-events: auto;
+  cursor: text;
+  user-select: none;
+}
+
+/* The borderless inline editor of that label: text only, on the line. */
+.ot-add-text-input {
+  position: absolute;
+  z-index: 6;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--font-family-base);
+  white-space: nowrap;
+  caret-color: currentColor;
+}
+
+.ot-add-text-input::placeholder {
+  color: inherit;
+  opacity: 0.6;
+}

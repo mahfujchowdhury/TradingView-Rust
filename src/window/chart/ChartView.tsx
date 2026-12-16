@@ -17,6 +17,7 @@ import { Show, createEffect, createMemo, createResource, createSignal, onCleanup
 import { createStore } from "solid-js/store";
 import { CrosshairMode, createChartEx, type IChartApi, type MouseEventParams } from "lightweight-charts";
 import { trackPendingRange } from "./pending-range";
+import { lightUpdateAll } from "./light-update";
 import { readChartTokens, readFontFamily } from "./chart-tokens";
 import { chartNumberOptions, localizeLibraryNumbers } from "./price-format";
 import { chartBackgroundAt } from "./selection-markers";
@@ -786,6 +787,7 @@ export function ChartView(props: ChartViewProps) {
           cx.sunkPainter = p;
           cx.scheduleSourceOrder();
         }}
+        repaint={() => { const c = cx.chart; if (c) lightUpdateAll(c); }}
         coordEpoch={coordEpoch()}
         drawings={props.drawings ?? []}
         armedTool={props.armedTool ?? null}

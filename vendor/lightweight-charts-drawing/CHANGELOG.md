@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Ghost feed: the candles are drawn while the drawing is placed (the leg under the pointer included)
+  instead of only once it is committed, and they always run the whole leg and close on the next
+  anchor — including the last leg of a zig-zag. They derive from the anchors (noise keyed off a step
+  counter), so the placement preview, a reload and a pan generate the same candles; only the
+  amplitude stays frozen per drawing (the "Amplitude" input still scales them).
+
+### Changed
+
+- Fib retracement and trend-based fib extension: the default font size is now 16 (was 12), so a
+  level's text and its "+ Add text" control read larger. The fib "Font size" row still changes it.
+
 ## 0.11.2 (01/12/2026)
 
 ### Fixed

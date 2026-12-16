@@ -320,8 +320,8 @@ export type PreviewKind = "none" | "line" | "rect";
 
 export type OverlaySpec = {
   kind: DrawingKind;
-  /** Clicks needed to place the drawing. 1–3 for the geometric kinds; 4 for
-   *  double-curve; 3–7 for the pattern/Elliott polylines. */
+  /** Clicks needed to place the drawing. 1–3 for the geometric kinds; 3–7 for
+   *  the pattern/Elliott polylines. */
   pointCount: number;
   /** Rubber-band shown while placing. 1-point and 3-point kinds use
    *  "none"; trend-line / arrow use "line"; all bbox kinds use "rect". */
@@ -414,7 +414,7 @@ export const OVERLAY_SPECS: Record<DrawingKind, OverlaySpec> = {
   "cyclic-lines": { kind: "cyclic-lines", pointCount: 2, preview: "line", isBbox: false, defaults: { color: "#80ccdb", width: 2 } },
   "sine-line": { kind: "sine-line", pointCount: 2, preview: "line", isBbox: false, defaults: { color: "#159980", width: 2 } },
   "time-cycles": { kind: "time-cycles", pointCount: 2, preview: "line", isBbox: false, defaults: { color: "#159980", width: 2, fillBackground: true, backgroundColor: "#6aa84f", transparency: 50 } },
-  "fib-retracement": { kind: "fib-retracement", pointCount: 2, preview: "line", isBbox: false, hotkey: "Alt + F", defaults: { width: 2, levels: FIB_LEVEL_DEFAULTS, fillBackground: true, transparency: 80 } },
+  "fib-retracement": { kind: "fib-retracement", pointCount: 2, preview: "line", isBbox: false, hotkey: "Alt + F", defaults: { width: 2, levels: FIB_LEVEL_DEFAULTS, fillBackground: true, transparency: 80, labelFontSize: 16 } },
   // TV arrow factory text: #2962FF, 14px, centre / bottom.
   // TV LineToolArrow: the trend line with rightEnd = Arrow.
   arrow: { kind: "arrow", pointCount: 2, preview: "line", isBbox: false, defaults: { width: 2, textColor: BLUE, fontSize: 14, horzLabelsAlign: "center", vertLabelsAlign: "bottom", leftEnd: 0, rightEnd: 1 } },
@@ -440,7 +440,7 @@ export const OVERLAY_SPECS: Record<DrawingKind, OverlaySpec> = {
   // TV label factory: labelTextColor tv-blue-500, 14px, left, bottom.
   "parallel-channel": { kind: "parallel-channel", pointCount: 3, preview: "line", isBbox: false, defaults: { width: 2, levels: PARALLEL_CHANNEL_LEVEL_DEFAULTS, fillBackground: true, transparency: 80, textColor: BLUE, fontSize: 14, horzLabelsAlign: "left", vertLabelsAlign: "bottom" } },
   pitchfork: { kind: "pitchfork", pointCount: 3, preview: "line", isBbox: false, defaults: { color: "#f23645", width: 2, levels: PITCHFORK_LEVEL_DEFAULTS, fillBackground: true, transparency: 80 } },
-  "trend-based-fib-extension": { kind: "trend-based-fib-extension", pointCount: 3, preview: "line", isBbox: false, defaults: { width: 2, levels: FIB_LEVEL_DEFAULTS, fillBackground: true, transparency: 80 } },
+  "trend-based-fib-extension": { kind: "trend-based-fib-extension", pointCount: 3, preview: "line", isBbox: false, defaults: { width: 2, levels: FIB_LEVEL_DEFAULTS, fillBackground: true, transparency: 80, labelFontSize: 16 } },
   // TV label factory: labelTextColor = the line colour, 14px, left, bottom.
   // TV factory: fill in the line colour at 0.2, prices off (12px, line
   // colour), no line ends, no extend.
@@ -456,8 +456,11 @@ export const OVERLAY_SPECS: Record<DrawingKind, OverlaySpec> = {
   // TV model: p0/p1 = chord ends, p2 = bulge; a 60° circular cap scaled to the
   // bulge height, filled to the chord (berry-pink alpha20 factory defaults).
   arc: { kind: "arc", pointCount: 3, preview: "line", isBbox: false, defaults: { width: 2, color: "#e91e63", fillBackground: true, backgroundColor: "#e91e63", transparency: 80 } },
-  // 4-point
-  "double-curve": { kind: "double-curve", pointCount: 2, preview: "line", isBbox: false, defaults: { color: DEEP_PURPLE, width: 2, fillBackground: false, backgroundColor: DEEP_PURPLE, transparency: 80 } },
+  // TV double curve: 3 clicks — start, end, control point on the first lobe.
+  "double-curve": { kind: "double-curve", pointCount: 3, preview: "line", isBbox: false, defaults: { color: DEEP_PURPLE, width: 2, fillBackground: false, backgroundColor: DEEP_PURPLE, transparency: 80 } },
+  // Hand-built double curve: 3 clicks — start, end, inflection; two cubics with
+  // horizontal tangents at all three points (reference `doublecurve`).
+  "curve-fan": { kind: "curve-fan", pointCount: 3, preview: "line", isBbox: false, defaults: { color: DEEP_PURPLE, width: 2 } },
   // N-point pattern / Elliott family (labeled polylines/polygons).
   // TV factories: abcd minty-green + white labels (line-tool-abcd); xabcd/
   // cypher tv-blue line + background @ transparency 85, white labels

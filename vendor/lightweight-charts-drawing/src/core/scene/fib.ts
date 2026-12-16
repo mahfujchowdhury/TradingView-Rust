@@ -65,14 +65,23 @@ export function fibHLevelItems(
   const showP = s.showPrices !== false;
   const text = fibLevelText(lvl.coeff, !!s.fibLevelsAsPercents, price, digits, showC, showP, coords);
   const label = fibLevelLabel({ ...base, text, horz: s.horzLabelsAlign ?? "left", vert: s.vertLabelsAlign ?? "middle" });
-  const lvText = s.showText !== false && lvl.text ? fibLevelLabel({ ...base, text: lvl.text, horz: s.horzTextAlign ?? "center", vert: s.vertTextAlign ?? "middle" }) : null;
+  const lvOpts: Parameters<typeof fibLevelLabel>[0] = { ...base, text: lvl.text ?? "", horz: s.horzTextAlign ?? "center", vert: s.vertTextAlign ?? "middle" };
+  let lvText = s.showText !== false && lvl.text ? fibLevelLabel(lvOpts) : null;
+  // TV: the level's own text sits beside the value label ("0.618  text"), not
+  // over it, when both alignments put them on the same spot.
+  if (label && lvText) {
+    const lr = label.box.left + label.box.width;
+    if (lvText.box.left < lr + 4 && lvText.box.left + lvText.box.width > label.box.left) {
+      lvText = tvTextLayout({ x: lr, y, text: lvOpts.text, fs: lvOpts.fs, vert: lvOpts.vert, horz: "left", offsetX: 4 });
+    }
+  }
   const cut = clipOf(name, [label?.poly ?? null, lvText?.poly]);
   return [
     { t: "hit", a: { x: left, y }, b: { x: right, y }, width: 10 },
     ...cut.items,
     { t: "line", a: { x: left, y }, b: { x: right, y }, stroke: lvl.color, strokeWidth: levelWidth(lvl, s), dash: levelDash(lvl, s), clip: cut.clip },
     ...(label ? [tvTextItems(label, lvl.color)] : []),
-    ...(lvText ? [tvTextItems(lvText, lvl.color)] : []),
+    ...(lvText ? [tvTextItems(lvText, lvl.textColor ?? lvl.color)] : []),
   ];
 }
 

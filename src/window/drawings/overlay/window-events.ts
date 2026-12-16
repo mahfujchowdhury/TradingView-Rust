@@ -147,6 +147,8 @@ export function createWindowEvents(cx: OverlayCx): WindowEventsApi {
       ".dt-color-field-portal", // portalled colour field
       ".drawing-toolbar", // the left drawing toolbar
       ".ot-table-cell-input", // the table cell editor
+      ".ot-add-text-input", // the "+ Add text" line-label editor
+      ".ot-drawing-text-input", // the inline text-annotation editor
       ".ot-dlg-layer", // name / confirm dialogs (template save, delete)
       ".object-tree-panel", // the Object tree (shares the selection)
       ".ot-chart-ctx-menu", // its right-click / More menus

@@ -5,7 +5,7 @@
  */
 import { bboxCorners, dashFor, fillStyle, HIT_TOLERANCE, type Pt } from "../_shared";
 import type { Drawing, DrawingStyle } from "../types";
-import { arcSamples, bezierSamples, cubicSamples, rectEdgeMidpoints, sineSamples } from "../kinds/hit-tests";
+import { arcSamples, bezierSamples, curveFanSamples, doubleCurveGeom, rectEdgeMidpoints, sineSamples } from "../kinds/hit-tests";
 import { rectangleTextLayout } from "../kinds/rectangle-text";
 import { rotatedRectCorners } from "../rotated-rect";
 import type { Scene, SceneItem } from "./types";
@@ -202,20 +202,20 @@ export function sceneCurve(pts: Pt[], selected: boolean, s: DrawingStyle): Scene
 }
 
 export function sceneDoubleCurve(pts: Pt[], selected: boolean, s: DrawingStyle): Scene {
-  // Placement preview hands 2 points (controls derive at commit) — degrade to
-  // a straight chord via controls at the thirds.
-  const full: Pt[] = pts.length >= 4
-    ? pts
-    : [
-        pts[0],
-        { x: pts[0].x + (pts[1].x - pts[0].x) / 3, y: pts[0].y + (pts[1].y - pts[0].y) / 3 },
-        { x: pts[0].x + ((pts[1].x - pts[0].x) * 2) / 3, y: pts[0].y + ((pts[1].y - pts[0].y) * 2) / 3 },
-        pts[1],
-      ];
-  const [a, c1, c2, b] = full;
-  const stroke = cubicSamples(full, !!s.extendLeft, !!s.extendRight);
-  const base = s.extendLeft || s.extendRight ? cubicSamples(full) : stroke;
-  return curveScene(pts, selected, s, stroke, base, [[a, c1], [b, c2]]);
+  // Placement preview may hand 2 points (the control derives at commit) — the
+  // geometry falls back to TV's default bulge while the control is unplaced.
+  const g = doubleCurveGeom(pts[0], pts[1], pts[2], !!s.extendLeft, !!s.extendRight);
+  // Fill closes the UNEXTENDED curve back to its chord (TV fillBackground).
+  return curveScene(g.anchors, selected, s, g.stroke, g.base, []);
+}
+
+/** Hand-built double curve (reference `doublecurve`): two horizontal-tangent
+ *  cubics through start, inflection, end. A plain stroke, no fill or ends. */
+export function sceneCurveFan(pts: Pt[], selected: boolean, s: DrawingStyle): Scene {
+  return [
+    { t: "path", d: pathOf(curveFanSamples(pts)), fill: "none", stroke: s.color, strokeWidth: s.width, dash: dashFor(s), cap: "round" },
+    ...anchorsIf(selected, pts),
+  ];
 }
 
 /** TV sector: radial gradient wedge from p0 with radius |p0 p1|, from the

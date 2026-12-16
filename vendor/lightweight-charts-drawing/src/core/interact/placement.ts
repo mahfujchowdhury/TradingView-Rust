@@ -6,7 +6,7 @@
  */
 import type { Time } from "lightweight-charts";
 import { timeToSec } from "../_shared";
-import type { Coords } from "../coords";
+import type { Coords, OHLC } from "../coords";
 import type { DataPoint, DrawingKind } from "../types";
 import { defaultStyleFor } from "../specs";
 import { barsBetween } from "../kinds/data-series";
@@ -140,6 +140,10 @@ export function buildNewDrawing(
     case "fib-wedge":
     case "pitchfan":
     case "ellipse":
+    case "double-curve":
+    case "curve-fan":
+      // double-curve: 3 clicks (TV) — start, end, control on the first lobe.
+      // curve-fan: 3 clicks — start, end, inflection.
       return { kind, points: [pts[0], pts[1], pts[2]] } as NewDrawing;
     case "curve": {
       // 2 clicks (TV): the control point is auto-derived (midpoint; the
@@ -147,14 +151,6 @@ export function buildNewDrawing(
       // stays draggable as the middle anchor.
       const mid = { time: ((Number(pts[0].time) + Number(pts[1].time)) / 2) as unknown as Time, price: (pts[0].price + pts[1].price) / 2 };
       return { kind, points: [pts[0], mid, pts[1]] } as NewDrawing;
-    }
-    case "double-curve": {
-      // 2 clicks (TV): both cubic controls auto-derived at the thirds; the
-      // placement path offsets them perpendicular in screen space.
-      const t0 = Number(pts[0].time), t1 = Number(pts[1].time);
-      const c1 = { time: (t0 + (t1 - t0) / 3) as unknown as Time, price: pts[0].price + (pts[1].price - pts[0].price) / 3 };
-      const c2 = { time: (t0 + ((t1 - t0) * 2) / 3) as unknown as Time, price: pts[0].price + ((pts[1].price - pts[0].price) * 2) / 3 };
-      return { kind, points: [pts[0], c1, c2, pts[1]] } as NewDrawing;
     }
     case "abcd-pattern":
     case "xabcd-pattern":
@@ -249,21 +245,33 @@ export function enrichBarPattern(
   } as import("../types").NewDrawing;
 }
 
-/** Freeze a fresh ghost-feed's generation params: a random seed + the mean
- *  bar range of the last 14 real bars (the TV `averageHL` ≈ ATR init). */
+/** A fresh ghost feed's candle amplitude: the mean bar range of the loaded
+ *  bars (the TV `averageHL` ≈ ATR init), rounded to whole ticks. Cached per
+ *  bars array: the live placement preview asks for it on every pointer move. */
+const meanRangeCache = new WeakMap<OHLC[], number>();
+export function ghostFeedAmplitude(anchor: DataPoint, coords: Coords): number {
+  // TV `_calculateATR`: mean high − low over all loaded bars, rounded to whole
+  // ticks (averageHL is an integer in ticks).
+  const bars = coords.bars();
+  const pip = coords.pipSize() || 0.01;
+  let mean = meanRangeCache.get(bars);
+  if (mean === undefined) {
+    mean = bars.length > 0 ? bars.reduce((s, b) => s + (b.high - b.low), 0) / bars.length : 0;
+    meanRangeCache.set(bars, mean);
+  }
+  return mean > 0 ? Math.max(1, Math.round(mean / pip)) * pip : Math.abs(anchor.price) * 0.01 || 1;
+}
+
+/** Freeze a fresh ghost-feed's generation params: the amplitude above + a
+ *  random seed (kept with older saves). The candles themselves derive from
+ *  the anchors, so the placement preview already shows what is committed. */
 export function enrichGhostFeed(
   placed: import("../types").NewDrawing,
   coords: Coords,
 ): import("../types").NewDrawing {
-  // TV `_calculateATR`: mean high − low over all loaded bars, rounded to whole
-  // ticks (averageHL is an integer in ticks).
-  const bars = coords.bars();
-  const pip = coords.pipSize();
-  const mean = bars.length > 0 ? bars.reduce((s, b) => s + (b.high - b.low), 0) / bars.length : 0;
-  const amp = mean > 0 ? Math.max(1, Math.round(mean / pip)) * pip : Math.abs(placed.points[0].price) * 0.01 || 1;
   return {
     ...placed,
-    ghost: { seed: Math.floor(Math.random() * 0x7fffffff), amplitude: amp },
+    ghost: { seed: Math.floor(Math.random() * 0x7fffffff), amplitude: ghostFeedAmplitude(placed.points[0], coords) },
   } as import("../types").NewDrawing;
 }
 
@@ -290,12 +298,6 @@ export function enrichCurvePlacement(
     const c = bend(0.5);
     if (!c) return placed;
     return { ...placed, points: [placed.points[0], c, placed.points[2]] } as import("../types").NewDrawing;
-  }
-  if (placed.kind === "double-curve") {
-    const c1 = bend(1 / 3);
-    const c2 = bend(2 / 3);
-    if (!c1 || !c2) return placed;
-    return { ...placed, points: [placed.points[0], c1, c2, placed.points[3]] } as import("../types").NewDrawing;
   }
   return placed;
 }
@@ -355,7 +357,7 @@ export function finishPlacement(
   if ((kind === "long-position" || kind === "short-position") && coords) placed = enrichPositionPlacement(placed, kind, coords, pane.w, pane.h);
   // Curves (TV): the auto-derived control point(s) bow perpendicular to the
   // chord in screen space (0.15 x chord length).
-  if ((kind === "curve" || kind === "double-curve") && coords) placed = enrichCurvePlacement(placed, coords);
+  if (kind === "curve" && coords) placed = enrichCurvePlacement(placed, coords);
   // Gann square (TV addPoint / setLastPoint): a screen square at this zoom.
   if (kind === "gann-square" && coords) placed = snapGannSquare(placed, coords);
   // Copy tools (TV): bar-pattern freezes the covered bars.

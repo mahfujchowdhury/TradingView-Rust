@@ -376,6 +376,10 @@ export type LevelDef = {
   style?: LineStyle;
   /** TV fib level text (levelN.text), shown with `showText`. */
   text?: string;
+  /** Host-only: text colour of the level's text (defaults to the level
+   *  colour). Lets a host draw or cut a "+ Add text" placeholder without
+   *  recolouring the level line or the other levels' text. */
+  textColor?: string;
 };
 
 /** Universal fallback style — the TradingView factory base (its trend-line
@@ -509,8 +513,9 @@ export type DrawingKind =
   | "rotated-rectangle"
   | "curve"
   | "arc"
-  // 4-point
+  // 3-point curves
   | "double-curve"
+  | "curve-fan"
   // N-point pattern / Elliott family (labeled polylines/polygons)
   | "abcd-pattern"
   | "xabcd-pattern"
@@ -698,10 +703,9 @@ type ThreePoint =
   | { kind: "fib-channel"; points: [DataPoint, DataPoint, DataPoint] }
   | { kind: "rotated-rectangle"; points: [DataPoint, DataPoint, DataPoint] }
   | { kind: "curve"; points: [DataPoint, DataPoint, DataPoint] }
-  | { kind: "arc"; points: [DataPoint, DataPoint, DataPoint] };
-
-type FourPoint =
-  | { kind: "double-curve"; points: [DataPoint, DataPoint, DataPoint, DataPoint] };
+  | { kind: "arc"; points: [DataPoint, DataPoint, DataPoint] }
+  | { kind: "double-curve"; points: [DataPoint, DataPoint, DataPoint] }
+  | { kind: "curve-fan"; points: [DataPoint, DataPoint, DataPoint] };
 
 /** Variable-length labeled polyline/polygon — one variant covers the pattern/
  *  Elliott family plus the freehand tools. Fixed patterns enforce their vertex
@@ -713,14 +717,14 @@ type PolyPoint = { kind: PatternKind | FreehandKind; points: DataPoint[] };
  *  leg. Stored 2-point feeds are just 2-vertex polylines — no migration. */
 type GhostFeedPoint = { kind: "ghost-feed"; points: DataPoint[] };
 
-export type Drawing = WithId<OnePoint | TwoPoint | ThreePoint | FourPoint | PolyPoint | GhostFeedPoint>;
+export type Drawing = WithId<OnePoint | TwoPoint | ThreePoint | PolyPoint | GhostFeedPoint>;
 
 /** Payload accepted by App.addDrawing — caller doesn't supply the id. The
  *  optional `text` rides along so text-family placements can carry their
  *  typed content through addDrawing's `...d` spread; `style`, when present,
  *  replaces the kind's default style (position placement freezes its
  *  stop/profit offsets into it). */
-export type NewDrawing = (OnePoint | TwoPoint | ThreePoint | FourPoint | PolyPoint | GhostFeedPoint) & {
+export type NewDrawing = (OnePoint | TwoPoint | ThreePoint | PolyPoint | GhostFeedPoint) & {
   text?: string;
   glyph?: string;
   image?: { name: string; cssWidth: number; cssHeight: number };

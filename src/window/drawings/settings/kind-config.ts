@@ -118,6 +118,7 @@ export const STYLE_ROWS: Record<string, string[]> = {
   arc: ["line:Border", "background"],
   curve: ["line+ends:Line", "extend", "background"],
   "double-curve": ["line+ends:Line", "extend", "background"],
+  "curve-fan": ["lineNoStyle:Line"],
   note: ["noteLabel"],
   "price-note": ["priceNote"],
   pin: ["color:Label"],

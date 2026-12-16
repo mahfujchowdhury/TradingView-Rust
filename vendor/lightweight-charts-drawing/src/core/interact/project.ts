@@ -245,9 +245,9 @@ export function replaceDrawingPoints(d: Drawing, points: DataPoint[]): Drawing {
     case "pitchfan":
     case "ellipse":
     case "arc":
-      return { ...d, points: [points[0], points[1], points[2]] };
     case "double-curve":
-      return { ...d, points: [points[0], points[1], points[2], points[3]] };
+    case "curve-fan":
+      return { ...d, points: [points[0], points[1], points[2]] };
     case "abcd-pattern":
     case "xabcd-pattern":
     case "cypher-pattern":
