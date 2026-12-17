@@ -1,6 +1,7 @@
 /*
- * PineEditorPanel — bottom-docked Pine editor drawer ("Move script to
- * bottom" mode).
+ * PineEditorPanel — the Pine editor in the chart window: the right split-view
+ * panel (like the Screener's) or the bottom-docked drawer under the chart,
+ * chosen from its header's dock button.
  *
  * Vertical layout: resize handle | header | editor body | console (toggle) |
  * status bar. The header's script-name button opens the script menu (copy /
@@ -67,7 +68,8 @@ import { setOpenedScript, setShownScriptName } from "./editor-state";
 import type { DetachMode } from "./detached-editor";
 import { isTauri } from "../shell/window-bridge";
 import { chartsShowingScript } from "../shell/tabs";
-import { setShortcutsOpen } from "../shell/app-dialogs";
+import { setPineEditorPlacement, setShortcutsOpen } from "../shell/app-dialogs";
+import { pineEditorPanel } from "../../data/pine-editor-store";
 import { releaseNotesNew } from "./help-links";
 import { BuiltinScriptDialog } from "./BuiltinScriptDialog";
 import { OpenScriptDialog } from "./OpenScriptDialog";
@@ -130,10 +132,14 @@ type ReadOnlySource = {
 
 export function PineEditorPanel(props: Props) {
   const detached = () => (props.placement ?? "in-place") !== "in-place";
+  /** In the chart window's right split-view panel rather than the bottom drawer. */
+  const rightDock = () => !detached() && pineEditorPanel.placement() === "right";
+  /** Header button label: the other dock the editor can move to. */
+  const otherPlacement = () => (rightDock() ? translate("Bottom panel") : translate("Right panel"));
   const [height, setHeight] = createSignal<number>(loadHeight());
   const [minimizedUnder, setMinimized] = createSignal(kv.getItem(MINIMIZED_KEY) === "1");
-  // Minimized is the drawer's: out of its chart the editor is never minimized.
-  const minimized = () => !detached() && minimizedUnder();
+  // Minimized is the drawer's: out of its chart, or on the right, the editor is never minimized.
+  const minimized = () => !detached() && !rightDock() && minimizedUnder();
   // Maximized fills the chart-pane column; not persisted (restores docked).
   const [maximized, setMaximized] = createSignal(false);
   const [cursor, setCursor] = createSignal<{ line: number; col: number } | null>(null);
@@ -519,7 +525,7 @@ export function PineEditorPanel(props: Props) {
 
   createEffect(() => {
     kv.setItem(HEIGHT_KEY, String(Math.round(height())));
-    kv.setItem(MINIMIZED_KEY, minimizedUnder() ? "1" : "0");
+    kv.setItem(MINIMIZED_KEY, minimized() ? "1" : "0");
     kv.setItem(CONSOLE_KEY, consoleOpen() ? "1" : "0");
   });
 
@@ -545,7 +551,7 @@ export function PineEditorPanel(props: Props) {
   }
 
   const styleHeight = () => {
-    if (maximized() || detached()) return "100%";
+    if (maximized() || detached() || rightDock()) return "100%";
     if (minimized()) return "auto"; // header only
     return `${height()}px`;
   };
@@ -553,11 +559,11 @@ export function PineEditorPanel(props: Props) {
   return (
     <section
       ref={rootRef}
-      class={detached() ? "oak-panel oak-panel--detached" : "oak-panel"}
+      class={detached() ? "oak-panel oak-panel--detached" : rightDock() ? "oak-panel oak-panel--side" : "oak-panel"}
       style={{ height: styleHeight() }}
       aria-label="Pine Editor"
     >
-      <Show when={!minimized() && !maximized() && !detached()}>
+      <Show when={!minimized() && !maximized() && !detached() && !rightDock()}>
         <div
           class="oak-panel__resizer"
           onMouseDown={beginResize}
@@ -688,55 +694,111 @@ export function PineEditorPanel(props: Props) {
             <EditorSettingsDialog onClose={() => setSettingsOpen(false)} />
           </Show>
           <Show when={!detached()}>
-          <Tooltip text={minimized() ? "Restore" : "Minimize"} side="top">
-            <button
-              type="button"
-              class="oak-panel__chrome-btn"
-              aria-label={minimized() ? "Restore" : "Minimize"}
-              onClick={() => {
-                setMaximized(false);
-                setMinimized((m) => !m);
-              }}
-            >
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path
-                  d={minimized() ? "M4 9.5 8 5.5l4 4" : "M4 6.5l4 4 4-4"}
-                  stroke="currentColor"
-                  stroke-width="1.2"
-                />
-              </svg>
-            </button>
-          </Tooltip>
-          <Tooltip text={maximized() ? "Restore" : "Maximize"} side="top">
-            <button
-              type="button"
-              class="oak-panel__chrome-btn"
-              aria-label={maximized() ? "Restore" : "Maximize"}
-              onClick={() => {
-                setMinimized(false);
-                setMaximized((m) => !m);
-              }}
-            >
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <Tooltip text={otherPlacement()} side="top">
+              <button
+                type="button"
+                class="oak-panel__chrome-btn"
+                aria-label={otherPlacement()}
+                onClick={() => setPineEditorPlacement(rightDock() ? "bottom" : "right")}
+              >
                 <Show
-                  when={maximized()}
-                  fallback={<rect x="3.5" y="3.5" width="9" height="9" stroke="currentColor" stroke-width="1.2" />}
+                  when={rightDock()}
+                  fallback={
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <rect x="2" y="3" width="12" height="10" rx="1" stroke="currentColor" stroke-width="1.2" />
+                      <path d="M10 3v10" stroke="currentColor" stroke-width="1.2" />
+                    </svg>
+                  }
                 >
-                  <path d="M5.5 3.5h7v7M3.5 5.5h7v7h-7z" stroke="currentColor" stroke-width="1.2" />
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <rect x="2" y="3" width="12" height="10" rx="1" stroke="currentColor" stroke-width="1.2" />
+                    <path d="M2 10h12" stroke="currentColor" stroke-width="1.2" />
+                  </svg>
                 </Show>
-              </svg>
-            </button>
-          </Tooltip>
-          <Tooltip text={translateAs("Close", "action")} side="top">
-            <button
-              type="button"
-              class="oak-panel__chrome-btn"
-              aria-label="Close"
-              onClick={props.onClose}
+              </button>
+            </Tooltip>
+            <Show
+              when={rightDock()}
+              fallback={
+                <>
+                  <Tooltip text={minimized() ? "Restore" : "Minimize"} side="top">
+                    <button
+                      type="button"
+                      class="oak-panel__chrome-btn"
+                      aria-label={minimized() ? "Restore" : "Minimize"}
+                      onClick={() => {
+                        setMaximized(false);
+                        setMinimized((m) => !m);
+                      }}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path
+                          d={minimized() ? "M4 9.5 8 5.5l4 4" : "M4 6.5l4 4 4-4"}
+                          stroke="currentColor"
+                          stroke-width="1.2"
+                        />
+                      </svg>
+                    </button>
+                  </Tooltip>
+                  <Tooltip text={maximized() ? "Restore" : "Maximize"} side="top">
+                    <button
+                      type="button"
+                      class="oak-panel__chrome-btn"
+                      aria-label={maximized() ? "Restore" : "Maximize"}
+                      onClick={() => {
+                        setMinimized(false);
+                        setMaximized((m) => !m);
+                      }}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <Show
+                          when={maximized()}
+                          fallback={<rect x="3.5" y="3.5" width="9" height="9" stroke="currentColor" stroke-width="1.2" />}
+                        >
+                          <path d="M5.5 3.5h7v7M3.5 5.5h7v7h-7z" stroke="currentColor" stroke-width="1.2" />
+                        </Show>
+                      </svg>
+                    </button>
+                  </Tooltip>
+                </>
+              }
             >
-              <Icon name="tab-close" size={16} />
-            </button>
-          </Tooltip>
+              <Tooltip text={translate("Collapse panel")} side="top">
+                <button
+                  type="button"
+                  class="oak-panel__chrome-btn"
+                  aria-label="Collapse panel"
+                  onClick={() => pineEditorPanel.collapse()}
+                >
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M4 6.5l4 4 4-4" stroke="currentColor" stroke-width="1.2" />
+                  </svg>
+                </button>
+              </Tooltip>
+              <Tooltip
+                text={pineEditorPanel.fullscreen() ? translate("Restore panel") : translate("Fullscreen mode")}
+                side="top"
+              >
+                <button
+                  type="button"
+                  class="oak-panel__chrome-btn"
+                  aria-label={pineEditorPanel.fullscreen() ? "Restore panel" : "Fullscreen mode"}
+                  onClick={() => pineEditorPanel.setFullscreen(!pineEditorPanel.fullscreen())}
+                >
+                  <Icon name={pineEditorPanel.fullscreen() ? "scr-panel-restore" : "scr-panel-fullscreen"} size={18} />
+                </button>
+              </Tooltip>
+            </Show>
+            <Tooltip text={translateAs("Close", "action")} side="top">
+              <button
+                type="button"
+                class="oak-panel__chrome-btn"
+                aria-label="Close"
+                onClick={props.onClose}
+              >
+                <Icon name="tab-close" size={16} />
+              </button>
+            </Tooltip>
           </Show>
         </div>
       </header>

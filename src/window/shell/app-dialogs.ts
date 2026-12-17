@@ -3,7 +3,7 @@
  * dropdown, the symbol search (plain, seeded by a typed key, compare mode),
  * the Change interval / Indicators / Chart settings / App settings / alert
  * dialogs, the indicator template name dialog, the right rail's page and the
- * Pine editor drawer. Module-level signals (one App per window), so the shell,
+ * Pine editor panel. Module-level signals (one App per window), so the shell,
  * its keyboard shortcuts and its window-event handlers open them the same way.
  */
 import type { ChildStudyParent } from "../../data/app-events";
@@ -14,6 +14,7 @@ import { screenerPanel } from "../../data/screener-store";
 import { macroMapsPanel } from "../../data/macro-maps-store";
 import { yieldCurvesPanel } from "../../data/yield-curves-store";
 import { marketCalendarPanel } from "../../data/market-calendar-store";
+import { pineEditorPanel, type PineEditorPlacement } from "../../data/pine-editor-store";
 import { tradeJournal } from "../../data/trade-journal";
 import type { AppSettingsTabId } from "../header/AppSettingsDialog";
 import type { TabPanels } from "./tabs";
@@ -122,16 +123,32 @@ export function openFirstStartOnboarding(): void {
 // ── Panels ───────────────────────────────────────────────────────────────
 const [activeRailTab, setActiveRailTab] = createSignal<string | null>("base");
 export { activeRailTab, setActiveRailTab };
-// Pine editor drawer (bottom of the chart pane). The right-rail script
-// button toggles it — it never becomes the active rail tab (the button
-// opens the drawer rather than a rail panel).
-const [pineEditorOpen, setPineEditorOpenRaw] = createSignal(kv.getItem("ot:pine-editor:panelOpen") === "1");
-export { pineEditorOpen };
+// Pine editor panel (right split view or bottom drawer). The right-rail script
+// button toggles it — it never becomes the active rail tab (the button opens
+// the editor panel rather than a rail page).
+export const pineEditorOpen = pineEditorPanel.open;
 export const setPineEditorOpen = (open: boolean): void => {
-  setPineEditorOpenRaw(open);
-  kv.setItem("ot:pine-editor:panelOpen", open ? "1" : "0");
+  if (open && pineEditorPanel.placement() === "right") closeOtherRightPanels("pine");
+  pineEditorPanel.setOpen(open);
 };
-/** A right-rail button: a page of the rail, or a toggle of the Pine editor drawer / the screener split view / the trade journal tab. */
+export const setPineEditorPlacement = (p: PineEditorPlacement): void => {
+  if (p === "right" && pineEditorPanel.open()) closeOtherRightPanels("pine");
+  pineEditorPanel.setPlacement(p);
+};
+
+// The large right panels (Screener, Macro Maps, Yield Curves, Calendar, and
+// the Pine editor on the right): one is open at a time; opening one closes the
+// others. The Pine editor in its bottom drawer sits under the chart instead.
+type LargeRightPanel = "screener" | "macro" | "yield" | "calendar" | "pine";
+function closeOtherRightPanels(except: LargeRightPanel): void {
+  if (except !== "screener") screenerPanel.setOpen(false);
+  if (except !== "macro") macroMapsPanel.setOpen(false);
+  if (except !== "yield") yieldCurvesPanel.setOpen(false);
+  if (except !== "calendar") marketCalendarPanel.setOpen(false);
+  if (except !== "pine" && pineEditorPanel.placement() === "right") pineEditorPanel.setOpen(false);
+}
+
+/** A right-rail button: a page of the rail, or a toggle of the Pine editor / the screener split view / the trade journal tab. */
 export const onRailTabSelect = (id: string | null): void => {
   if (id === "pine-dialog-button") {
     setPineEditorOpen(!pineEditorOpen());
@@ -141,41 +158,23 @@ export const onRailTabSelect = (id: string | null): void => {
     tradeJournal.setOpen(!tradeJournal.open());
     return;
   }
-  // The large right panels (Screener, Macro Maps, Yield Curves, Calendar): one
-  // is open at a time; opening one closes the others.
   if (id === "screener-dialog-button") {
-    if (!screenerPanel.open()) {
-      macroMapsPanel.setOpen(false);
-      yieldCurvesPanel.setOpen(false);
-      marketCalendarPanel.setOpen(false);
-    }
+    if (!screenerPanel.open()) closeOtherRightPanels("screener");
     screenerPanel.toggle();
     return;
   }
   if (id === "macro-maps-builder-dialog-button") {
-    if (!macroMapsPanel.open()) {
-      screenerPanel.setOpen(false);
-      yieldCurvesPanel.setOpen(false);
-      marketCalendarPanel.setOpen(false);
-    }
+    if (!macroMapsPanel.open()) closeOtherRightPanels("macro");
     macroMapsPanel.toggle();
     return;
   }
   if (id === "yield-curves-button") {
-    if (!yieldCurvesPanel.open()) {
-      screenerPanel.setOpen(false);
-      macroMapsPanel.setOpen(false);
-      marketCalendarPanel.setOpen(false);
-    }
+    if (!yieldCurvesPanel.open()) closeOtherRightPanels("yield");
     yieldCurvesPanel.toggle();
     return;
   }
   if (id === "calendar-dialog-button") {
-    if (!marketCalendarPanel.open()) {
-      screenerPanel.setOpen(false);
-      macroMapsPanel.setOpen(false);
-      yieldCurvesPanel.setOpen(false);
-    }
+    if (!marketCalendarPanel.open()) closeOtherRightPanels("calendar");
     marketCalendarPanel.toggle();
     return;
   }

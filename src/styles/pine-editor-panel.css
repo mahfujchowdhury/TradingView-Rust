@@ -1,7 +1,7 @@
 /*
- * .oak-panel — the bottom-docked Pine editor drawer inside the chart-pane
- * column (chart canvas | this | BottomBar). Panel/status backgrounds follow
- * the app theme tokens rather than a hardcoded #000 so light theme works.
+ * .oak-panel — the Pine editor in the chart pane column (bottom drawer, below
+ * the chart canvas) or in the right split-view panel. Panel/status backgrounds
+ * follow the app theme tokens rather than a hardcoded #000 so light theme works.
  */
 .oak-panel {
   position: relative;
@@ -484,6 +484,14 @@ html.theme-light .oak-panel__readonly-close:active::before { background: var(--c
 .oak-open-dlg__empty {
   padding: 20px 32px;
   color: var(--color-text-secondary);
+}
+
+/* In the chart window's right split view (the Screener's, Macro Maps'): fills the panel beside the resizer. */
+.oak-panel--side {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border-top: none;
 }
 
 /* Out of its chart (#325): the editor fills its tab or window. */

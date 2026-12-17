@@ -48,6 +48,7 @@ import { currentWindowLabel, initWindowStorageCleanup, isTauri, openScreenerWind
 import { RightRail } from "./window/right-rail/RightRail";
 import { BottomBar } from "./window/bottom-bar/BottomBar";
 import { PineEditorPanel } from "./window/pine-editor/PineEditorPanel";
+import { PineEditorSidePanel } from "./window/pine-editor/PineEditorSidePanel";
 import { createEditorPlacements } from "./window/pine-editor/editor-placements";
 import { StrategyTesterPanel } from "./window/strategy-tester/StrategyTesterPanel";
 import { intervalSeconds } from "./window/strategy-tester/equity-data";
@@ -60,6 +61,7 @@ import { screenerPanel, type ScreenerPlacement } from "./data/screener-store";
 import { macroMapsPanel } from "./data/macro-maps-store";
 import { yieldCurvesPanel } from "./data/yield-curves-store";
 import { marketCalendarPanel } from "./data/market-calendar-store";
+import { pineEditorPanel } from "./data/pine-editor-store";
 import { SCREENER_PLACE_EVENT } from "./window/screener/ScreenerPanel";
 import { SCREENER_PICK_EVENT } from "./window/screener/ScreenerWindow";
 import { listen } from "@tauri-apps/api/event";
@@ -959,7 +961,7 @@ function App() {
           "min-height": 0,
           "min-width": 0,
           overflow: "hidden",
-          display: (screenerPanel.open() && screenerPanel.placement() === "right" && screenerPanel.fullscreen()) || (macroMapsPanel.open() && macroMapsPanel.fullscreen()) || (yieldCurvesPanel.open() && yieldCurvesPanel.fullscreen()) || (marketCalendarPanel.open() && marketCalendarPanel.fullscreen()) ? "none" : undefined,
+          display: (screenerPanel.open() && screenerPanel.placement() === "right" && screenerPanel.fullscreen()) || (macroMapsPanel.open() && macroMapsPanel.fullscreen()) || (yieldCurvesPanel.open() && yieldCurvesPanel.fullscreen()) || (marketCalendarPanel.open() && marketCalendarPanel.fullscreen()) || (pineEditorOpen() && pineEditorPanel.placement() === "right" && pineEditorPanel.fullscreen()) ? "none" : undefined,
         }}
       >
       <Show when={!embed?.hideTopToolbar}>
@@ -1134,7 +1136,7 @@ function App() {
               )}
             </For>
           </div>
-          <Show when={pineEditorOpen()}>
+          <Show when={pineEditorOpen() && pineEditorPanel.placement() === "bottom"}>
             <PineEditorPanel
               theme={theme()}
               indicators={indicators()}
@@ -1234,13 +1236,15 @@ function App() {
             (id === "macro-maps-builder-dialog-button" && macroMapsPanel.open()) ||
             (id === "yield-curves-button" && yieldCurvesPanel.open()) ||
             (id === "calendar-dialog-button" && marketCalendarPanel.open()) ||
+            (id === "pine-dialog-button" && pineEditorOpen()) ||
             (id === "trade-journal-button" && tradeJournal.open())
           }
           collapsedTab={(id) =>
             (id === "screener-dialog-button" && screenerPanel.collapsed()) ||
             (id === "macro-maps-builder-dialog-button" && macroMapsPanel.collapsed()) ||
             (id === "yield-curves-button" && yieldCurvesPanel.collapsed()) ||
-            (id === "calendar-dialog-button" && marketCalendarPanel.collapsed())
+            (id === "calendar-dialog-button" && marketCalendarPanel.collapsed()) ||
+            (id === "pine-dialog-button" && pineEditorPanel.collapsed())
           }
           onOpenAlertSettings={() => setAppSettingsTab("alerts")}
         />
@@ -1258,6 +1262,15 @@ function App() {
       </Show>
       <Show when={marketCalendarPanel.open()}>
         <MarketCalendarPanel onSymbolSelect={onSymbolPicked} />
+      </Show>
+      <Show when={pineEditorOpen() && pineEditorPanel.placement() === "right"}>
+        <PineEditorSidePanel
+          theme={theme()}
+          indicators={indicators()}
+          onToggleIndicator={toggleScriptOnChart}
+          onAddIndicator={addIndicator}
+          onOpenEditor={(where) => where !== "in-place" && editorPlacements.openOut(where)}
+        />
       </Show>
       </div>
       <Show when={openMenu() && currentMenuDef() && anchorRect()}>
