@@ -8,12 +8,15 @@ import { createRoot, createSignal } from "solid-js";
 import * as kv from "./kv";
 
 export type PineEditorPlacement = "right" | "bottom";
+/** The right split view, or an overlay floating over the chart (the other right panels' two modes). */
+export type PineEditorMode = "split" | "overlay";
 export const PINE_EDITOR_MIN_WIDTH = 420;
 export const PINE_EDITOR_DEFAULT_WIDTH = 620;
 
 const OPEN_KEY = "ot:pine-editor:panelOpen";
 const PLACEMENT_KEY = "ot:pine-editor:placement";
 const WIDTH_KEY = "ot:pine-editor:width";
+const MODE_KEY = "ot:pine-editor:mode";
 
 const panel = createRoot(() => {
   const [open, setOpenRaw] = createSignal(kv.getItem(OPEN_KEY) === "1");
@@ -21,8 +24,10 @@ const panel = createRoot(() => {
   const [width, setWidthRaw] = createSignal(Number.isFinite(w) && w >= PINE_EDITOR_MIN_WIDTH ? w : PINE_EDITOR_DEFAULT_WIDTH);
   const [placement, setPlacementRaw] = createSignal<PineEditorPlacement>(kv.getItem(PLACEMENT_KEY) === "bottom" ? "bottom" : "right");
   const [fullscreen, setFullscreen] = createSignal(false);
+  // The overlay shares the split view's width (shortcut: one width, separate overlay sizes if it ever matters).
+  const [mode, setModeRaw] = createSignal<PineEditorMode>(kv.getItem(MODE_KEY) === "overlay" ? "overlay" : "split");
   const [collapsed, setCollapsed] = createSignal(false);
-  return { open, setOpenRaw, width, setWidthRaw, placement, setPlacementRaw, fullscreen, setFullscreen, collapsed, setCollapsed };
+  return { open, setOpenRaw, width, setWidthRaw, placement, setPlacementRaw, fullscreen, setFullscreen, mode, setModeRaw, collapsed, setCollapsed };
 });
 
 export const pineEditorPanel = {
@@ -30,6 +35,12 @@ export const pineEditorPanel = {
   width: panel.width,
   placement: panel.placement,
   fullscreen: panel.fullscreen,
+  mode: panel.mode,
+  setMode(m: PineEditorMode): void {
+    panel.setModeRaw(m);
+    panel.setFullscreen(false);
+    kv.setItem(MODE_KEY, m);
+  },
   collapsed: panel.collapsed,
   setOpen(v: boolean): void {
     panel.setOpenRaw(v);

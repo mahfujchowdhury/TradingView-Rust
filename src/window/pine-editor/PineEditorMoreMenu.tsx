@@ -15,8 +15,8 @@ import { HELP_SECTIONS, RELEASE_NOTES_URL, openHelpLink, releaseNotesNew, releas
 export type OpenEditorItem = "in-place" | DetachMode;
 
 const OPEN_EDITOR_ITEMS: Record<OpenEditorItem, { label: string; icon: string; qa: string }> = {
-  window: { label: "New window", icon: "oak-open-window", qa: "detach-window" },
-  tab: { label: "New tab", icon: "oak-open-tab", qa: "detach-tab" },
+  window: { label: "New window", icon: "pm-window", qa: "detach-window" },
+  tab: { label: "New tab", icon: "pm-tab", qa: "detach-tab" },
   "in-place": { label: "In-place", icon: "oak-open-in-place", qa: "detach-inplace" },
 };
 
@@ -67,16 +67,20 @@ export function PineEditorMoreMenu(props: Props) {
         props.onClose();
       }}
     >
-      <span class="ot-menu-item__icon" aria-hidden="true">
-        <Show when={icon}>{(name) => <Icon name={name()} size={28} />}</Show>
-      </span>
+      <Show when={icon}>
+        {(name) => (
+          <span class="ot-menu-item__icon" aria-hidden="true">
+            <Icon name={name()} size={24} />
+          </span>
+        )}
+      </Show>
       <span class="ot-menu-item__label">{label}</span>
     </button>
   );
   return (
     <Portal>
       <div ref={popover} class="ot-popover oak-more-menu" role="menu" aria-label="More">
-        {item("Editor settings…", props.onEditorSettings)}
+        {item("Editor settings…", props.onEditorSettings, "pm-editor-settings")}
         <Show when={props.openEditor.length > 0}>
           <div class="ot-popover__divider" />
           <div class="oak-script-menu__section">Open editor</div>
@@ -101,15 +105,11 @@ export function PineEditorMoreMenu(props: Props) {
             props.onClose();
           }}
         >
-          <span class="ot-menu-item__icon" aria-hidden="true" />
           <span class="ot-menu-item__label">
             Release notes
             <Show when={releaseNotesNew()}>
               <span class="oak-more-menu__new-dot" aria-hidden="true" />
             </Show>
-          </span>
-          <span class="oak-more-menu__trail" aria-hidden="true">
-            <Icon name="oak-external-link" size={18} />
           </span>
         </button>
         <button
@@ -124,7 +124,6 @@ export function PineEditorMoreMenu(props: Props) {
           onMouseLeave={() => hideHelpSoon()}
           onClick={(e) => showHelp(e.currentTarget)}
         >
-          <span class="ot-menu-item__icon" aria-hidden="true" />
           <span class="ot-menu-item__label">Help</span>
           <span class="oak-more-menu__chevron" aria-hidden="true">›</span>
         </button>

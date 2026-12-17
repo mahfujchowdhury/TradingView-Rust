@@ -134,6 +134,8 @@ export function PineEditorPanel(props: Props) {
   const detached = () => (props.placement ?? "in-place") !== "in-place";
   /** In the chart window's right split-view panel rather than the bottom drawer. */
   const rightDock = () => !detached() && pineEditorPanel.placement() === "right";
+  /** The right panel floats over the chart (split ↔ overlay, the other right panels' first header button). */
+  const overlay = () => pineEditorPanel.mode() === "overlay";
   /** Header button label: the other dock the editor can move to. */
   const otherPlacement = () => (rightDock() ? translate("Bottom panel") : translate("Right panel"));
   const [height, setHeight] = createSignal<number>(loadHeight());
@@ -162,7 +164,7 @@ export function PineEditorPanel(props: Props) {
   const [moreOpen, setMoreOpen] = createSignal(false);
   const [settingsOpen, setSettingsOpen] = createSignal(false);
   let moreBtn!: HTMLButtonElement;
-  let editorApi: ({ commandPalette: () => void } & PineDiagnosticsBridge) | undefined;
+  let editorApi: ({ commandPalette: () => void; save: () => void } & PineDiagnosticsBridge) | undefined;
   /** The last compile's diagnostics per Pine script, replayed if the editor was not ready yet. */
   const pineCompiled = new Map<string, { diagnostics: readonly PineCompileDiagnostic[]; source: string }>();
   let importInputRef: HTMLInputElement | undefined;
@@ -556,6 +558,97 @@ export function PineEditorPanel(props: Props) {
     return `${height()}px`;
   };
 
+  // ── Shared controls (the bottom drawer's header, the right panel's toolbar) ─
+  /** Script name: the rename field, or the button opening the script menu. */
+  const nameControl = (iconSize = 18, chevron = 12) => (
+    <Show
+      when={!renaming()}
+      fallback={
+        <input
+          class="oak-panel__rename-input"
+          value={currentScript().name}
+          ref={(el) => setTimeout(() => { el.focus(); el.select(); })}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commitRename((e.currentTarget as HTMLInputElement).value);
+            else if (e.key === "Escape") setRenaming(false);
+          }}
+          onBlur={(e) => commitRename((e.currentTarget as HTMLInputElement).value)}
+        />
+      }
+    >
+      <button
+        ref={nameBtn}
+        type="button"
+        class="oak-panel__name-btn"
+        aria-haspopup="menu"
+        aria-expanded={menuOpen()}
+        onClick={() => setMenuOpen((o) => !o)}
+      >
+        <span class="oak-panel__logo">
+          <Icon name="oak-script-wave" size={iconSize} />
+        </span>
+        <span class="oak-panel__title">{shownName()}</span>
+        <svg width={chevron} height={chevron} viewBox="0 0 12 12" fill="none" aria-hidden="true">
+          <path d="M2.5 7.5 6 4l3.5 3.5" stroke="currentColor" stroke-width="1.2" />
+        </svg>
+      </button>
+    </Show>
+  );
+
+  const onChartLabel = () => (!builtin() && onChart() ? "Remove from chart" : "Add to chart");
+
+  /** "Add to chart": the drawer's compact text button, or (right panel) the reference's bordered button with a play icon. */
+  const addToChartButton = (large = false) => (
+    <button
+      type="button"
+      class={large ? "scr-light-btn scr-light-btn--secondary" : "oak-panel__action-btn"}
+      disabled={!canAddToChart() && !removeFromChart()}
+      title={canAddToChart() || removeFromChart() ? undefined : "JavaScript scripts cannot run. Rewrite it in Pine Script v6."}
+      onClick={toggleOnChart}
+    >
+      <Show when={large && onChartLabel() === "Add to chart"}>
+        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+          <path
+            fill="currentColor"
+            fill-rule="evenodd"
+            d="m10.82 6.82 8.16 6.8a.5.5 0 0 1 0 .76l-8.16 6.8a.5.5 0 0 1-.82-.38V7.2c0-.42.5-.65.82-.38m8.8 6.03c.72.6.72 1.7 0 2.3l-8.16 6.8A1.5 1.5 0 0 1 9 20.8V7.2a1.5 1.5 0 0 1 2.46-1.15z"
+          />
+        </svg>
+      </Show>
+      <span class={large ? "scr-light-btn-text" : undefined}>{onChartLabel()}</span>
+    </button>
+  );
+
+  const moreButton = (large = false) => (
+    <Tooltip text="More" side="top">
+      <button
+        ref={moreBtn}
+        type="button"
+        class={large ? "scr-light-btn scr-light-btn--secondary is-icon-only oak-panel__more-btn" : "oak-panel__chrome-btn oak-panel__more-btn"}
+        aria-label="More"
+        aria-haspopup="menu"
+        aria-expanded={moreOpen()}
+        onClick={() => setMoreOpen((o) => !o)}
+      >
+        <Icon name="dt-more" size={large ? 24 : 22} />
+        {/* The release notes of this engine version are not read yet. */}
+        <Show when={releaseNotesNew()}>
+          <span class="oak-panel__more-dot" aria-hidden="true" />
+        </Show>
+      </button>
+    </Tooltip>
+  );
+
+  /** The reference's Save: flushes the editor's autosave now (the source is already persisted on a short delay). */
+  const saveButton = () => (
+    <Tooltip text="Save script" side="top">
+      <button type="button" class="scr-light-btn oak-panel__save-btn" onClick={() => editorApi?.save()}>
+        <Icon name="scr-save" size={24} />
+        <span class="scr-light-btn-text">Save</span>
+      </button>
+    </Tooltip>
+  );
+
   return (
     <section
       ref={rootRef}
@@ -572,236 +665,201 @@ export function PineEditorPanel(props: Props) {
           title="Resize"
         />
       </Show>
-      <header class="oak-panel__header">
-        <div class="oak-panel__header-left">
-          <Show
-            when={!renaming()}
-            fallback={
-              <input
-                class="oak-panel__rename-input"
-                value={currentScript().name}
-                ref={(el) => setTimeout(() => { el.focus(); el.select(); })}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") commitRename((e.currentTarget as HTMLInputElement).value);
-                  else if (e.key === "Escape") setRenaming(false);
-                }}
-                onBlur={(e) => commitRename((e.currentTarget as HTMLInputElement).value)}
-              />
-            }
-          >
-            <button
-              ref={nameBtn}
-              type="button"
-              class="oak-panel__name-btn"
-              aria-haspopup="menu"
-              aria-expanded={menuOpen()}
-              onClick={() => setMenuOpen((o) => !o)}
-            >
-              <span class="oak-panel__logo">
-                <Icon name="oak-editor-logo" size={18} />
-              </span>
-              <span class="oak-panel__title">{shownName()}</span>
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                <path d="M2.5 7.5 6 4l3.5 3.5" stroke="currentColor" stroke-width="1.2" />
-              </svg>
-            </button>
-          </Show>
-          <Show when={menuOpen()}>
-            <PineEditorMenu
-              anchor={nameBtn}
-              scriptsList={scripts.recentScripts((id) => {
-                const t = builtinTypeOf(id);
-                return t ? builtinName(t) : pluginScript(id)?.name;
-              })}
-              currentId={shownId()}
-              readOnly={builtin() !== null}
-              onSelect={openScript}
-              onCopy={copyScript}
-              onShare={COMMUNITY_ENABLED ? shareScript : undefined}
-              onRename={() => setRenaming(true)}
-              onCreateNew={createNewScript}
-              onBuiltin={() => setBuiltinDialog(true)}
-              onOpen={() => setOpenDialog(true)}
-              onExport={exportScript}
-              onImport={() => importInputRef?.click()}
-              onDelete={deleteScript}
-              onClose={() => setMenuOpen(false)}
-            />
-          </Show>
-          <input
-            ref={importInputRef}
-            type="file"
-            accept=".pine,.txt,.js,.mjs,.ts,text/plain,text/javascript"
-            style={{ display: "none" }}
-            onChange={(e) => {
-              const file = (e.currentTarget as HTMLInputElement).files?.[0];
-              if (file) importScript(file);
-              (e.currentTarget as HTMLInputElement).value = "";
-            }}
-          />
-        </div>
-        <div class="oak-panel__header-right">
-          <button
-            type="button"
-            class="oak-panel__action-btn"
-            disabled={!canAddToChart() && !removeFromChart()}
-            title={canAddToChart() || removeFromChart() ? undefined : "JavaScript scripts cannot run. Rewrite it in Pine Script v6."}
-            onClick={toggleOnChart}
-          >
-            {!builtin() && onChart() ? "Remove from chart" : "Add to chart"}
-          </button>
-          <Tooltip text="More" side="top">
-            <button
-              ref={moreBtn}
-              type="button"
-              class="oak-panel__chrome-btn oak-panel__more-btn"
-              aria-label="More"
-              aria-haspopup="menu"
-              aria-expanded={moreOpen()}
-              onClick={() => setMoreOpen((o) => !o)}
-            >
-              <Icon name="dt-more" size={22} />
-              {/* The release notes of this engine version are not read yet. */}
-              <Show when={releaseNotesNew()}>
-                <span class="oak-panel__more-dot" aria-hidden="true" />
-              </Show>
-            </button>
-          </Tooltip>
-          <Show when={moreOpen()}>
-            <PineEditorMoreMenu
-              anchor={moreBtn}
-              openEditor={
-                !props.onOpenEditor
-                  ? []
-                  : detached()
-                    ? ["in-place"]
-                    : isTauri()
-                      ? ["window", "tab"]
-                      : ["tab"]
-              }
-              onOpenEditor={(where) => props.onOpenEditor?.(where)}
-              onEditorSettings={() => setSettingsOpen(true)}
-              onLogs={() => (props.onLogs ? props.onLogs(currentScript().id) : openScriptLogs({ scriptId: currentScript().id }))}
-              onCommandPalette={() => {
-                setMinimized(false);
-                editorApi?.commandPalette();
-              }}
-              onShortcuts={props.placement === "window" ? undefined : () => setShortcutsOpen(true)}
-              onClose={() => setMoreOpen(false)}
-            />
-          </Show>
-          <Show when={settingsOpen()}>
-            <EditorSettingsDialog onClose={() => setSettingsOpen(false)} />
-          </Show>
-          <Show when={!detached()}>
-            <Tooltip text={otherPlacement()} side="top">
-              <button
-                type="button"
-                class="oak-panel__chrome-btn"
-                aria-label={otherPlacement()}
-                onClick={() => setPineEditorPlacement(rightDock() ? "bottom" : "right")}
-              >
-                <Show
-                  when={rightDock()}
-                  fallback={
+      <Show
+        when={rightDock()}
+        fallback={
+          /* Bottom drawer (and its editor window): the compact header. */
+          <header class="oak-panel__header">
+            <div class="oak-panel__header-left">{nameControl()}</div>
+            <div class="oak-panel__header-right">
+              {addToChartButton()}
+              {moreButton()}
+              <Show when={!detached()}>
+                <Tooltip text={otherPlacement()} side="top">
+                  <button
+                    type="button"
+                    class="oak-panel__chrome-btn"
+                    aria-label={otherPlacement()}
+                    onClick={() => setPineEditorPlacement(rightDock() ? "bottom" : "right")}
+                  >
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                       <rect x="2" y="3" width="12" height="10" rx="1" stroke="currentColor" stroke-width="1.2" />
                       <path d="M10 3v10" stroke="currentColor" stroke-width="1.2" />
                     </svg>
-                  }
-                >
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <rect x="2" y="3" width="12" height="10" rx="1" stroke="currentColor" stroke-width="1.2" />
-                    <path d="M2 10h12" stroke="currentColor" stroke-width="1.2" />
-                  </svg>
-                </Show>
-              </button>
-            </Tooltip>
-            <Show
-              when={rightDock()}
-              fallback={
-                <>
-                  <Tooltip text={minimized() ? "Restore" : "Minimize"} side="top">
-                    <button
-                      type="button"
-                      class="oak-panel__chrome-btn"
-                      aria-label={minimized() ? "Restore" : "Minimize"}
-                      onClick={() => {
-                        setMaximized(false);
-                        setMinimized((m) => !m);
-                      }}
-                    >
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                        <path
-                          d={minimized() ? "M4 9.5 8 5.5l4 4" : "M4 6.5l4 4 4-4"}
-                          stroke="currentColor"
-                          stroke-width="1.2"
-                        />
-                      </svg>
-                    </button>
-                  </Tooltip>
-                  <Tooltip text={maximized() ? "Restore" : "Maximize"} side="top">
-                    <button
-                      type="button"
-                      class="oak-panel__chrome-btn"
-                      aria-label={maximized() ? "Restore" : "Maximize"}
-                      onClick={() => {
-                        setMinimized(false);
-                        setMaximized((m) => !m);
-                      }}
-                    >
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                        <Show
-                          when={maximized()}
-                          fallback={<rect x="3.5" y="3.5" width="9" height="9" stroke="currentColor" stroke-width="1.2" />}
-                        >
-                          <path d="M5.5 3.5h7v7M3.5 5.5h7v7h-7z" stroke="currentColor" stroke-width="1.2" />
-                        </Show>
-                      </svg>
-                    </button>
-                  </Tooltip>
-                </>
-              }
-            >
-              <Tooltip text={translate("Collapse panel")} side="top">
-                <button
-                  type="button"
-                  class="oak-panel__chrome-btn"
-                  aria-label="Collapse panel"
-                  onClick={() => pineEditorPanel.collapse()}
-                >
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path d="M4 6.5l4 4 4-4" stroke="currentColor" stroke-width="1.2" />
-                  </svg>
-                </button>
-              </Tooltip>
-              <Tooltip
-                text={pineEditorPanel.fullscreen() ? translate("Restore panel") : translate("Fullscreen mode")}
-                side="top"
-              >
-                <button
-                  type="button"
-                  class="oak-panel__chrome-btn"
-                  aria-label={pineEditorPanel.fullscreen() ? "Restore panel" : "Fullscreen mode"}
-                  onClick={() => pineEditorPanel.setFullscreen(!pineEditorPanel.fullscreen())}
-                >
-                  <Icon name={pineEditorPanel.fullscreen() ? "scr-panel-restore" : "scr-panel-fullscreen"} size={18} />
-                </button>
-              </Tooltip>
-            </Show>
-            <Tooltip text={translateAs("Close", "action")} side="top">
+                  </button>
+                </Tooltip>
+                <Tooltip text={minimized() ? "Restore" : "Minimize"} side="top">
+                  <button
+                    type="button"
+                    class="oak-panel__chrome-btn"
+                    aria-label={minimized() ? "Restore" : "Minimize"}
+                    onClick={() => {
+                      setMaximized(false);
+                      setMinimized((m) => !m);
+                    }}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path d={minimized() ? "M4 9.5 8 5.5l4 4" : "M4 6.5l4 4 4-4"} stroke="currentColor" stroke-width="1.2" />
+                    </svg>
+                  </button>
+                </Tooltip>
+                <Tooltip text={maximized() ? "Restore" : "Maximize"} side="top">
+                  <button
+                    type="button"
+                    class="oak-panel__chrome-btn"
+                    aria-label={maximized() ? "Restore" : "Maximize"}
+                    onClick={() => {
+                      setMinimized(false);
+                      setMaximized((m) => !m);
+                    }}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <Show
+                        when={maximized()}
+                        fallback={<rect x="3.5" y="3.5" width="9" height="9" stroke="currentColor" stroke-width="1.2" />}
+                      >
+                        <path d="M5.5 3.5h7v7M3.5 5.5h7v7h-7z" stroke="currentColor" stroke-width="1.2" />
+                      </Show>
+                    </svg>
+                  </button>
+                </Tooltip>
+                <Tooltip text={translateAs("Close", "action")} side="top">
+                  <button type="button" class="oak-panel__chrome-btn" aria-label="Close" onClick={props.onClose}>
+                    <Icon name="tab-close" size={16} />
+                  </button>
+                </Tooltip>
+              </Show>
+            </div>
+          </header>
+        }
+      >
+        {/* Right split-view panel: the same header as the Screener's, Macro Maps' and Yield Curves' — a move
+            button, the panel title, then collapse / fullscreen / close; the script's own controls sit in the
+            toolbar below. */}
+        <header class="scr-panel-header">
+          <div class="scr-panel-title-block">
+            <Show when={!pineEditorPanel.fullscreen()}>
               <button
                 type="button"
-                class="oak-panel__chrome-btn"
-                aria-label="Close"
-                onClick={props.onClose}
+                class="scr-light-btn scr-light-btn--ghost is-icon-only"
+                title={overlay() ? "Move overlay to split-view" : "Move split-view to overlay"}
+                aria-label={overlay() ? "Move overlay to split-view" : "Move split-view to overlay"}
+                onClick={() => pineEditorPanel.setMode(overlay() ? "split" : "overlay")}
               >
-                <Icon name="tab-close" size={16} />
+                <Icon name={overlay() ? "scr-overlay-to-split" : "scr-split-to-overlay"} size={28} />
               </button>
-            </Tooltip>
-          </Show>
+            </Show>
+            <div class="scr-panel-title">{translate("Pine Editor")}</div>
+          </div>
+          <div class="scr-panel-buttons">
+            <button
+              type="button"
+              class="scr-light-btn scr-light-btn--ghost is-icon-only"
+              title={translate("Collapse panel")}
+              aria-label={translate("Collapse panel")}
+              onClick={() => pineEditorPanel.collapse()}
+            >
+              <Icon name="st-footer-collapse-panel" size={28} />
+            </button>
+            <button
+              type="button"
+              class="scr-light-btn scr-light-btn--ghost is-icon-only"
+              title={pineEditorPanel.fullscreen() ? translate("Restore panel") : translate("Fullscreen mode")}
+              aria-label={pineEditorPanel.fullscreen() ? "Restore panel" : "Fullscreen mode"}
+              onClick={() => {
+                // Fullscreen is a split-view state: from the overlay, leave it first (set true explicitly, don't
+                // re-read the signal the mode reset just cleared).
+                if (overlay()) {
+                  pineEditorPanel.setMode("split");
+                  pineEditorPanel.setFullscreen(true);
+                } else {
+                  pineEditorPanel.setFullscreen(!pineEditorPanel.fullscreen());
+                }
+              }}
+            >
+              <Icon name={pineEditorPanel.fullscreen() ? "scr-panel-restore" : "scr-panel-fullscreen"} size={28} />
+            </button>
+            <button
+              type="button"
+              class="scr-light-btn scr-light-btn--ghost is-icon-only"
+              title={translateAs("Close", "action")}
+              aria-label="Close"
+              onClick={props.onClose}
+            >
+              <Icon name="scr-panel-close" size={28} />
+            </button>
+          </div>
+        </header>
+        <div class="oak-panel__toolbar">
+          <div class="oak-panel__toolbar-left">
+            {nameControl(28, 16)}
+            {addToChartButton(true)}
+            {saveButton()}
+          </div>
+          <div class="oak-panel__toolbar-right">{moreButton(true)}</div>
         </div>
-      </header>
+      </Show>
+      <input
+        ref={importInputRef}
+        type="file"
+        accept=".pine,.txt,.js,.mjs,.ts,text/plain,text/javascript"
+        style={{ display: "none" }}
+        onChange={(e) => {
+          const file = (e.currentTarget as HTMLInputElement).files?.[0];
+          if (file) importScript(file);
+          (e.currentTarget as HTMLInputElement).value = "";
+        }}
+      />
+      <Show when={menuOpen()}>
+        <PineEditorMenu
+          anchor={nameBtn}
+          scriptsList={scripts.recentScripts((id) => {
+            const t = builtinTypeOf(id);
+            return t ? builtinName(t) : pluginScript(id)?.name;
+          })}
+          currentId={shownId()}
+          readOnly={builtin() !== null}
+          onSave={() => editorApi?.save()}
+          onSelect={openScript}
+          onCopy={copyScript}
+          onShare={COMMUNITY_ENABLED ? shareScript : undefined}
+          onRename={() => setRenaming(true)}
+          onMoveToBottom={rightDock() ? () => setPineEditorPlacement("bottom") : undefined}
+          onCreateNew={createNewScript}
+          onBuiltin={() => setBuiltinDialog(true)}
+          onOpen={() => setOpenDialog(true)}
+          onExport={exportScript}
+          onImport={() => importInputRef?.click()}
+          onDelete={deleteScript}
+          onClose={() => setMenuOpen(false)}
+        />
+      </Show>
+      <Show when={moreOpen()}>
+        <PineEditorMoreMenu
+          anchor={moreBtn}
+          openEditor={
+            !props.onOpenEditor
+              ? []
+              : detached()
+                ? ["in-place"]
+                : isTauri()
+                  ? ["window", "tab"]
+                  : ["tab"]
+          }
+          onOpenEditor={(where) => props.onOpenEditor?.(where)}
+          onEditorSettings={() => setSettingsOpen(true)}
+          onLogs={() => (props.onLogs ? props.onLogs(currentScript().id) : openScriptLogs({ scriptId: currentScript().id }))}
+          onCommandPalette={() => {
+            setMinimized(false);
+            editorApi?.commandPalette();
+          }}
+          onShortcuts={props.placement === "window" ? undefined : () => setShortcutsOpen(true)}
+          onClose={() => setMoreOpen(false)}
+        />
+      </Show>
+      <Show when={settingsOpen()}>
+        <EditorSettingsDialog onClose={() => setSettingsOpen(false)} />
+      </Show>
       <Show when={builtin() && !minimized()}>
         <div
           class="oak-panel__readonly"

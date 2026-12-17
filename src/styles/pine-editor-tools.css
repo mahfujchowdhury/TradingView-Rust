@@ -8,8 +8,7 @@
 .oak-more-menu {
   position: fixed;
   z-index: 60;
-  min-width: 240px;
-  width: max-content;
+  width: 197px;
   max-width: calc(100vw - 16px);
 }
 

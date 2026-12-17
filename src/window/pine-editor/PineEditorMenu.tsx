@@ -1,20 +1,17 @@
 /*
- * PineEditorMenu — the dropdown opened from the script-name button in the
- * Pine editor drawer header: actions, a
- * "Recently used" script list with the current one highlighted, then open/
- * import/export. Same .ot-popover / .ot-menu-item idiom as WatchlistMenu;
- * opens above the button (the drawer hugs the window bottom), below it when
- * a tall drawer leaves more room there (popover.ts).
+ * PineEditorMenu — the dropdown opened from the script-name button: Save, copy / rename / move to the bottom panel,
+ * then Create new / Built-in and Share, a "Recently used" script list with the current one highlighted, then
+ * open/export/import and delete. Rows carry the reference app's 24 px stroke icons and their hotkeys; the same
+ * .ot-popover shell as the app's other menus.
  *
- * A built-in shown read-only (reference rules): "Make a copy…" stays,
- * "Rename…" is disabled; it cannot be deleted either. "Built-in…" (the
- * reference's Create new > Built-in…) opens the list of built-in sources; "Open script…" (Ctrl+O) the list of every
- * stored script, as the reference's does.
+ * A built-in shown read-only (reference rules): "Make a copy…" stays, "Rename…" is disabled; it cannot be deleted
+ * either. "Built-in…" opens the list of built-in sources; "Open script…" (Ctrl+O) the list of every stored script.
  */
 import { For, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import type { ScriptMeta } from "../../data/script-store";
 import { createPopover } from "../../components/popover";
+import { Icon } from "../../components/Icon";
 import { builtinScriptRows } from "./builtin-sources";
 
 type Props = {
@@ -24,11 +21,15 @@ type Props = {
   currentId: string;
   /** The current script is a built-in shown read-only. */
   readOnly?: boolean;
+  /** Flush the editor's pending autosave (the top "Save script" row). */
+  onSave: () => void;
   onSelect: (id: string) => void;
   onCopy: () => void;
   /** A new Community post with the script (Technical Analysis). */
   onShare?: () => void;
   onRename: () => void;
+  /** "Move script to bottom": the right panel docked under the chart (hidden when it already is). */
+  onMoveToBottom?: () => void;
   onCreateNew: () => void;
   onBuiltin: () => void;
   /** "Open script…": the list of every stored script (#419). */
@@ -49,7 +50,11 @@ export function PineEditorMenu(props: Props) {
     on: { target: "window", capture: false },
   });
 
-  const item = (label: string, action: () => void, opts: { danger?: boolean; disabled?: boolean; hotkey?: string } = {}) => (
+  const item = (
+    label: string,
+    action: () => void,
+    opts: { icon?: string; hotkey?: string; danger?: boolean; disabled?: boolean } = {},
+  ) => (
     <button
       type="button"
       role="menuitem"
@@ -62,24 +67,33 @@ export function PineEditorMenu(props: Props) {
         props.onClose();
       }}
     >
-      {/* .ot-menu-item is a 28px|1fr|auto grid — keep the icon cell even
-          when empty so the label lands in the text column. */}
-      <span class="ot-menu-item__icon" aria-hidden="true" />
+      <Show when={opts.icon}>
+        {(name) => (
+          <span class="ot-menu-item__icon" aria-hidden="true">
+            <Icon name={name()} size={24} />
+          </span>
+        )}
+      </Show>
       <span class="ot-menu-item__label">{label}</span>
-      <Show when={opts.hotkey}><span class="ot-menu-item__hotkey" data-no-translate>{opts.hotkey}</span></Show>
+      <Show when={opts.hotkey}>
+        <span class="ot-menu-item__hotkey" data-no-translate>{opts.hotkey}</span>
+      </Show>
     </button>
   );
 
   return (
     <Portal>
       <div ref={popover} class="ot-popover oak-script-menu" role="menu" aria-label="Script menu">
-        {item("Make a copy…", props.onCopy)}
-        {item("Rename…", props.onRename, { disabled: props.readOnly })}
-        <Show when={props.onShare}>{item("Share to Community…", props.onShare!)}</Show>
+        {item("Save script", props.onSave, { icon: "scr-save", hotkey: "Ctrl + S" })}
+        {item("Make a copy…", props.onCopy, { icon: "pm-copy" })}
+        {item("Rename…", props.onRename, { icon: "pm-rename", disabled: props.readOnly })}
+        <Show when={props.onMoveToBottom}>
+          {item("Move script to bottom", props.onMoveToBottom!, { icon: "pm-move-bottom" })}
+        </Show>
         <div class="ot-popover__divider" />
-        {item("Create new indicator", props.onCreateNew)}
-        {/* A built-in source is JavaScript and cannot run, so no new script starts from one. */}
-        <Show when={builtinScriptRows().length > 0}>{item("Built-in…", props.onBuiltin)}</Show>
+        {item("Create new indicator", props.onCreateNew, { icon: "pm-plus" })}
+        <Show when={builtinScriptRows().length > 0}>{item("Built-in…", props.onBuiltin, { icon: "pm-builtin" })}</Show>
+        <Show when={props.onShare}>{item("Share to Community…", props.onShare!, { icon: "pm-share" })}</Show>
         <div class="ot-popover__divider" />
         <Show when={props.scriptsList.length > 0}>
           <div class="oak-script-menu__section">Recently used</div>
@@ -94,18 +108,17 @@ export function PineEditorMenu(props: Props) {
                   props.onClose();
                 }}
               >
-                <span class="ot-menu-item__icon" aria-hidden="true" />
                 <span class="ot-menu-item__label">{s.name}</span>
               </button>
             )}
           </For>
           <div class="ot-popover__divider" />
         </Show>
-        {item("Open script…", props.onOpen, { hotkey: "Ctrl + O" })}
-        {item("Export script…", props.onExport)}
-        {item("Import script…", props.onImport)}
+        {item("Open script…", props.onOpen, { icon: "pm-folder", hotkey: "Ctrl + O" })}
+        {item("Export script…", props.onExport, { icon: "pm-export" })}
+        {item("Import script…", props.onImport, { icon: "pm-import" })}
         <div class="ot-popover__divider" />
-        {item("Delete script", props.onDelete, { danger: true, disabled: props.readOnly })}
+        {item("Delete script", props.onDelete, { icon: "pm-trash", danger: true, disabled: props.readOnly })}
       </div>
     </Portal>
   );

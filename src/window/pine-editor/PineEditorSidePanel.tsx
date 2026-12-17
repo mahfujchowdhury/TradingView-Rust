@@ -19,6 +19,7 @@ type Props = {
 
 export function PineEditorSidePanel(props: Props) {
   const fullscreen = () => pineEditorPanel.fullscreen();
+  const overlay = () => pineEditorPanel.mode() === "overlay";
 
   function beginResize(e: MouseEvent): void {
     e.preventDefault();
@@ -53,7 +54,7 @@ export function PineEditorSidePanel(props: Props) {
   return (
     <div
       class="scr-split pine-editor-split"
-      classList={{ "is-fullscreen": fullscreen() }}
+      classList={{ "is-fullscreen": fullscreen(), "is-overlay": overlay() && !fullscreen() }}
       style={fullscreen() ? undefined : { width: `${pineEditorPanel.width()}px` }}
     >
       <Show when={!fullscreen()}>

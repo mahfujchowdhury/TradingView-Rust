@@ -50,7 +50,7 @@ type Props = {
    *  panel recompiles that script on this. */
   onSaved?: (scriptId: string, source: string) => void;
   /** The editor's commands the panel calls (its More menu) and the Pine diagnostics bridge. */
-  onReady?: (api: { commandPalette: () => void } & PineDiagnosticsBridge) => void;
+  onReady?: (api: { commandPalette: () => void; save: () => void } & PineDiagnosticsBridge) => void;
   /** Under the chart: the editor's "New window" (Alt+Shift+W) and "New tab" (Alt+Shift+T) commands (#325), in its
    *  context menu and command palette as the reference's. */
   onOpenEditor?: (where: "window" | "tab") => void;
@@ -125,6 +125,7 @@ export default function PineEditor(props: Props) {
         editor?.focus();
         editor?.trigger("menu", "editor.action.quickCommand", null);
       },
+      save: () => flushSave(),
       setPineDiagnostics: (scriptId, diagnostics, source) => {
         pineDiagnostics.set(scriptId, pineDiagnosticsFromCompile(diagnostics, source));
         showPineDiagnostics(scriptId);

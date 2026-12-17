@@ -64,16 +64,56 @@
 .oak-script-menu {
   position: fixed;
   z-index: 60;
-  min-width: 220px;
-  /* At least this wide; a longer translation widens it. */
-  width: max-content;
+  width: 340px;
   max-width: calc(100vw - 16px);
   max-height: 60vh;
   overflow-y: auto;
 }
 
+/* Both Pine menus (script + More): the reference app's rows — 32px, 24px stroke icons, a 12px hotkey at the end. */
+.oak-script-menu .ot-menu-item,
+.oak-more-menu .ot-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: calc(100% - 12px);
+  height: 32px;
+  min-height: 32px;
+  margin: 0 6px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.oak-script-menu .ot-menu-item__icon,
+.oak-more-menu .ot-menu-item__icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+.oak-script-menu .ot-menu-item__label,
+.oak-more-menu .ot-menu-item__label {
+  flex: 1;
+  min-width: 0;
+}
+
+.oak-script-menu .ot-menu-item__hotkey,
+.oak-more-menu .ot-menu-item__hotkey {
+  margin-inline-start: auto;
+  padding-inline-start: 12px;
+  font-size: 12px;
+  color: var(--color-popup-element-secondary-text);
+}
+
+.oak-script-menu .ot-popover__divider,
+.oak-more-menu .ot-popover__divider {
+  margin: 6px;
+}
+
 .oak-script-menu__section {
-  padding: 6px 12px 2px;
+  padding: 4px 14px;
   font-size: 11px;
   letter-spacing: 0.4px;
   text-transform: uppercase;
@@ -114,6 +154,46 @@
   display: flex;
   align-items: center;
   gap: 2px;
+}
+
+/* Right split-view panel: the script's own controls under the panel header — the script name, Add to chart and
+   Save on the left, More on the right (the reference app's editor toolbar). */
+.oak-panel__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  min-height: 34px;
+  padding: 0 20px 13px;
+  border-bottom: 1px solid var(--color-popup-menu-separator);
+}
+
+.oak-panel__toolbar-left,
+.oak-panel__toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The toolbar's script name: 20px semibold, a 28px icon (the reference app). */
+.oak-panel__toolbar .oak-panel__name-btn {
+  height: 34px;
+  margin-inline-start: -6px;
+  padding: 0 6px;
+}
+
+.oak-panel__toolbar .oak-panel__title {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--color-content-primary-neutral-bold);
+}
+
+/* Save carries the accent color (the reference's blue Save). */
+.oak-panel__save-btn {
+  color: var(--color-ot-blue-500);
 }
 
 .oak-panel__chrome-btn {
