@@ -111,6 +111,7 @@ import { PluginToasts } from "./window/shell/PluginToasts";
 import { SavedFileToast } from "./window/shell/SavedFileToast";
 import { tradingUi } from "./data/trading/trading-ui";
 import { replayBroker } from "./data/trading/replay-broker";
+import { paperBroker } from "./data/trading/paper-broker";
 import { pluginBroker } from "./data/trading/plugin-broker";
 import { events } from "./bindings";
 import { recoverPluginSymbols, refreshPluginSessions } from "./data/session/symbol-sessions";
@@ -678,9 +679,9 @@ function App() {
   createEffect(() => tradingUi.setActiveSymbol(activeFullSymbol() ?? symbol()));
   // A tab switch only hides it: the tab left keeps its replay.
   createEffect(
-    on([activeTabId, replayEnabled], ([tab, on], prev) => {
-      // A connected broker plugin keeps it.
-      if (!on && (!prev || prev[0] === tab) && !pluginBroker.status()?.active) tradingUi.closeTicket();
+    on([activeTabId, replayEnabled, paperBroker.enabled], ([tab, on], prev) => {
+      // A connected broker plugin or paper trading keeps it.
+      if (!on && !paperBroker.enabled() && (!prev || prev[0] === tab) && !pluginBroker.status()?.active) tradingUi.closeTicket();
     }),
   );
 
@@ -1171,6 +1172,7 @@ function App() {
               active chart holds a strategy. */}
           <StrategyTesterPanel
             replayTab={replayToolbarShown()}
+            paperTab={paperBroker.enabled()}
             strategyIds={indicators().filter(isStrategyId)}
             intraday={isIntradayInterval(interval())}
             intervalSec={intervalSeconds(interval())}
@@ -1194,8 +1196,9 @@ function App() {
             aren't in the static SYMBOLS set, so activeFullSymbol() is undefined
             for them — without this the WatchlistDetail panel gets no symbol and
             stays blank. WatchlistDetail/Watchlist both accept the bare form. */}
-        {/* Order ticket (paper trading in Bar Replay, or a connected broker plugin), docked left of the right rail. */}
-        <Show when={replayEnabled() || !!pluginBroker.status()?.active}>
+        {/* Order ticket (paper trading in Bar Replay or on live charts, or a connected broker plugin), docked left
+            of the right rail. */}
+        <Show when={replayEnabled() || paperBroker.enabled() || !!pluginBroker.status()?.active}>
           <OrderTicket />
         </Show>
         <Show

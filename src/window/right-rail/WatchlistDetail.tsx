@@ -36,6 +36,8 @@ import { abbreviatedPrice } from "../chart/price-format";
 import { localNumber } from "../../i18n/format";
 import { fieldText, pluginFields } from "../../data/plugin-fields";
 import { createPopover } from "../../components/popover";
+import { TickerLogo } from "../../components/TickerLogo";
+import { symbolLogoUrl } from "../../data/symbol-logo";
 import { translateWith } from "../../i18n/translator";
 import { lastNoteOf } from "../../data/symbol-notes";
 import { titleCase } from "../../data/title-case";
@@ -366,7 +368,7 @@ export function WatchlistDetail(props: Props) {
       <Show when={notesView() === "symbol" && !props.collapsed}>
         <SymbolNotesPage
           symbol={full()}
-          logoUrl={quote()?.info?.iconUrl}
+          logoUrl={quote()?.info?.iconUrl ?? symbolLogoUrl(full())}
           compose={compose()}
           onWriting={() => props.onMinHeight?.(NOTES_WRITING_HEIGHT)}
           onBack={() => setNotesView(null)}
@@ -402,18 +404,13 @@ export function WatchlistDetail(props: Props) {
             </svg>
           </button>
         </Show>
-        <Show
-          when={quote()?.info?.iconUrl}
-          fallback={
-            <span class="ot-ticker-logo ot-ticker-logo--md watchlist-detail-logo" aria-hidden="true">
-              {short().charAt(0) || DASH}
-            </span>
-          }
-        >
-          {(url) => (
-            <img class="watchlist-detail-logo-img" src={url()} alt="" width="24" height="24" loading="lazy" />
-          )}
-        </Show>
+        <TickerLogo
+          class="ot-ticker-logo ot-ticker-logo--md watchlist-detail-logo"
+          symbol={full()}
+          url={quote()?.info?.iconUrl}
+          letter={short().charAt(0) || DASH}
+          imgClass="watchlist-detail-logo-img"
+        />
         <span class="watchlist-detail-title" data-qa-id="details-element-symbol">
           {short() || DASH}
         </span>

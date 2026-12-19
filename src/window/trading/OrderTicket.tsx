@@ -28,6 +28,7 @@ import { Portal } from "solid-js/web";
 import { Icon } from "../../components/Icon";
 import { Tooltip } from "../../components/Tooltip";
 import { broker, brokerOf } from "../../data/trading/broker";
+import { paperBroker } from "../../data/trading/paper-broker";
 import { pluginBroker } from "../../data/trading/plugin-broker";
 import { tradingUi } from "../../data/trading/trading-ui";
 import type { OrderType } from "../../data/trading/types";
@@ -92,11 +93,22 @@ function TicketHead(p: { title: JSX.Element; extra?: JSX.Element; onClose: () =>
         <Show
           when={brokerOf() === pluginBroker && pluginBroker.status()?.activeName}
           fallback={
-            <Tooltip text="Replay Broker" side="bottom">
-              <span class="trd-tk-mark">
-                <Icon name="replay-status" size={18} />
-              </span>
-            </Tooltip>
+            <Show
+              when={brokerOf() === paperBroker}
+              fallback={
+                <Tooltip text="Replay Broker" side="bottom">
+                  <span class="trd-tk-mark">
+                    <Icon name="replay-status" size={18} />
+                  </span>
+                </Tooltip>
+              }
+            >
+              <Tooltip text={translate("Paper trading")} side="bottom">
+                <span class="trd-tk-mark">
+                  <Icon name="trade-paper-trading" size={18} />
+                </span>
+              </Tooltip>
+            </Show>
           }
         >
           {(name) => (

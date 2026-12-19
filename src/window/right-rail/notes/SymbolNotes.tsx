@@ -23,6 +23,7 @@ import {
   type SymbolNote,
 } from "../../../data/symbol-notes";
 import { ChartContextMenu, type CtxNode } from "../../chart/ChartContextMenu";
+import { TickerLogo } from "../../../components/TickerLogo";
 import { translateWith } from "../../../i18n/translator";
 import { tickerOf } from "../../../data/symbol-name";
 
@@ -75,9 +76,13 @@ const EMPTY_ICON = (
 /** A symbol's letter in a circle, as the watchlist rows show it; its logo when known. */
 function SymbolLogo(props: { symbol: string; url?: string | null }) {
   return (
-    <Show when={props.url} fallback={<span class="ot-ticker-logo ot-ticker-logo--sm notes-logo" aria-hidden="true">{shortSymbol(props.symbol).charAt(0)}</span>}>
-      {(url) => <img class="notes-logo-img" src={url()} alt="" width="20" height="20" loading="lazy" />}
-    </Show>
+    <TickerLogo
+      class="ot-ticker-logo ot-ticker-logo--sm notes-logo"
+      symbol={props.symbol}
+      url={props.url}
+      letter={shortSymbol(props.symbol).charAt(0)}
+      imgClass="notes-logo-img"
+    />
   );
 }
 

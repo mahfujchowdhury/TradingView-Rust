@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="18" height="18" viewBox="0 0 18 18"><defs><clipPath id="fb"><circle cx="6.6" cy="9" r="6.4"/></clipPath><clipPath id="fq"><circle cx="11.4" cy="9" r="6.4"/></clipPath></defs><g clip-path="url(#fb)"><svg x="0.2" y="2.6" width="12.8" height="12.8" viewBox="0 0 512 512">
+  <g fill-rule="evenodd" stroke-width="1pt">
+    <path fill="red" d="M0 0h512v512H0z"/>
+    <g fill="#fff">
+      <path d="M96 208h320v96H96z"/>
+      <path d="M208 96h96v320h-96z"/>
+    </g>
+  </g>
+</svg></g><g clip-path="url(#fq)"><svg x="5" y="2.6" width="12.8" height="12.8" viewBox="0 0 512 512">
+  <g fill-rule="evenodd">
+    <path fill="#fff" d="M512 512H0V0h512z"/>
+    <path fill="#388d00" d="M512 512H0V341.3h512z"/>
+    <path fill="#d43516" d="M512 170.8H0V.1h512z"/>
+  </g>
+</svg></g><circle cx="6.6" cy="9" r="6.4" fill="none" stroke="#808080" stroke-opacity=".55" stroke-width=".8"/><circle cx="11.4" cy="9" r="6.4" fill="none" stroke="#f2f2f2" stroke-width="1.1"/><circle cx="11.4" cy="9" r="6.95" fill="none" stroke="#808080" stroke-opacity=".45" stroke-width=".5"/></svg>

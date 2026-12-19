@@ -16,6 +16,7 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from "solid-js";
 import { Icon } from "../../components/Icon";
 import { LoadingWheel } from "../../components/LoadingWheel";
+import { TickerLogo } from "../../components/TickerLogo";
 import type { WheelText } from "../../data/screener-progress";
 import { FLAG_HEX, type FlagColor } from "../../data/watchlist";
 import {
@@ -354,7 +355,7 @@ export function ScreenerTable(props: Props) {
                           )}
                         </Show>
                         <Show when={screenerSettings().showLogo}>
-                          <span class="ot-ticker-logo ot-ticker-logo--md scr-row-logo" aria-hidden="true">{ticker().charAt(0)}</span>
+                          <TickerLogo class="ot-ticker-logo ot-ticker-logo--md scr-row-logo" symbol={ticker()} letter={ticker().charAt(0)} />
                         </Show>
                         <Show when={screenerSettings().showSymbol}>
                           <span class="scr-ticker-chip" data-no-translate title={desc() ? `${ticker()} − ${desc()}` : ticker()}>{ticker()}</span>

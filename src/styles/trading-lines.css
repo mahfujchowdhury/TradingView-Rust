@@ -192,6 +192,13 @@ button.ot-trd-chip__part { cursor: pointer; }
   color: var(--color-white);
   font-weight: 600;
 }
+.ot-trd-confirm__logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
 .ot-trd-confirm__text { display: flex; flex-direction: column; }
 
 /* Buy / Sell buttons under the series legend (reference app 3.4.1:

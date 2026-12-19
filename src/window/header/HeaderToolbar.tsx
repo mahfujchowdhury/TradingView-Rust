@@ -23,8 +23,6 @@ import { CHART_TYPE_ICON, type ChartTypeId } from "../chart/chart-types";
 import { iconNameForLayout, paneCount, type LayoutId } from "../chart/layouts";
 import { ReplayHeaderButton } from "../replay/ReplayHeaderButton";
 import { TradeHeaderButton } from "../trading/TradeHeaderButton";
-import { pluginBroker } from "../../data/trading/plugin-broker";
-import { replayEnabled } from "../../data/replay";
 import { favoriteIntervals, longIntervalLabel, shortIntervalLabel } from "../chart/interval-favorites";
 import { chartTypeButtons, chartTypeLabel, favoriteChartTypes } from "../chart/chart-type-favorites";
 import { favoriteIndicatorTemplates } from "../../data/indicator-template-store";
@@ -487,8 +485,8 @@ export function HeaderToolbar(props: Props) {
             </>
           )}
         </For>
-        {/* "Trade" at the right end while Bar Replay is on (paper trading) or a broker plugin is enabled. */}
-        <Show when={!props.embed && (replayEnabled() || (pluginBroker.status()?.brokers.length ?? 0) > 0)}>
+        {/* "Trade" at the right end: Bar Replay, paper trading on live charts, or a broker plugin. */}
+        <Show when={!props.embed}>
           <TradeHeaderButton />
         </Show>
         {/* Embedded chart: the chart in a larger window of its own. */}

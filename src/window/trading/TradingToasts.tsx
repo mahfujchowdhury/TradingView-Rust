@@ -8,6 +8,7 @@ import { translate, translateWith } from "../../i18n/translator";
  */
 import { For, Show, createSignal, onCleanup } from "solid-js";
 import { Portal } from "solid-js/web";
+import { TickerLogo } from "../../components/TickerLogo";
 import { broker } from "../../data/trading/broker";
 import { tradingPrefs } from "../../data/trading/trading-prefs";
 import { playAlertSound } from "../../data/alert-sounds";
@@ -120,9 +121,12 @@ export function TradingToasts() {
                 <div class="trd-toast-title">
                   {t.title}{" "}
                   <span class="trd-toast-symbol">
-                    <Show when={broker.iconUrl(t.symbol)} fallback={<span class="trd-toast-logo is-letter">{t.symbol.split(":").pop()?.[0] ?? ""}</span>}>
-                      {(src) => <img class="trd-toast-logo" src={src()} alt="" />}
-                    </Show>
+                    <TickerLogo
+                      class="trd-toast-logo is-letter"
+                      symbol={t.symbol}
+                      url={broker.iconUrl(t.symbol)}
+                      letter={t.symbol.split(":").pop()?.[0] ?? ""}
+                    />
                     {t.symbol}
                   </span>
                 </div>

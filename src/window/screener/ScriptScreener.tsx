@@ -27,6 +27,7 @@ import { For, Show, batch, createEffect, createMemo, createSignal, on, onCleanup
 import type { IndicatorRegistryEntry } from "lightweight-charts-indicators";
 import { Icon } from "../../components/Icon";
 import { showConfirm } from "../../components/Dialogs";
+import { TickerLogo } from "../../components/TickerLogo";
 import * as kv from "../../data/kv";
 import { FLAG_HEX, FLAG_SORT_ORDER, type FlagColor } from "../../data/watchlist";
 import { isDeletedList, watchlistStore, type WatchList } from "../../data/watchlist-store";
@@ -762,7 +763,7 @@ export function ScriptScreener(props: Props) {
                             </span>
                           )}
                         </Show>
-                        <span class="ot-ticker-logo ot-ticker-logo--md scr-row-logo" aria-hidden="true">{ticker.charAt(0)}</span>
+                        <TickerLogo class="ot-ticker-logo ot-ticker-logo--md scr-row-logo" symbol={r.symbol} letter={ticker.charAt(0)} />
                         <span class="scr-ticker-chip" data-no-translate>{ticker}</span>
                         <span class="sscr-name" title={r.error ?? names().get(ticker)}>
                           {r.error ? r.error : names().get(ticker) ?? ""}

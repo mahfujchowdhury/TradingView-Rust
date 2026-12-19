@@ -102,6 +102,30 @@ function ChipSelect(props: { label: string; value: () => string; options: { valu
 }
 
 export function SymbolSearchDialog(props: Props) {
+  // A dev hot reload can leave an earlier dialog and its dark layer in the
+  // document; opening this one would then stack several backdrops (the page
+  // behind reads nearly black). Drop the stale layers of this same mode, keep
+  // the one just mounted (and other modes' dialogs).
+  const mode = props.compare ? "compare" : props.watchlist ? "watchlist" : "search";
+  const sameMode = (layer: Element) => {
+    const dlg = layer.querySelector(".symbol-search-dialog");
+    if (!dlg) return false;
+    if (mode === "compare") return dlg.classList.contains("is-compare");
+    if (mode === "watchlist") return dlg.getAttribute("data-name") === "watchlist-symbol-search-dialog";
+    return !dlg.classList.contains("is-compare") && dlg.getAttribute("data-name") !== "watchlist-symbol-search-dialog";
+  };
+  onMount(() => queueMicrotask(() => {
+    const layers = [...document.querySelectorAll<HTMLElement>(".symbol-search-backdrop")];
+    const mine = layers.pop();
+    for (const el of layers) if (el !== mine && sameMode(el)) el.remove();
+  }));
+  /** Close and drop any stale layers of this mode that an earlier mount left. */
+  const close = () => {
+    props.onClose();
+    queueMicrotask(() => {
+      for (const el of document.querySelectorAll<HTMLElement>(".symbol-search-backdrop")) if (sameMode(el)) el.remove();
+    });
+  };
   const s = createSymbolSearch(props);
   const { category, setCategory, query, setQuery, caret, setCaret, multiMode, formulaMode, searchText, highlightIdx, setHighlightIdx } = s;
   const { typeCode, setTypeCode, typeMenuOpen, setTypeMenuOpen, typeLabel, searching, economy, sources, setCountryPanel, setCountryQuery } = s;
@@ -140,7 +164,7 @@ export function SymbolSearchDialog(props: Props) {
   /** Watchlist mode: Shift closes the dialog, else the query is reselected so
    *  the next symbol can be typed at once. */
   function afterAction(shift: boolean) {
-    if (shift) props.onClose();
+    if (shift) close();
     else input.select();
   }
 
@@ -169,7 +193,7 @@ export function SymbolSearchDialog(props: Props) {
       .filter((t) => t !== "")
       .map((t) => t.toUpperCase());
     if (names.length) props.watchlist!.addMany(names);
-    props.onClose();
+    close();
   }
 
   /** A formula, Enter: the whole formula is the symbol (its legs get their listing, see toFullSymbol). */
@@ -181,7 +205,7 @@ export function SymbolSearchDialog(props: Props) {
       afterAction(shift);
     } else {
       props.onSelect(text);
-      props.onClose();
+      close();
     }
   }
 
@@ -255,7 +279,7 @@ export function SymbolSearchDialog(props: Props) {
       return;
     }
     props.onSelect(row.symbolName);
-    props.onClose();
+    close();
   }
 
 
@@ -272,7 +296,7 @@ export function SymbolSearchDialog(props: Props) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        props.onClose();
+        close();
       } else if (s.countryPanel()) {
         // The countries panel covers the list: its keys stay in its search.
       } else if (e.key === "ArrowDown") {
@@ -306,7 +330,7 @@ export function SymbolSearchDialog(props: Props) {
         classList={{ "is-compare": !!props.compare }}
         data-name={props.compare ? "compare-dialog" : props.watchlist ? "watchlist-symbol-search-dialog" : "symbol-search-items-dialog"}
         title={dialogTitle()}
-        onClose={props.onClose}
+        onClose={close}
         // Escape is one of the list's keys (above).
         onEscape={false}
       >
@@ -542,7 +566,7 @@ export function SymbolSearchDialog(props: Props) {
                     const { exchange, ticker } = symbolParts(a.symbol);
                     return (
                       <div class="symbol-search-row cmp-search-row is-added" data-role="added-symbol-item" data-symbol-name={a.symbol} role="option">
-                        {compareInfo(ticker, a.description || cat()?.description || "", cat()?.logoSrc)}
+                        {compareInfo(ticker, a.description || cat()?.description || "", cat()?.logoSrc, null, null, a.symbol)}
                         <div class="symbol-search-cell symbol-search-exchange-cell cmp-search-exchange">
                           <div class="symbol-search-market-type" data-i18n-sense="market">{cat()?.marketType ?? ""}</div>
                           <div class="symbol-search-exchange-source"><span class="symbol-search-exchange" data-no-translate>{exchange}</span></div>
@@ -657,7 +681,7 @@ export function SymbolSearchDialog(props: Props) {
         </Show>
 
         {/* Economy tab: the countries panel over the dialog (Back returns to the list). */}
-        <CountryPanel s={s} onClose={props.onClose} onPicked={() => input.focus()} />
+        <CountryPanel s={s} onClose={close} onPicked={() => input.focus()} />
       </Dialog>
       {/* Local tab: the Import CSV dialog of the picked files. */}
       <ImportSeriesHost />

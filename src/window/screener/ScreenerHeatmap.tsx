@@ -36,6 +36,7 @@ import {
   type Rect,
 } from "../../data/screener-heatmap";
 import { screenerStore } from "../../data/screener-store";
+import { symbolLogoUrl } from "../../data/symbol-logo";
 import type { Plan } from "../../data/screener-query";
 import { screenerSettings, setScreenerSettings } from "../../data/screener-settings";
 import { PopDivider, PopItem, PopSectionTitle, Popover } from "./Popover";
@@ -44,6 +45,8 @@ import { PopDivider, PopItem, PopSectionTitle, Popover } from "./Popover";
 const MAX_TILES = 16_000;
 const FONT = '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
 const LIGHT_CLASSIC = ["#991F29", "#F23645", "#F77C80", "#C9C9C9", "#42BD7F", "#089950", "#056636"];
+/** Tile logos, loaded once per URL as the canvas asks for them. */
+const LOGO_IMAGES = new Map<string, HTMLImageElement | "failed">();
 
 type Tile = { ticker: string; name: string | null; size: number; color: number | null; group: string; currency: string | null; sizeRaw: number | null };
 type Group = { name: string; rect: Rect; header: Rect | null; tiles: Placed<Tile>[] };
@@ -118,6 +121,7 @@ export function ScreenerHeatmap(props: Props) {
   const [hidden, setHidden] = createSignal<Set<number>>(new Set());
   const [hoverGroup, setHoverGroup] = createSignal<string | null>(null);
   const [depthOpen, setDepthOpen] = createSignal(false);
+  const [logoEpoch, setLogoEpoch] = createSignal(0);
   let depthBtn!: HTMLButtonElement;
   const st = screenerSettings;
 
@@ -234,6 +238,7 @@ export function ScreenerHeatmap(props: Props) {
   const draw = () => {
     const ctx = canvas?.getContext("2d");
     if (!ctx) return;
+    logoEpoch();
     const { w, h } = size();
     const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.round(w * dpr);
@@ -279,15 +284,41 @@ export function ScreenerHeatmap(props: Props) {
         for (const [kind, px, gap] of blocks) {
           if (kind === "logo") {
             const r = px / 2;
-            ctx.fillStyle = "#ffffff";
+            const cx = x + tw / 2;
+            const cc = cy + r;
+            const src = symbolLogoUrl(t.ticker);
+            let img: HTMLImageElement | null = null;
+            if (src) {
+              let entry = LOGO_IMAGES.get(src);
+              if (!entry) {
+                const el = new Image();
+                entry = el;
+                LOGO_IMAGES.set(src, el);
+                el.onload = () => setLogoEpoch((n) => n + 1);
+                el.onerror = () => {
+                  LOGO_IMAGES.set(src, "failed");
+                  setLogoEpoch((n) => n + 1);
+                };
+                el.src = src;
+              }
+              if (entry !== "failed" && entry.complete && entry.naturalWidth > 0) img = entry;
+            }
+            ctx.save();
             ctx.beginPath();
-            ctx.arc(x + tw / 2, cy + r, r, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = "#131722";
-            ctx.font = `600 ${Math.round(px * 0.5)}px ${FONT}`;
-            ctx.textBaseline = "middle";
-            ctx.fillText(t.ticker.charAt(0), x + tw / 2, cy + r + 0.5);
-            ctx.textBaseline = "top";
+            ctx.arc(cx, cc, r, 0, Math.PI * 2);
+            ctx.clip();
+            if (img) {
+              ctx.drawImage(img, cx - r, cc - r, px, px);
+            } else {
+              ctx.fillStyle = "#ffffff";
+              ctx.fill();
+              ctx.fillStyle = "#131722";
+              ctx.font = `600 ${Math.round(px * 0.5)}px ${FONT}`;
+              ctx.textBaseline = "middle";
+              ctx.fillText(t.ticker.charAt(0), cx, cc + 0.5);
+              ctx.textBaseline = "top";
+            }
+            ctx.restore();
           } else {
             ctx.fillStyle = textColor;
             ctx.font = `${px}px ${FONT}`;

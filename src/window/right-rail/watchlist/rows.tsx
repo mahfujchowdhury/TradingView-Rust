@@ -4,6 +4,7 @@
  */
 import { For, Show } from "solid-js";
 import type { Group, Row } from "../../../data/watchlist";
+import { TickerLogo } from "../../../components/TickerLogo";
 import { WL_ICONS } from "./ui";
 import { sectionId } from "../../../data/watchlist-store";
 import { FlagSpot } from "./flag-spot";
@@ -165,7 +166,7 @@ export function createRows(cx: WatchlistCx): RowsApi {
       <FlagSpot row={r} selectedRows={cx.selectedRows} toggleFlags={(rows) => cx.toggleFlags(rows)} />
       <div class="watchlist-cell watchlist-symbol">
         <Show when={settings().logo}>
-          <span class="ot-ticker-logo ot-ticker-logo--sm watchlist-logo" aria-hidden="true">{r.short.charAt(0)}</span>
+          <TickerLogo class="ot-ticker-logo ot-ticker-logo--sm watchlist-logo" symbol={r.ticker} letter={r.short.charAt(0)} />
         </Show>
         <span class="watchlist-ticker" data-no-translate>{primaryLabel(r)}</span>
         <Show when={!isUnknownSymbol(r.ticker) && dotClass(r)}>
@@ -225,7 +226,7 @@ export function createRows(cx: WatchlistCx): RowsApi {
       >
         <FlagSpot row={r} selectedRows={cx.selectedRows} toggleFlags={(rows) => cx.toggleFlags(rows)} />
         <Show when={settings().logo}>
-          <span class="ot-ticker-logo ot-ticker-logo--md watchlist-logo" aria-hidden="true">{r.short.charAt(0)}</span>
+          <TickerLogo class="ot-ticker-logo ot-ticker-logo--md watchlist-logo" symbol={r.ticker} letter={r.short.charAt(0)} />
         </Show>
         <div class="watchlist-tile-main">
           <div class="watchlist-tile-line">

@@ -2,9 +2,9 @@
  * Strategy Tester — the reference desktop app 3.4.1 footer report panel
  * (.tmp/backtester/design/doc/STRATEGY-TESTER-DESIGN-3.4.1.md).
  *
- * Shown under the chart while the active chart holds a strategy, Bar Replay
- * is on, the trade journal is open or a broker plugin is connected (its account
- * manager, #315): a 38 px
+ * Shown under the chart while the active chart holds a strategy, Bar Replay or
+ * paper trading is on, the trade journal is open or a broker plugin is connected
+ * (its account manager, #315): a 38 px
  * footer bar with one tab per strategy (icon + short title + caret menu) and
  * Collapse / Maximize buttons, then the report (toolbar + Metrics or Trades
  * view). Clicking the active tab closes (collapses) the report.
@@ -40,12 +40,14 @@ import { replayStarted } from "../../data/replay";
 import { tradingUi } from "../../data/trading/trading-ui";
 import { pluginBroker } from "../../data/trading/plugin-broker";
 import { AccountManager, AccountTabTitle } from "../trading/AccountManager";
+import { paperBroker } from "../../data/trading/paper-broker";
 import { replayBroker } from "../../data/trading/replay-broker";
 import { cachedSymbolSessions, symbolSessions } from "../../data/session";
 import { DEFAULT_SYMBOL, type BacktestReport } from "../../backtester/types";
 import { REPLAY_TABS, STRATEGY_TABS, reportSheets, reportXlsxFileName, type ReportTab } from "./xlsx-report";
 import { buildXlsx } from "./xlsx-writer";
 import { saveFile } from "../../data/save-file";
+import { translate } from "../../i18n/translator";
 
 /** Tab id of the Replay Trading tab (strategy tabs use their study ids). */
 const REPLAY_TAB = "replay-trading";
@@ -85,6 +87,8 @@ type Props = {
   onSymbol: (symbol: string) => void;
   /** The Replay Trading tab exists (the Bar Replay toolbar shows). */
   replayTab?: boolean;
+  /** The Paper trading tab exists (paper trading is on outside Bar Replay). */
+  paperTab?: boolean;
   /** Chart type of the active chart (synthetic types: no High detalization, no history ticks). */
   chartStyle?: string;
   /** Chart time zone: its menu label and the IANA zone it shows (trade journal). */
@@ -95,6 +99,11 @@ export function StrategyTesterPanel(props: Props) {
   let rootRef: HTMLElement | undefined;
   /** A broker plugin is connected: its account manager is a tab. */
   const accountShown = () => !!pluginBroker.status()?.active;
+  /** Replay Trading or Paper trading: the account report tab. */
+  const tradingTab = () => !!props.replayTab || !!props.paperTab;
+  /** The broker behind that tab. */
+  const tradingBroker = () => (props.replayTab ? replayBroker : paperBroker);
+  const tradingTitle = () => (props.replayTab ? "Replay Trading" : translate("Paper trading"));
   const [selected, setSelected] = createSignal<string | null>(null);
   const [menuFor, setMenuFor] = createSignal<{ id: string; anchor: HTMLElement } | null>(null);
   // The strategies' entries change outside Solid: a script compiled (its declared title), a plugin's script sent
@@ -119,11 +128,11 @@ export function StrategyTesterPanel(props: Props) {
   createEffect(() => {
     const ids = strategyIds();
     const cur = selected();
-    if (cur === REPLAY_TAB && props.replayTab) return;
+    if (cur === REPLAY_TAB && tradingTab()) return;
     if (cur === JOURNAL_TAB && tradeJournal.open()) return;
     if (cur === ACCOUNT_TAB && accountShown()) return;
     if (!cur || !ids.includes(cur))
-      setSelected(ids[ids.length - 1] ?? (props.replayTab ? REPLAY_TAB : tradeJournal.open() ? JOURNAL_TAB : accountShown() ? ACCOUNT_TAB : null));
+      setSelected(ids[ids.length - 1] ?? (tradingTab() ? REPLAY_TAB : tradeJournal.open() ? JOURNAL_TAB : accountShown() ? ACCOUNT_TAB : null));
   });
   // The account manager tab comes forward when a broker is connected (Trade > Account manager asks for it too).
   createEffect(
@@ -159,7 +168,7 @@ export function StrategyTesterPanel(props: Props) {
   };
   createEffect(
     on(
-      () => !!props.replayTab,
+      tradingTab,
       (shown, was) => {
         if (shown && !was) showReplayTab();
       },
@@ -169,7 +178,7 @@ export function StrategyTesterPanel(props: Props) {
     on(
       tradingUi.reportRequest,
       () => {
-        if (props.replayTab) showReplayTab();
+        if (tradingTab()) showReplayTab();
       },
       { defer: true },
     ),
@@ -189,7 +198,7 @@ export function StrategyTesterPanel(props: Props) {
   /** "Download data as XLSX": the report's workbook (the reference app's
    *  sheets, see xlsx-report.ts). */
   const reportOf = (id: string): BacktestReport | null =>
-    id === REPLAY_TAB ? replayBroker.report() : strategyTester.run(strategyTester.activeChartId(), strategyKeyOf(id))?.report ?? null;
+    id === REPLAY_TAB ? tradingBroker().report() : strategyTester.run(strategyTester.activeChartId(), strategyKeyOf(id))?.report ?? null;
   async function downloadXlsx(id: string) {
     const report = reportOf(id);
     if (!report) return;
@@ -209,7 +218,7 @@ export function StrategyTesterPanel(props: Props) {
       tabs,
     );
     const blob = new Blob([buildXlsx(sheets)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    void saveFile(reportXlsxFileName(id === REPLAY_TAB ? "Replay Trading" : title(id), sym), blob);
+    void saveFile(reportXlsxFileName(id === REPLAY_TAB ? tradingTitle() : title(id), sym), blob);
   }
 
   const contentHeight = () => strategyTester.height() || DEFAULT_HEIGHT;
@@ -251,7 +260,7 @@ export function StrategyTesterPanel(props: Props) {
   };
 
   return (
-    <Show when={strategyIds().length > 0 || props.replayTab || tradeJournal.open() || accountShown()}>
+    <Show when={strategyIds().length > 0 || tradingTab() || tradeJournal.open() || accountShown()}>
       <section
         ref={rootRef}
         class="st-panel"
@@ -268,21 +277,21 @@ export function StrategyTesterPanel(props: Props) {
         <div class="st-footer" id="footer-chart-panel">
           <div class="st-tabbar">
             <div class="st-tabs" role="tablist">
-              <Show when={props.replayTab}>
+              <Show when={tradingTab()}>
                 {(() => {
                   const active = () => selected() === REPLAY_TAB && !strategyTester.collapsed();
                   let caretRef: HTMLButtonElement | undefined;
                   return (
                     <div class="st-tab rt-tab" classList={{ "is-active": active() }} role="tab" aria-selected={active()} data-name="replay-trading-tab">
-                      <Tooltip text={active() ? "Close Replay Trading" : "Open Replay Trading"} side="top">
+                      <Tooltip text={active() ? "Close strategy report" : "Open strategy report"} side="top">
                         <button type="button" class="st-tab-btn" onClick={() => onTabClick(REPLAY_TAB)}>
                           <span class="st-tab-icon rt-tab-icon">
-                            <Icon name="replay-status" size={18} />
-                            <Show when={replayStarted()}>
+                            <Icon name={props.replayTab ? "replay-status" : "trade-paper-trading"} size={18} />
+                            <Show when={props.replayTab ? replayStarted() : paperBroker.enabled()}>
                               <span class="rt-tab-dot" />
                             </Show>
                           </span>
-                          <span class="st-tab-title">Replay Trading</span>
+                          <span class="st-tab-title">{tradingTitle()}</span>
                         </button>
                       </Tooltip>
                       <Tooltip text="Open context menu" side="top">
@@ -418,6 +427,7 @@ export function StrategyTesterPanel(props: Props) {
           <div class="st-report">
             <Show when={selected() === REPLAY_TAB}>
               <ReplayTradingReport
+                paper={!props.replayTab}
                 intraday={props.intraday}
                 intervalSec={props.intervalSec}
                 interval={props.interval}
@@ -494,7 +504,7 @@ export function StrategyTesterPanel(props: Props) {
               <PopItem
                 title="Settings…"
                 icon="st-toolbar-settings"
-                disabled={!replayStarted()}
+                disabled={props.replayTab ? !replayStarted() : !paperBroker.enabled()}
                 onClick={() => {
                   setMenuFor(null);
                   tradingUi.openReplaySettings();
@@ -503,7 +513,7 @@ export function StrategyTesterPanel(props: Props) {
               <PopItem
                 title="Download data as XLSX"
                 icon="st-trades-download-csv"
-                disabled={!replayBroker.report()}
+                disabled={!tradingBroker().report()}
                 onClick={() => {
                   setMenuFor(null);
                   void downloadXlsx(REPLAY_TAB);

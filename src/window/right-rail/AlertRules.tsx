@@ -27,6 +27,7 @@ import { translate, translateWith } from "../../i18n/translator";
  * applied.
  */
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
+import { TickerLogo } from "../../components/TickerLogo";
 import { tickerOf } from "../../data/symbol-name";
 import { Icon } from "../../components/Icon";
 import { Tooltip } from "../../components/Tooltip";
@@ -257,9 +258,9 @@ function SourceIcon(props: { rule: AlertRule }) {
   );
 }
 
-/** Logo of a row (the letter badge). */
+/** Logo of a row (the symbol's icon, else its letter badge). */
 export const RowLogo = (props: { symbol: string }) => (
-  <span class="ot-ticker-logo ot-ticker-logo--sm alerts-panel-logo" aria-hidden="true">{tickerOf(props.symbol).charAt(0)}</span>
+  <TickerLogo class="ot-ticker-logo ot-ticker-logo--sm alerts-panel-logo" symbol={props.symbol} letter={tickerOf(props.symbol).charAt(0)} />
 );
 
 /** Logo of a watchlist alert's row. */

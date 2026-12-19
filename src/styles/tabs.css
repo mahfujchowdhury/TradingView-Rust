@@ -164,6 +164,13 @@
   vertical-align: middle;
   line-height: normal;
 }
+.empty-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
 
 .tab-link-indicator {
   height: 3px;

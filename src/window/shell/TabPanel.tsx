@@ -18,6 +18,7 @@
  */
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { Icon } from "../../components/Icon";
+import { TickerLogo } from "../../components/TickerLogo";
 import { quoteFor } from "../../data/quotes";
 import { setSubscription, clearSubscription } from "../../data/subscriptions";
 import { TabContextMenu, type TabMenuAnchor } from "./TabContextMenu";
@@ -306,7 +307,14 @@ export function TabPanel(props: Props) {
                         // Logo / ticker / layout-name derive from the tab.
                         switch (part.id) {
                           case "symbolLogo":
-                            return <span class="empty-logo"><span class="empty-logo-symbol">{tickerInitial(tickerOf(activePaneOf(tab).symbol))}</span></span>;
+                            return (
+                              <TickerLogo
+                                class="empty-logo"
+                                symbol={activePaneOf(tab).symbol}
+                                letter={tickerInitial(tickerOf(activePaneOf(tab).symbol))}
+                                letterClass="empty-logo-symbol"
+                              />
+                            );
                           case "ticker":
                             return <span class="tab-part tab-part-ticker" data-no-translate>{tickerOf(activePaneOf(tab).symbol)}</span>;
                           case "priceChangeIcon":
@@ -388,7 +396,12 @@ export function TabPanel(props: Props) {
             }}
           >
             <span class="tab-detach-ghost-title">
-              <span class="empty-logo"><span class="empty-logo-symbol">{tickerInitial(tickerOf(activePaneOf(t()).symbol))}</span></span>
+              <TickerLogo
+                class="empty-logo"
+                symbol={activePaneOf(t()).symbol}
+                letter={tickerInitial(tickerOf(activePaneOf(t()).symbol))}
+                letterClass="empty-logo-symbol"
+              />
               <span class="title">{tabTitle(t())}</span>
             </span>
           </div>

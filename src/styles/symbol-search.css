@@ -26,6 +26,10 @@
   justify-content: center;
   z-index: 250;
 }
+/* A stale layer left by a dev hot reload must not dim the page again. */
+.symbol-search-backdrop ~ .symbol-search-backdrop {
+  background: transparent;
+}
 
 .symbol-search-dialog {
   width: 840px;

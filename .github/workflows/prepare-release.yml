@@ -1,20 +1,16 @@
 name: Prepare release
 
-# Cuts a release without manual steps (scripts/release-bump.mjs):
-#   1. bumps oakscriptjs and lightweight-charts-indicators to their latest
-#      release (the drawing core is vendored under vendor/);
-#   2. bumps the app version (patch, or minor on a manual run);
-#   3. runs the CI checks on the result;
-#   4. commits "CandleCraft <version>" to main, tags v<version>, pushes both;
-#   5. runs the Release workflow for that tag, which publishes the release
+# Cuts a release on demand (scripts/release-bump.mjs):
+#   1. bumps the app version (patch, or minor on a manual run);
+#   2. runs the CI checks on the result;
+#   3. commits "CandleCraft <version>" to main, tags v<version>, pushes both;
+#   4. runs the Release workflow for that tag, which publishes the release
 #      once all installers are built.
-# Triggers: nightly (patch) and manual (Actions tab -> "Run workflow", patch
-# or minor). Releases only when a library has a new version or main has
-# commits since the last version tag.
+# Manual only (Actions tab -> "Run workflow", patch or minor): no scheduled
+# dependency updates, so upstream library releases never change this app on
+# their own. Releases only when main has commits since the last version tag.
 # Nothing is pushed when a check fails.
 on:
-  schedule:
-    - cron: '0 4 * * *'
   workflow_dispatch:
     inputs:
       part:
@@ -55,7 +51,7 @@ jobs:
         working-directory: candlecraft
         run: npm ci
 
-      - name: Bump libraries and version
+      - name: Bump version
         id: bump
         shell: bash
         working-directory: candlecraft

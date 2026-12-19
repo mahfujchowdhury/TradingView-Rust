@@ -22,6 +22,7 @@
  */
 import { emitAppEvent } from "../../data/app-events";
 import { replayEnabled } from "../../data/replay";
+import { paperBroker } from "../../data/trading/paper-broker";
 import { tradingUi } from "../../data/trading/trading-ui";
 import { isIntradayInterval, tickerOf, type SessionId } from "../../data/datafeed";
 import { requestDataWindow } from "../../data/data-window-store";
@@ -274,7 +275,7 @@ export function installKeyboardShortcuts(a: ShortcutActions): () => void {
     if (e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && (e.code === "KeyB" || e.code === "KeyS" || e.code === "KeyT" || e.code === "KeyD")) {
       if (blocked) return;
       e.preventDefault();
-      if (!replayEnabled()) return;
+      if (!replayEnabled() && !paperBroker.enabled()) return;
       if (e.code === "KeyD" || e.code === "KeyT") tradingUi.setTicketTab(e.code === "KeyD" ? "dom" : "order");
       if (e.code === "KeyB" || e.code === "KeyS") tradingUi.openOrderTicket({ side: e.code === "KeyS" ? "sell" : "buy" });
       else if (!tradingUi.ticketOpen()) tradingUi.openOrderTicket();
@@ -294,7 +295,7 @@ export function installKeyboardShortcuts(a: ShortcutActions): () => void {
       // Alt+Shift+B / Alt+Shift+S: trading hotkeys (see Shift+B above).
       if (e.code === "KeyB" || e.code === "KeyS") {
         e.preventDefault();
-        if (replayEnabled()) tradingUi.openOrderTicket({ side: e.code === "KeyS" ? "sell" : "buy" });
+        if (replayEnabled() || paperBroker.enabled()) tradingUi.openOrderTicket({ side: e.code === "KeyS" ? "sell" : "buy" });
         return;
       }
       if (e.code === "KeyE") {

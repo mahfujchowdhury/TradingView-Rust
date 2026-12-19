@@ -19,6 +19,7 @@ Endpoints:
     GET  /values?field=sector[&market=...]           -> ["...", ...]
     GET  /quotes?symbols=NASDAQ:AAPL,BINANCE:BTCUSDT[&market=...][&columns=...]
                                                      -> {columns, rows: [{s, d}]}
+    GET  /logo?symbol=AAPL[&exchange=NASDAQ]          -> SVG logo from TradingView (404 when none)
     GET  /curves?codes=US,DE (or codes=all)          -> {"US": [13 yields], ...}
     GET  /calendar?from=YYYY-MM-DD&to=...            -> {economic, earnings, dividends, ipo}
     GET  /macro/yields?codes=US,DE                   -> {"US": {"10Y": 4.9, ...}, ...}
@@ -42,7 +43,7 @@ import time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 SCAN_BASE = "https://scanner.tradingview.com"
 
@@ -390,6 +391,93 @@ def _get_json(url: str, timeout: int = 30) -> dict:
 
 def tv_scan(payload: dict, market: str = "stock") -> dict:
     return _post_json(MARKET_URLS[market], payload)
+
+
+# ── Symbol logos ─────────────────────────────────────────────────────────────
+# The app bundles the common icons (src/assets/logos); anything else asks this
+# endpoint: it finds the symbol's TradingView logoid via the symbol search and
+# fetches the SVG once, keeping it for the session.
+LOGO_BASE = "https://s3-symbol-logo.tradingview.com/"
+SYMBOL_SEARCH_URL = "https://symbol-search.tradingview.com/symbol_search/v3/"
+# App exchange prefix -> TradingView exchange name, to prefer the listing asked for.
+TV_EXCHANGE_NAMES = {"NASDAQ": "NASDAQ", "NYSE": "NYSE", "AMEX": "AMEX", "DSE": "DSEBD", "DSEBD": "DSEBD"}
+CRYPTO_EXCHANGE_HINTS = ("BINANCE", "HYPERLIQUID", "BYBIT", "OKX", "COINBASE", "KRAKEN", "BITGET", "CRYPTO", "COIN")
+LOGO_CACHE: dict[str, tuple[bytes, str] | None] = {}
+
+
+def symbol_search_logos(text: str, search_type: str) -> list[dict]:
+    qs = urlencode({"text": text, "hl": "1", "exchange": "", "lang": "en", "search_type": search_type, "domain": "production"})
+    data = _get_json(f"{SYMBOL_SEARCH_URL}?{qs}")
+    out = []
+    for row in data.get("symbols") or []:
+        logo = row.get("logo")
+        if isinstance(logo, dict):
+            logo = logo.get("logoid")
+        logo = logo or row.get("logoid") or ""
+        out.append({
+            "symbol": re.sub(r"<[^>]+>", "", row.get("symbol") or "").upper(),
+            "exchange": (row.get("exchange") or "").upper(),
+            "logo": logo,
+        })
+    return out
+
+
+def resolve_logo(ticker: str, exchange: str = "") -> str | None:
+    t = ticker.strip().upper()
+    if not t or any(c in t for c in "/+*"):
+        return None
+    ex = exchange.strip().upper()
+    crypto = ex.startswith(CRYPTO_EXCHANGE_HINTS)
+    known = ex in TV_EXCHANGE_NAMES
+    # An unknown exchange code is an MT5 broker (EXNESS, …): its tickers can be
+    # stocks, indices, commodities or forex pairs, so try every family.
+    broker = bool(ex) and not known and not crypto
+    if crypto:
+        types = ["crypto"]
+    elif broker:
+        types = ["cfd", "forex", "crypto", "stocks", "etf"]
+    else:
+        types = ["stocks", "etf", "cfd", "forex"]
+    want_ex = TV_EXCHANGE_NAMES.get(ex, "")
+    fallback = None
+    for search_type in types:
+        try:
+            rows = symbol_search_logos(t, search_type)
+        except Exception:
+            continue
+        exact = [r for r in rows if r["logo"] and r["symbol"] == t]
+        if want_ex:
+            hit = next((r for r in exact if r["exchange"] == want_ex), None)
+            if hit:
+                return hit["logo"]
+        if exact and fallback is None:
+            fallback = exact[0]["logo"]
+        if crypto and not exact and fallback is None:
+            starts = [r for r in rows if r["logo"] and r["symbol"].startswith(t)]
+            if starts:
+                fallback = starts[0]["logo"]
+        if fallback and (not want_ex or crypto):
+            break
+    return fallback
+
+
+def fetch_logo(logo_path: str) -> tuple[bytes, str] | None:
+    headers = {k: v for k, v in REQUEST_HEADERS.items() if k != "Content-Type"}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f"{LOGO_BASE}{logo_path}.svg", headers=headers), timeout=20) as res:
+            return res.read(), "image/svg+xml"
+    except Exception:
+        return None
+
+
+def logo(symbol: str, exchange: str = "") -> tuple[bytes, str] | None:
+    key = f"{symbol.strip().upper()}|{exchange.strip().upper()}"
+    if key in LOGO_CACHE:
+        return LOGO_CACHE[key]
+    path = resolve_logo(symbol, exchange)
+    hit = fetch_logo(path) if path else None
+    LOGO_CACHE[key] = hit
+    return hit
 
 
 def market_payload(columns: list[str], filters: list[dict], sort: dict | None, rng: list[int], market: str = "stock") -> dict:
@@ -851,6 +939,15 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_bytes(self, body: bytes, content_type: str, status: int = 200) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Cache-Control", "public, max-age=604800")
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_OPTIONS(self) -> None:  # noqa: N802 (http.server naming)
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -892,6 +989,12 @@ class Handler(BaseHTTPRequestHandler):
                 ))
             elif url.path == "/calendar":
                 self._send(calendar(query["from"][0], query["to"][0]))
+            elif url.path == "/logo":
+                hit = logo(query.get("symbol", [""])[0], query.get("exchange", [""])[0])
+                if hit is None:
+                    self._send({"error": "no logo"}, 404)
+                else:
+                    self._send_bytes(*hit)
             else:
                 self._send({"error": "not found"}, 404)
         except Exception as exc:  # the UI shows the error text

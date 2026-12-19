@@ -2,8 +2,8 @@
  * Pieces the embedded widgets share (#339): the symbol's logo, its price and
  * change texts, and the click that tells the page which symbol was picked.
  */
-import { Show } from "solid-js";
 import { numberText } from "../../i18n/format";
+import { TickerLogo } from "../../components/TickerLogo";
 import { tickerOf } from "../../data/datafeed";
 import { postToPage } from "../host";
 
@@ -25,10 +25,13 @@ export const moveClass = (n: number | null | undefined): string => (n == null ||
 export function SymbolLogo(props: { symbol: string; url: string | null | undefined; size?: number }) {
   const size = () => `${props.size ?? 24}px`;
   return (
-    <span class="ot-w-logo" style={{ width: size(), height: size() }} aria-hidden="true">
-      <Show when={props.url} fallback={<span class="ot-w-logo-letter">{tickerOf(props.symbol).charAt(0)}</span>}>
-        {(url) => <img src={url()} alt="" loading="lazy" />}
-      </Show>
-    </span>
+    <TickerLogo
+      class="ot-w-logo"
+      style={{ width: size(), height: size() }}
+      symbol={props.symbol}
+      url={props.url}
+      letter={tickerOf(props.symbol).charAt(0)}
+      letterClass="ot-w-logo-letter"
+    />
   );
 }

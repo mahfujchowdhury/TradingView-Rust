@@ -1,11 +1,11 @@
-// Prepares a release (prepare-release.yml): bumps the two npm libraries to
-// their latest release, then the app version in every file that carries it.
+// Prepares a release (prepare-release.yml): bumps the app version in every
+// file that carries it. Library versions stay pinned by package-lock.json and
+// the vendored drawing core, so upstream library releases never change the app.
 //
 //   node scripts/release-bump.mjs <part>
 //     part: "patch" | "minor"
 //
-// Releases when a library has a new version or main has commits since the
-// last version tag.
+// Releases when main has commits since the last version tag.
 //
 // Writes release=true|false and version=<x.y.z> to $GITHUB_OUTPUT (stdout
 // without it). Files are changed only when release=true.
@@ -16,11 +16,6 @@ const [part = "patch"] = process.argv.slice(2);
 const sh = (cmd) => execSync(cmd, { encoding: "utf8" }).trim();
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const writeJson = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
-const semverCmp = (a, b) => {
-  const pa = a.split(".").map(Number), pb = b.split(".").map(Number);
-  for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] - pb[i];
-  return 0;
-};
 
 const output = (values) => {
   const lines = Object.entries(values).map(([k, v]) => `${k}=${v}`).join("\n") + "\n";
@@ -31,31 +26,13 @@ const output = (values) => {
 const pkg = readJson("package.json");
 const current = pkg.version;
 
-// npm libraries: dependency range "^x.y.z" against the latest published version.
-const npmLibs = ["oakscriptjs", "lightweight-charts-indicators"].map((name) => ({
-  name,
-  from: pkg.dependencies[name].replace(/^[\^~]/, ""),
-  to: sh(`npm view ${name} version`),
-}));
-
-// Drawing core: vendored under vendor/lightweight-charts-drawing, so a release
-// does not move it (see VENDOR.md there).
-
-const libChanges = npmLibs.filter((l) => semverCmp(l.to, l.from) > 0);
 const commits = Number(sh(`git rev-list --count v${current}..HEAD`));
-
-for (const l of npmLibs) console.error(`${l.name}: ${l.from} -> ${l.to}`);
 console.error(`commits since v${current}: ${commits}`);
 
-if (libChanges.length === 0 && commits === 0) {
+if (commits === 0) {
   console.error("Nothing to release.");
   output({ release: "false", version: current });
   process.exit(0);
-}
-
-// Libraries first: npm rewrites package.json and the lockfile.
-if (libChanges.length) {
-  sh(`npm install --save ${libChanges.map((l) => `${l.name}@${l.to}`).join(" ")}`);
 }
 
 const [major, minor, patch] = current.split(".").map(Number);

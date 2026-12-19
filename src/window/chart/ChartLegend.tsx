@@ -16,6 +16,7 @@
  * down a resolved `LegendValues` (or null while the pane is still loading).
  */
 import { Show, createSignal, type JSX } from "solid-js";
+import { TickerLogo } from "../../components/TickerLogo";
 import { Tooltip } from "../../components/Tooltip";
 import { localNumber } from "../../i18n/format";
 import { translateAs } from "../../i18n/translator";
@@ -51,6 +52,8 @@ export type LegendValues = {
 type Props = {
   /** Ticker shown as the main title piece (the fresh-install default field). */
   ticker: string;
+  /** Full symbol ("NASDAQ:AAPL"); resolves the bundled logo when logoUrl is absent. */
+  symbol?: string;
   /** Interval suffix as it appears in the tab title ("1D", "5", "1H", "10S"). */
   interval: string;
   /** Exchange prefix ("NASDAQ", "FX", "CRYPTOCAP"). */
@@ -262,11 +265,13 @@ export function ChartLegend(props: Props) {
                   onClick={(e) => { if (!props.onChangeSymbol) return; e.stopPropagation(); props.onChangeSymbol(); }}
                 >
                   <Show when={props.showLogo ?? true}>
-                    <span class="ot-ticker-logo ot-legend-logo" aria-hidden="true">
-                      <Show when={props.logoUrl} fallback={props.ticker.charAt(0)}>
-                        {(src) => <img class="ot-legend-logo-img" src={src()} alt="" />}
-                      </Show>
-                    </span>
+                    <TickerLogo
+                      class="ot-ticker-logo ot-legend-logo"
+                      symbol={props.symbol ?? props.ticker}
+                      url={props.logoUrl}
+                      letter={props.ticker.charAt(0)}
+                      imgClass="ot-legend-logo-img"
+                    />
                   </Show>
                   <Show when={props.showTitle ?? true}>
                     <span class="ot-legend-symbol" data-no-translate>{titleText()}</span>

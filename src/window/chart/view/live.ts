@@ -24,6 +24,7 @@ import { setDataForType, type OHLC } from "../chart-types";
 import { toOHLC } from "./helpers";
 import { type ChartCx } from "./context";
 import { serverNow } from "../../../data/server-clock";
+import { paperBroker } from "../../../data/trading/paper-broker";
 
 /** Shortest time between two live paints: 30 per second. The reference app's live updates come 25 ms apart at the
  *  closest (277 ms median), measured on a busy symbol. */
@@ -315,6 +316,8 @@ export function createLive(cx: ChartCx): LiveApi {
     } else {
       return null; // stale bar (older than last) — ignore
     }
+    // Paper trading (outside replay) checks its orders on the same live path.
+    if (!unchanged && !cx.replayActive) paperBroker.paneBar(paneId, props.symbol ?? "", { ...next, time: next.time as number });
     if (repaint && !unchanged) paintLiveOrDefer(next, appended);
     return { next, appended };
   }

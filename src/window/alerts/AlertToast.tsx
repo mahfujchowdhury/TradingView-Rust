@@ -15,6 +15,7 @@
  * A popup that leaves stops the sound of its alert.
  */
 import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
+import { TickerLogo } from "../../components/TickerLogo";
 import { tickerOf } from "../../data/symbol-name";
 import { stopAlertSound } from "../../data/alert-sounds";
 import { alertPile } from "../shell/toast-stack";
@@ -69,7 +70,7 @@ function AlertToast(props: {
             <div class="alert-toast-title">
               <span class="alert-toast-title-text">Alert on</span>
               <button type="button" class="alert-toast-ticker" onClick={() => props.onSymbol(props.toast.symbol)}>
-                <span class="ot-ticker-logo ot-ticker-logo--sm" aria-hidden="true">{ticker().charAt(0)}</span>
+                <TickerLogo class="ot-ticker-logo ot-ticker-logo--sm" symbol={props.toast.symbol} letter={ticker().charAt(0)} />
                 <span class="alert-toast-ticker-text">{ticker()}</span>
               </button>
             </div>

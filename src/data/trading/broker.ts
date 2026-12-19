@@ -5,18 +5,19 @@
  */
 import { isPaneInReplay, replayActivePane, replayEnabled, setReplayActivePane } from "../replay";
 import { strategyTester } from "../strategy-tester-store";
+import { paperBroker } from "./paper-broker";
 import { pluginBroker } from "./plugin-broker";
 import { replayBroker } from "./replay-broker";
 import type { ExitLevel, OrderRequest, TradingEvent } from "./types";
 
-/** The broker of a chart (none given: of the focused one). */
+/** The broker of a chart (none given: of the focused one): replay, paper trading, or the connected broker. */
 export function brokerOf(paneId?: number | null) {
-  if (paneId != null) return isPaneInReplay(paneId) ? replayBroker : pluginBroker;
-  return replayEnabled() && replayActivePane() !== null ? replayBroker : pluginBroker;
+  if (paneId != null) return isPaneInReplay(paneId) ? replayBroker : paperBroker.enabled() ? paperBroker : pluginBroker;
+  return replayEnabled() && replayActivePane() !== null ? replayBroker : paperBroker.enabled() ? paperBroker : pluginBroker;
 }
 
-/** A chart shows trading (its lines, the Buy / Sell buttons): in replay, or traded through the connected broker. */
-export const tradesOn = (paneId: number) => isPaneInReplay(paneId) || pluginBroker.trades(paneId);
+/** A chart shows trading (its lines, the Buy / Sell buttons): in replay, paper trading, or through the connected broker. */
+export const tradesOn = (paneId: number) => isPaneInReplay(paneId) || paperBroker.enabled() || pluginBroker.trades(paneId);
 
 /** Make a chart the focused one of its broker (its Buy / Sell buttons clicked). */
 export function focusPane(paneId: number) {
@@ -28,7 +29,7 @@ const refusals = new Set<(e: TradingEvent) => void>();
 
 /** The current broker, read through: every call goes to `brokerOf` its chart. */
 export const broker = {
-  version: () => replayBroker.version() + pluginBroker.version(),
+  version: () => replayBroker.version() + paperBroker.version() + pluginBroker.version(),
   activePane: () => brokerOf().activePane(),
   tradability: () => brokerOf().tradability(),
   /** What the broker of a chart (none given: of the focused one) supports. */
@@ -65,10 +66,12 @@ export const broker = {
   setPositionExitLevels: (levels: ExitLevel[], paneId?: number) => brokerOf(paneId).setPositionExitLevels(levels, paneId),
   onEvent(fn: (e: TradingEvent) => void): () => void {
     const offReplay = replayBroker.onEvent(fn);
+    const offPaper = paperBroker.onEvent(fn);
     const offPlugin = pluginBroker.onEvent(fn);
     refusals.add(fn);
     return () => {
       offReplay();
+      offPaper();
       offPlugin();
       refusals.delete(fn);
     };

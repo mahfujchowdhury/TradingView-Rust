@@ -11,6 +11,7 @@ import { translateWith } from "../../i18n/translator";
 import { For, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import { createDialogKeys } from "../../components/Dialog";
+import { TickerLogo } from "../../components/TickerLogo";
 import { replayBroker, type SessionResult } from "../../data/trading/replay-broker";
 import { tradingUi } from "../../data/trading/trading-ui";
 import { leaveReplayForBroker } from "../trading/connect-broker";
@@ -74,9 +75,12 @@ function EndDialog(props: { r: SessionResult; top: boolean }) {
     >
       <div ref={box} class="re-dialog" classList={{ "is-loss": !win }} role="dialog" aria-label={win ? "Congrats, trader!" : "Keep training"} data-name="replay-end-dialog">
         <div class="re-header" data-dialog-title>
-          <Show when={props.r.iconUrl} fallback={<span class="re-logo re-logo-letter">{props.r.symbol.replace(/^.*:/, "").slice(0, 1)}</span>}>
-            {(src) => <img class="re-logo" src={src()} alt="" />}
-          </Show>
+          <TickerLogo
+            class="re-logo re-logo-letter"
+            symbol={props.r.symbol}
+            url={props.r.iconUrl}
+            letter={props.r.symbol.replace(/^.*:/, "").slice(0, 1)}
+          />
         </div>
         <button type="button" class="re-close" aria-label="Close" onClick={close}>
           <CloseIcon />

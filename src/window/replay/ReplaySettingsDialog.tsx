@@ -16,8 +16,11 @@ import { Icon } from "../../components/Icon";
 import { Tooltip } from "../../components/Tooltip";
 import { translateWith } from "../../i18n/translator";
 import { getTickerInfo } from "../../data/datafeed";
+import { replayEnabled } from "../../data/replay";
 import type { CommissionType, ReplaySettings } from "../../data/trading/replay-account";
+import { paperBroker } from "../../data/trading/paper-broker";
 import { replayBroker } from "../../data/trading/replay-broker";
+import { translate } from "../../i18n/translator";
 import { tradingUi } from "../../data/trading/trading-ui";
 import { NumberField } from "../../components/form";
 import { Chevron } from "../../components/form/glyphs";
@@ -107,9 +110,11 @@ export function ReplaySettingsDialog() {
 }
 
 function SettingsDialog() {
-  const paneId = replayBroker.activePane();
-  const initial: ReplaySettings = { ...replayBroker.settings(paneId) };
-  const s = () => replayBroker.settings(paneId);
+  const paper = () => !replayEnabled() && paperBroker.enabled();
+  const b = () => (paper() ? paperBroker : replayBroker);
+  const paneId = b().activePane();
+  const initial: ReplaySettings = { ...b().settings(paneId) };
+  const s = () => b().settings(paneId);
   /** Undo labels: the reference app's input names. */
   const NAMES: Record<keyof ReplaySettings, string> = {
     initialCapital: "Initial Capital",
@@ -121,9 +126,9 @@ function SettingsDialog() {
     const next = { ...s(), ...patch };
     const keys = (Object.keys(patch) as (keyof ReplaySettings)[]).filter((k) => next[k] !== s()[k]);
     if (keys.length === 0) return;
-    replayBroker.changeSettings(next, keys.length === 1 ? `Change ${NAMES[keys[0]]}` : "Reset settings", paneId);
+    b().changeSettings(next, keys.length === 1 ? `Change ${NAMES[keys[0]]}` : "Reset settings", paneId);
   };
-  const symbol = replayBroker.symbol() ?? tradingUi.activeSymbol();
+  const symbol = b().symbol() ?? tradingUi.activeSymbol();
   const ticker = tickerOf(symbol);
   // "Same as chart": the currency the symbol trades in.
   const [chartCurrency] = createResource(
@@ -133,7 +138,7 @@ function SettingsDialog() {
         .then((i) => (i?.currency ?? "").toUpperCase() || "USD")
         .catch(() => "USD"),
   );
-  const chartCur = () => chartCurrency() ?? (initial.currency === "NONE" ? replayBroker.currency(paneId) : "USD");
+  const chartCur = () => chartCurrency() ?? (initial.currency === "NONE" ? b().currency(paneId) : "USD");
   const accountCur = () => (s().currency === "NONE" ? chartCur() : s().currency);
   const [more, setMore] = createSignal(MORE.includes(initial.currency));
 
@@ -155,9 +160,9 @@ function SettingsDialog() {
       backdrop="none"
       ref={box}
       class="rs-dialog"
-      label="Replay settings"
+      label={paper() ? translate("Paper trading") : "Replay settings"}
       data-name="replay-settings-dialog"
-      title={translateWith("Trading on historical data {0}", ticker)}
+      title={paper() ? translate("Paper trading") : translateWith("Trading on historical data {0}", ticker)}
       onClose={cancel}
       keys={{ capture: false }}
       onEscape={(e) => { e.preventDefault(); cancel(); }}
@@ -239,14 +244,14 @@ function SettingsDialog() {
               <Item
                 title="Reset settings"
                 onClick={() => {
-                  set(replayBroker.factoryDefaults());
+                  set(b().factoryDefaults());
                   close();
                 }}
               />
               <Item
                 title="Save as default"
                 onClick={() => {
-                  replayBroker.saveDefaults({ ...s() });
+                  b().saveDefaults({ ...s() });
                   close();
                 }}
               />

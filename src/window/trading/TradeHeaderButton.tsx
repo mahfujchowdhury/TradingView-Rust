@@ -1,10 +1,8 @@
 /*
  * Header "Trade" button. In Bar Replay it trades through the replay broker: the pill shows / hides the order ticket,
  * the "Trading options" chevron offers "Replay settings…", "Connect to broker…" (leaves replay for the broker
- * selection) and "Exit replay mode". Otherwise it trades through the
- * broker plugin the user connected (#315): the pill opens the broker picker until one is connected, then the order
- * ticket; the chevron opens the trading settings, connects another broker, turns trading on or off, shows the account
- * manager and disconnects.
+ * selection) and "Exit replay mode". Off replay the pill starts paper trading on the live chart (or toggles its
+ * ticket); the chevron turns paper trading on / off, opens its settings, and offers the broker plugin (#315) too.
  * DEMO / LIVE next to the title tells which account the orders go to.
  */
 import { Show, createSignal } from "solid-js";
@@ -13,6 +11,7 @@ import { Tooltip } from "../../components/Tooltip";
 import { Popover, PopDivider, PopItem } from "../screener/Popover";
 import { emitAppEvent } from "../../data/app-events";
 import { replayEnabled } from "../../data/replay";
+import { paperBroker } from "../../data/trading/paper-broker";
 import { pluginBroker } from "../../data/trading/plugin-broker";
 import { tradingUi } from "../../data/trading/trading-ui";
 import { translate } from "../../i18n/translator";
@@ -23,10 +22,16 @@ export function TradeHeaderButton() {
   let chevron: HTMLButtonElement | undefined;
   const [menu, setMenu] = createSignal(false);
   const replay = () => replayEnabled();
+  const paper = () => !replay() && paperBroker.enabled();
   const account = () => pluginBroker.account()?.account ?? null;
   const onPill = () => {
-    if (!replay() && !pluginBroker.status()?.active) tradingUi.setBrokerPicker(true);
-    else tradingUi.toggleTicket();
+    if (!replay() && !paper() && !pluginBroker.status()?.active) {
+      // No broker, no replay: the pill starts paper trading on the live chart.
+      paperBroker.setEnabled(true);
+      tradingUi.openOrderTicket();
+      return;
+    }
+    tradingUi.toggleTicket();
   };
   const run = (fn: () => void) => () => {
     setMenu(false);
@@ -42,12 +47,21 @@ export function TradeHeaderButton() {
             </span>
           </Show>
           Trade
-          <Show when={!replay() && account()}>
-            {(a) => (
-              <span class="trd-account-kind" classList={{ "is-live": !a().isDemo, "is-off": !pluginBroker.status()?.tradingEnabled }} data-name="trade-account-kind">
-                {a().isDemo ? translate("DEMO") : translate("LIVE")}
-              </span>
-            )}
+          <Show when={!replay() && (paper() || account())}>
+            <Show
+              when={!paper() && account()}
+              fallback={
+                <span class="trd-account-kind is-off" data-name="trade-account-kind">
+                  {translate("DEMO")}
+                </span>
+              }
+            >
+              {(a) => (
+                <span class="trd-account-kind" classList={{ "is-live": !a().isDemo, "is-off": !pluginBroker.status()?.tradingEnabled }} data-name="trade-account-kind">
+                  {a().isDemo ? translate("DEMO") : translate("LIVE")}
+                </span>
+              )}
+            </Show>
           </Show>
         </button>
       </Tooltip>
@@ -79,6 +93,16 @@ export function TradeHeaderButton() {
               </>
             }
           >
+            <PopItem
+              iconSpace
+              title={translate("Paper trading")}
+              selected={paper()}
+              onClick={run(() => paperBroker.setEnabled(!paperBroker.enabled()))}
+            />
+            <Show when={paper()}>
+              <PopItem iconSpace title={translate("Settings…")} onClick={run(() => tradingUi.openReplaySettings())} />
+            </Show>
+            <PopDivider />
             <PopItem iconSpace title={translate("Trading settings…")} onClick={run(() => emitAppEvent("chart-open-settings", { tab: "trading" }))} />
             <PopItem
               iconSpace

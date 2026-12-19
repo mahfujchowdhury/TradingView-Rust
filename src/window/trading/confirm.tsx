@@ -3,8 +3,8 @@
  * Cancel order) and "Close position" (Cancel / Close position), each with the
  * symbol logo, the symbol and the order or position.
  */
-import { Show, createSignal } from "solid-js";
 import { showConfirm } from "../../components/Dialogs";
+import { TickerLogo } from "../../components/TickerLogo";
 import { broker } from "../../data/trading/broker";
 import { pluginBroker } from "../../data/trading/plugin-broker";
 import { translate } from "../../i18n/translator";
@@ -17,13 +17,13 @@ function tickOf(): number {
 
 /** Symbol logo (round, 32 px); its first letter when there is none. */
 function SymbolLogo(props: { symbol: string }) {
-  const [failed, setFailed] = createSignal(false);
-  const url = () => broker.iconUrl(props.symbol);
-  const letter = () => (props.symbol.split(":").pop() ?? props.symbol).charAt(0).toUpperCase();
   return (
-    <Show when={url() && !failed()} fallback={<span class="ot-trd-confirm__logo is-letter">{letter()}</span>}>
-      <img class="ot-trd-confirm__logo" src={url()!} alt="" onError={() => setFailed(true)} />
-    </Show>
+    <TickerLogo
+      class="ot-trd-confirm__logo is-letter"
+      symbol={props.symbol}
+      url={broker.iconUrl(props.symbol)}
+      letter={(props.symbol.split(":").pop() ?? props.symbol).charAt(0).toUpperCase()}
+    />
   );
 }
 

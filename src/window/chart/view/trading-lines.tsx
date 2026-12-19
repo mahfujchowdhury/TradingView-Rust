@@ -26,13 +26,15 @@
  * the last replayed price, the spread between). One-click trading is
  * app-wide (trading-prefs.ts).
  */
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type JSX } from "solid-js";
 import type { Time } from "lightweight-charts";
 import { Icon } from "../../../components/Icon";
 import { Tooltip } from "../../../components/Tooltip";
 import { tradingPrefs } from "../../../data/trading/trading-prefs";
 import { tradingAppearance, type TradingAppearance } from "../../header/chart-settings";
 import { broker, brokerOf, focusPane, tradesOn } from "../../../data/trading/broker";
+import { paperBroker } from "../../../data/trading/paper-broker";
+import { replayBroker } from "../../../data/trading/replay-broker";
 import { pluginBroker } from "../../../data/trading/plugin-broker";
 import { ticketQty, tradingUi } from "../../../data/trading/trading-ui";
 import type { TradingOrder, TradingPosition } from "../../../data/trading/types";
@@ -127,6 +129,14 @@ export function createTradingLines(cx: ChartCx): TradingLinesApi {
   const on = () => tradesOn(paneId);
   // The plugin broker maps this chart's symbol to its ticker.
   onCleanup(pluginBroker.registerChart(paneId, () => cx.props.symbol));
+  // Paper trading: the chart's loaded bars give its account a starting price.
+  createEffect(() => {
+    const s = cx.shownSeries();
+    const b = cx.latestBar();
+    // Untracked: the feed bumps the broker's version, which an effect tracking it would loop on.
+    if (s?.symbol && b) untrack(() => paperBroker.paneBar(paneId, s.symbol!, { ...b, time: b.time as number }));
+  });
+  onCleanup(() => paperBroker.paneStopped(paneId));
   /** This chart's Trading settings. */
   const ta = (): TradingAppearance => cx.appearance().trading ?? DEFAULT_TRADING;
   const tick = () => cachedSymbolSessions(cx.props.symbol ?? "")?.mintick ?? broker.quote()?.minTick ?? 0.01;
@@ -135,6 +145,8 @@ export function createTradingLines(cx: ChartCx): TradingLinesApi {
   const executions = () => (on() && ta().executions ? broker.executions(paneId) : []);
   /** What this chart's broker supports (#320): the lines offer only that. */
   const caps = () => broker.capabilities(paneId);
+  /** The replay broker's mark on its quantity chips; paper trading shows none. */
+  const replayMark = () => brokerOf(paneId) === replayBroker;
   /** One-click trading (app-wide). */
   const oneClick = () => tradingPrefs.prefs().oneClick;
   /** Cancel / close: asked first, unless one-click trading is on. */
@@ -450,7 +462,7 @@ export function createTradingLines(cx: ChartCx): TradingLinesApi {
               onContextMenu={(e) => openMenu(e, o()!)}
             >
               <span class="ot-trd-chip__part is-qty">
-                <Icon name="replay-status" size={14} />
+                <Show when={replayMark()}><Icon name="replay-status" size={14} /></Show>
                 {fmtQty(o()!.qty)}
               </span>
               <Show when={canMove(caps(), o()!)} fallback={<span class="ot-trd-chip__part is-text" classList={toneClass(bracketPl(o()!)?.tone)}>{bracketPl(o()!)?.text ?? orderChipText(o()!)}</span>}>
@@ -513,7 +525,7 @@ export function createTradingLines(cx: ChartCx): TradingLinesApi {
             <div class="ot-trd-chip is-position-chip" onPointerDown={stop} onMouseDown={stop} onContextMenu={(e) => openMenu(e, null)}>
               <Tooltip text={fmtPl(p.pos.pl, broker.currency(paneId))} side="top">
                 <span class="ot-trd-chip__part is-qty is-filled">
-                  <Icon name="replay-status" size={14} />
+                  <Show when={replayMark()}><Icon name="replay-status" size={14} /></Show>
                   {positionQtyText(p.pos)}
                 </span>
               </Tooltip>
@@ -704,7 +716,7 @@ export function createTradingLines(cx: ChartCx): TradingLinesApi {
             >
               <Tooltip text="Change order quantity" side="top">
                 <button type="button" class="ot-trd-chip__part is-qty" onPointerDown={(e) => onProjectDown(e, "main", toggleQtyCalc)} onMouseDown={stop} onClick={(e) => e.detail === 0 && toggleQtyCalc(e.currentTarget)}>
-                  <Icon name="replay-status" size={14} />
+                  <Show when={replayMark()}><Icon name="replay-status" size={14} /></Show>
                   {pr().qty !== null ? fmtQty(pr().qty!) : "\u2014"}
                 </button>
               </Tooltip>
@@ -752,7 +764,7 @@ export function createTradingLines(cx: ChartCx): TradingLinesApi {
             <Lead />
             <div class="ot-trd-chip" classList={{ "is-dotted-chip": p.k === "limit" }} onPointerDown={(e) => onProjectDown(e, p.k)} onMouseDown={stop}>
               <span class="ot-trd-chip__part is-qty">
-                <Icon name="replay-status" size={14} />
+                <Show when={replayMark()}><Icon name="replay-status" size={14} /></Show>
                 {project()!.qty !== null ? fmtQty(project()!.qty!) : "\u2014"}
               </span>
               <span class="ot-trd-chip__part is-text" classList={toneClass(text().tone)}>{text().text}</span>

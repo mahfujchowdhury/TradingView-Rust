@@ -1,6 +1,6 @@
 /*
- * Replay Trading panel body (bottom panel tab of Bar Replay): the strategy
- * report of the focused chart's paper trading account. Two icon tabs, Strategy
+ * Paper trading report panel body (Bar Replay, or paper trading on a live
+ * chart): the strategy report of the focused chart's paper account. Two icon tabs, Strategy
  * report (the Strategy Tester metrics) and List of trades (the trades table,
  * its Signal column titled "Order type"); "No data here, yet" until the first
  * trade.
@@ -8,8 +8,10 @@
 import { Show, createMemo } from "solid-js";
 import { Icon } from "../../components/Icon";
 import { Tooltip } from "../../components/Tooltip";
+import { paperBroker } from "../../data/trading/paper-broker";
 import { replayBroker } from "../../data/trading/replay-broker";
 import { tradingUi } from "../../data/trading/trading-ui";
+import { translate } from "../../i18n/translator";
 import { MetricsView } from "../strategy-tester/MetricsView";
 import { TradesView } from "../strategy-tester/TradesView";
 
@@ -32,6 +34,8 @@ const EmptyIcon = () => (
 const EMPTY_MIN_HEIGHT = 100;
 
 type Props = {
+  /** Paper trading on a live chart instead of Bar Replay. */
+  paper?: boolean;
   intraday: boolean;
   intervalSec: number;
   interval: string;
@@ -43,8 +47,10 @@ type Props = {
 };
 
 export function ReplayTradingReport(props: Props) {
-  const report = createMemo(() => replayBroker.report());
-  const symbol = () => replayBroker.symbol() ?? props.symbol;
+  const tradingBroker = () => (props.paper ? paperBroker : replayBroker);
+  const report = createMemo(() => tradingBroker().report());
+  const symbol = () => tradingBroker().symbol() ?? props.symbol;
+  const title = () => (props.paper ? translate("Paper trading") : "Replay Trading");
 
   return (
     <Show
@@ -57,7 +63,9 @@ export function ReplayTradingReport(props: Props) {
               <EmptyIcon />
             </Show>
             <div class="rt-empty-title">No data here, yet</div>
-            <div class="rt-empty-text">Choose a bar or date in Bar Replay and place at least one trade to see results.</div>
+            <Show when={!props.paper}>
+              <div class="rt-empty-text">Choose a bar or date in Bar Replay and place at least one trade to see results.</div>
+            </Show>
           </div>
         </Show>
       }
@@ -102,7 +110,7 @@ export function ReplayTradingReport(props: Props) {
                   report={r()}
                   intraday={props.intraday}
                   onShowOnChart={props.onShowOnChart}
-                  title="Replay Trading"
+                  title={title()}
                   symbol={symbol()}
                   interval={props.interval}
                   signalLabel="Order type"

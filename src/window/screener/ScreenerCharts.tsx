@@ -29,6 +29,7 @@ import {
   type UTCTimestamp,
 } from "../../chart-engine/ferro/lightweight-charts";
 import { Icon } from "../../components/Icon";
+import { TickerLogo } from "../../components/TickerLogo";
 import { CheckMarkBox } from "../../components/form";
 import { LoadingWheel } from "../../components/LoadingWheel";
 import { SquareTabs } from "./SquareTabs";
@@ -306,7 +307,7 @@ function MiniChart(props: { ticker: string; name: string | null; flag: FlagColor
             </span>
           )}
         </Show>
-        <span class="ot-ticker-logo ot-ticker-logo--md" aria-hidden="true">{props.ticker.charAt(0)}</span>
+        <TickerLogo class="ot-ticker-logo ot-ticker-logo--md" symbol={props.ticker} letter={props.ticker.charAt(0)} />
         <span class="scr-ticker-chip" data-no-translate title={props.name ? `${props.ticker} − ${props.name}` : props.ticker}>{props.ticker}</span>
         <Show when={screenerSettings().chartName && props.name}>
           <span class="scr-chart-name">{props.name}</span>

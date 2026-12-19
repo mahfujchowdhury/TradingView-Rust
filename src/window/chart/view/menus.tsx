@@ -36,6 +36,7 @@ import { requestShare } from "../../../data/community/share";
 import { type ChartCx } from "./context";
 import { emitAppEvent } from "../../../data/app-events";
 import { replayEnabled } from "../../../data/replay";
+import { paperBroker } from "../../../data/trading/paper-broker";
 import { tradingUi } from "../../../data/trading/trading-ui";
 import { sourceCodeMenuRows } from "./source-code-rows";
 import type { ScaleTarget } from "./scales";
@@ -733,7 +734,7 @@ export function createMenus(cx: ChartCx): MenusApi {
     const studyId = studyPane?.key ?? null;
     const studyTitle = studyId ? cx.controller?.getLegend().find((r) => r.id === studyId)?.title ?? null : null;
     const openTicket = (side: "buy" | "sell" | undefined) => {
-      if (!replayEnabled()) return;
+      if (!replayEnabled() && !paperBroker.enabled()) return;
       const bars = cx.raw;
       const last = bars.length ? bars[bars.length - 1].close : null;
       tradingUi.openOrderTicket({ side, price: rawPrice ?? undefined, last });

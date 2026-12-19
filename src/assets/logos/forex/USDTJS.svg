@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="18" height="18" viewBox="0 0 18 18"><defs><clipPath id="fb"><circle cx="6.6" cy="9" r="6.4"/></clipPath><clipPath id="fq"><circle cx="11.4" cy="9" r="6.4"/></clipPath></defs><g clip-path="url(#fb)"><svg x="0.2" y="2.6" width="12.8" height="12.8" viewBox="0 0 512 512">
+  <path fill="#bd3d44" d="M0 0h512v512H0"/>
+  <path stroke="#fff" stroke-width="40" d="M0 58h512M0 137h512M0 216h512M0 295h512M0 374h512M0 453h512"/>
+  <path fill="#192f5d" d="M0 0h390v275H0z"/>
+  <marker id="us-a" markerHeight="30" markerWidth="30">
+    <path fill="#fff" d="m15 0 9.3 28.6L0 11h30L5.7 28.6"/>
+  </marker>
+  <path fill="none" marker-mid="url(#us-a)" d="m0 0 18 11h65 65 65 65 66L51 39h65 65 65 65L18 66h65 65 65 65 66L51 94h65 65 65 65L18 121h65 65 65 65 66L51 149h65 65 65 65L18 177h65 65 65 65 66L51 205h65 65 65 65L18 232h65 65 65 65 66z"/>
+</svg></g><g clip-path="url(#fq)"><svg x="5" y="2.6" width="12.8" height="12.8" viewBox="0 0 512 512">
+  <path fill="#060" d="M0 0h512v512H0z"/>
+  <path fill="#fff" d="M0 0h512v365.7H0z"/>
+  <path fill="#c00" d="M0 0h512v146.3H0z"/>
+  <g fill="#f8c300" transform="translate(-256)scale(.73143)">
+    <path d="M672 340.7a12.5 12.5 0 0 1 23.3 5.9v50h9.4v-50a12.5 12.5 0 0 1 23.3-5.9 29.5 29.5 0 1 0-56 0"/>
+    <path fill="#fff" d="M678.7 327.6a20 20 0 0 1 21.3 9.6 20 20 0 0 1 21.3-9.6 21.5 21.5 0 0 0-42.6 0"/>
+    <path id="tj-a" d="M695.3 376.6a38 38 0 0 1-63.8 24.3 39.5 39.5 0 0 1-59.8 17.5c3.7 36.4 58.3 29 62.3-6.4 17.2 30.1 55 21.5 66-15.4z"/>
+    <use xlink:href="#tj-a" width="100%" height="100%" transform="matrix(-1 0 0 1 1400 0)"/>
+    <path id="tj-b" d="M658.8 441.3c-7.6 16.5-22.8 19.3-36.1 6 0 0 5.3-3.8 11-4.8a18 18 0 0 1 4.3-14.3 22 22 0 0 1 9 11.8c8-1 11.8 1.3 11.8 1.3"/>
+    <use xlink:href="#tj-b" width="100%" height="100%" transform="rotate(9.4 700 804)"/>
+    <use xlink:href="#tj-b" width="100%" height="100%" transform="rotate(18.7 700 804)"/>
+    <path fill="none" stroke="#f8c300" stroke-width="16" d="M603 478a340 340 0 0 1 194 0"/>
+    <g transform="translate(700 380)">
+      <g transform="translate(0 -140)">
+        <path id="tj-c" d="m488533-158734-790463 574305L0-513674l301930 929245-790463-574305z" transform="scale(.00005)"/>
+      </g>
+      <g id="tj-d">
+        <use xlink:href="#tj-c" width="100%" height="100%" transform="translate(-70 -121.2)"/>
+        <use xlink:href="#tj-c" width="100%" height="100%" transform="translate(-121.2 -70)"/>
+        <use xlink:href="#tj-c" width="100%" height="100%" transform="translate(-140)"/>
+      </g>
+      <use xlink:href="#tj-d" width="100%" height="100%" transform="scale(-1 1)"/>
+    </g>
+  </g>
+</svg></g><circle cx="6.6" cy="9" r="6.4" fill="none" stroke="#808080" stroke-opacity=".55" stroke-width=".8"/><circle cx="11.4" cy="9" r="6.4" fill="none" stroke="#f2f2f2" stroke-width="1.1"/><circle cx="11.4" cy="9" r="6.95" fill="none" stroke="#808080" stroke-opacity=".45" stroke-width=".5"/></svg>

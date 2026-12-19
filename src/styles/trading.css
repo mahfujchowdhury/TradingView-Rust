@@ -622,8 +622,16 @@ html.theme-light {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
   background: #434651;
   font-size: 11px;
+}
+.trd-toast-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
 }
 .trd-toast.is-placed.is-buy .trd-toast-icon {
   background: var(--ot-tint-blue-15);
