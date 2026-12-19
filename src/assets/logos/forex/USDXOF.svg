@@ -1,4 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="18" height="18" viewBox="0 0 18 18"><defs><clipPath id="fb"><circle cx="6.6" cy="9" r="6.4"/></clipPath><clipPath id="fq"><circle cx="11.4" cy="9" r="6.4"/></clipPath></defs><g clip-path="url(#fb)"><svg x="0.2" y="2.6" width="12.8" height="12.8" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="18" height="18" viewBox="0 0 18 18"><defs><clipPath id="fq"><circle cx="12.2" cy="6.5" r="4.9"/></clipPath><clipPath id="fb"><circle cx="6.7" cy="11.2" r="6.1"/></clipPath></defs><g clip-path="url(#fq)"><svg x="7.3" y="1.6" width="9.8" height="9.8" viewBox="0 0 512 512">
+  <g fill-rule="evenodd" stroke-width="1pt">
+    <path fill="#0b7226" d="M0 0h170.7v512H0z"/>
+    <path fill="#ff0" d="M170.7 0h170.6v512H170.7z"/>
+    <path fill="#bc0000" d="M341.3 0H512v512H341.3z"/>
+  </g>
+  <path fill="#0b7226" d="m197 351.7 22-71.7-60.4-46.5h74.5l24.2-76 22.1 76H356L295.6 280l22.1 74-60.3-46.5z"/>
+</svg></g><g clip-path="url(#fb)"><svg x="0.6" y="5.1" width="12.2" height="12.2" viewBox="0 0 512 512">
   <path fill="#bd3d44" d="M0 0h512v512H0"/>
   <path stroke="#fff" stroke-width="40" d="M0 58h512M0 137h512M0 216h512M0 295h512M0 374h512M0 453h512"/>
   <path fill="#192f5d" d="M0 0h390v275H0z"/>
@@ -6,11 +13,4 @@
     <path fill="#fff" d="m15 0 9.3 28.6L0 11h30L5.7 28.6"/>
   </marker>
   <path fill="none" marker-mid="url(#us-a)" d="m0 0 18 11h65 65 65 65 66L51 39h65 65 65 65L18 66h65 65 65 65 66L51 94h65 65 65 65L18 121h65 65 65 65 66L51 149h65 65 65 65L18 177h65 65 65 65 66L51 205h65 65 65 65L18 232h65 65 65 65 66z"/>
-</svg></g><g clip-path="url(#fq)"><svg x="5" y="2.6" width="12.8" height="12.8" viewBox="0 0 512 512">
-  <g fill-rule="evenodd" stroke-width="1pt">
-    <path fill="#0b7226" d="M0 0h170.7v512H0z"/>
-    <path fill="#ff0" d="M170.7 0h170.6v512H170.7z"/>
-    <path fill="#bc0000" d="M341.3 0H512v512H341.3z"/>
-  </g>
-  <path fill="#0b7226" d="m197 351.7 22-71.7-60.4-46.5h74.5l24.2-76 22.1 76H356L295.6 280l22.1 74-60.3-46.5z"/>
-</svg></g><circle cx="6.6" cy="9" r="6.4" fill="none" stroke="#808080" stroke-opacity=".55" stroke-width=".8"/><circle cx="11.4" cy="9" r="6.4" fill="none" stroke="#f2f2f2" stroke-width="1.1"/><circle cx="11.4" cy="9" r="6.95" fill="none" stroke="#808080" stroke-opacity=".45" stroke-width=".5"/></svg>
+</svg></g></svg>
