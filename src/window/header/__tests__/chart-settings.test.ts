@@ -278,6 +278,15 @@ describe("standard themes", () => {
     expect(stdThemeOf(d)).toBeNull(); // input untouched
   });
 
+  it("the light theme's gradient background has a distinct bottom colour", () => {
+    const d = makeDefaultDraft("light");
+    const sel = d["canvas:Background"].controls[0];
+    if (sel.kind === "select") sel.value = "Gradient";
+    const a = appearanceFrom(d);
+    expect(a.bgGradient).toBe(true);
+    expect(a.bgBottom).not.toBe(a.bg);
+  });
+
   it("the watermark is not a theme value", () => {
     const d = makeDefaultDraft("dark");
     const wm = d["canvas:Watermark"].controls[1];

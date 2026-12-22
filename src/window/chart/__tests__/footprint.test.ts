@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import type { Time } from "lightweight-charts";
+import { buildFootprints, DEFAULT_FOOTPRINT_INPUTS, type FootprintCache, type IntrabarData } from "../footprint";
+
+const raw = [
+  { time: 1000 as Time, open: 10, high: 11, low: 9, close: 10.5 },
+  { time: 1060 as Time, open: 10.5, high: 11, low: 10, close: 10.8 },
+];
+
+describe("buildFootprints live updates", () => {
+  it("rebuilds the forming bar when its last intrabar unit changes and keeps the earlier bar cached", () => {
+    // The live sub-bar path mutates the units in place; the next build must see it (not reuse the cached bar).
+    const data: IntrabarData = {
+      ticks: false,
+      incomplete: false,
+      layers: [{ interval: "1", units: [
+        { time: 1000, open: 10, high: 11, low: 9, close: 10.5, volume: 100 },
+        { time: 1060, open: 10.5, high: 11, low: 10, close: 10.8, volume: 80 },
+      ] }],
+    };
+    const cache: FootprintCache = new Map();
+    const first = buildFootprints(raw, data, DEFAULT_FOOTPRINT_INPUTS, 1, 60, null, cache);
+    expect(first.items[0].fp?.buy).toBeGreaterThan(0);
+    expect(first.items[1].fp).toBeDefined();
+    const firstVolume = first.items[1].fp!.buy + first.items[1].fp!.sell;
+
+    // A repeated snapshot with no change keeps the same footprint objects.
+    const same = buildFootprints(raw, data, DEFAULT_FOOTPRINT_INPUTS, 1, 60, null, cache);
+    expect(same.items[0].fp).toBe(first.items[0].fp);
+    expect(same.items[1].fp).toBe(first.items[1].fp);
+
+    // The forming unit gets more volume and a higher high: that bar is rebuilt, the earlier one is not.
+    Object.assign(data.layers[0].units[1], { high: 11.5, close: 11.2, volume: 180 });
+    const next = buildFootprints(raw, data, DEFAULT_FOOTPRINT_INPUTS, 1, 60, null, cache);
+    expect(next.items[0].fp).toBe(first.items[0].fp);
+    expect(next.items[1].fp).not.toBe(first.items[1].fp);
+    expect(next.items[1].fp!.buy + next.items[1].fp!.sell).toBeGreaterThan(firstVolume);
+  });
+});

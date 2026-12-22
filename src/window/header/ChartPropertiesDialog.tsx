@@ -42,7 +42,7 @@ import { broker } from "../../data/trading/broker";
 import { TransparencySlider } from "../drawings/ImageDialog";
 import { marketSession } from "../../data/market-session";
 import { showConfirm, showRename } from "../../components/Dialogs";
-import { isEconomicSymbol, isLocalSymbol } from "../../data/datafeed";
+import { footprintTicksSupported, isEconomicSymbol, isLocalSymbol } from "../../data/datafeed";
 import { symbolDetails } from "../chart/indicators/script-chart";
 import { tradingPrefs } from "../../data/trading/trading-prefs";
 import { FeatureCardIcon } from "./FeatureCard";
@@ -72,6 +72,8 @@ type Props = {
   /** The focused pane's symbol: "Open market status" shows only while its
    *  market is open. */
   symbol?: string;
+  /** The focused pane's interval: the footprint's tick-based calculation row shows on 1D and lower. */
+  interval?: string;
   /** Commit the edited draft to the focused pane ("active") or every pane in the
    *  layout ("all", from the "Apply to all" button). */
   onCommit: (draft: Draft, scope: "active" | "all") => void;
@@ -265,12 +267,27 @@ export function FormRowView(p: {
  *  (the Symbol tab mixes the chart-type form with its own rows). */
 type Entry = { tab: string; item: FormItem };
 
+/** A gradient whose two colours are equal draws nothing (the light defaults
+ *  were white on white): use the theme's gradient bottom colour instead. */
+function fixFlatBackgroundGradient(d: Draft): void {
+  const row = d["canvas:Background"];
+  const sel = row?.controls[0];
+  const top = row?.controls[1];
+  const bottom = row?.controls[2];
+  if (sel?.kind !== "select" || sel.value !== "Gradient" || top?.kind !== "color" || bottom?.kind !== "color") return;
+  if (top.color !== bottom.color) return;
+  const def = makeDefaultDraft()["canvas:Background"]?.controls[2];
+  if (def?.kind === "color" && def.color !== top.color) bottom.color = def.color;
+}
+
 export function ChartPropertiesDialog(props: Props) {
   const [active, setActive] = createSignal(props.initialTab ?? DEFAULT_SETTINGS_TAB);
   // Working copy, seeded from the committed snapshot when the dialog opens.
   // The app-wide Trading rows (one-click, sound, notifications, snapshots)
   // come from the app's trading settings, not from the chart.
-  const [draft, setDraft] = createStore<Draft>(cloneDraft({ ...(props.seed ?? makeDefaultDraft()), ...tradingPrefs.rows() } as Draft));
+  const seeded = cloneDraft({ ...(props.seed ?? makeDefaultDraft()), ...tradingPrefs.rows() } as Draft);
+  fixFlatBackgroundGradient(seeded);
+  const [draft, setDraft] = createStore<Draft>(seeded);
 
   const group = () => styleGroupOf(props.chartType ?? "candle");
   const entries = createMemo<Entry[]>(() => {
@@ -298,7 +315,19 @@ export function ChartPropertiesDialog(props: Props) {
     const other = LINKED[key];
     if (other && draft[other]) setDraft(other, "checked", next);
   };
-  const setControl = (key: string, idx: number, nv: CtrlValue) => setDraft(key, "controls", idx, nv);
+  const setControl = (key: string, idx: number, nv: CtrlValue) => {
+    setDraft(key, "controls", idx, nv);
+    if (key === "canvas:Background" && idx === 0) {
+      const row = draft[key];
+      const sel = row?.controls[0];
+      const top = row?.controls[1];
+      const bottom = row?.controls[2];
+      if (sel?.kind !== "select" || sel.value !== "Gradient" || top?.kind !== "color" || bottom?.kind !== "color") return;
+      if (top.color !== bottom.color) return;
+      const def = makeDefaultDraft()["canvas:Background"]?.controls[2];
+      if (def?.kind === "color" && def.color !== top.color) setDraft(key, "controls", 2, { ...bottom, color: def.color });
+    }
+  };
 
   /** Row visibility: `visibleWhen` select value + the intraday-only rule
    *  for the pre/post background row. */
@@ -309,9 +338,12 @@ export function ChartPropertiesDialog(props: Props) {
     if (tab === "legend" && r.label === "Open market status" && marketSession(props.symbol ?? "") !== "open") return false;
     if (r.symbolEvents && !hasSymbolEvents(props.symbol ?? "")) return false;
     if (r.exitLevels && !broker.capabilities().exitLevels) return false;
+    if (r.ticksOnly && !footprintTicksSupported(props.symbol, props.interval ?? "1D")) return false;
     if (!r.visibleWhen) return true;
-    const c = draft[keyOf(tab, r.visibleWhen.id)]?.controls?.[0];
-    return !!c && c.kind === "select" && r.visibleWhen.values.includes(c.value);
+    const when = r.visibleWhen;
+    if (when.checked && !!draft[keyOf(tab, when.checked.id)]?.checked !== when.checked.on) return false;
+    const c = draft[keyOf(tab, when.id)]?.controls?.[0];
+    return !!c && c.kind === "select" && when.values.includes(c.value);
   };
   /** Controls greyed out by their row's own state (a checkable row's
    *  controls follow its check box; the lock-ratio field is editable only

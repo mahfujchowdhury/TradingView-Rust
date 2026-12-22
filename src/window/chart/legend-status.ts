@@ -277,3 +277,30 @@ export function sessionTimeline(s: SymbolSessions, sec: number, week = false): T
     zone: `Exchange timezone: ${zoneTitle(tz, sec)}`,
   };
 }
+
+/** What the legend's footprint status shows (a Volume footprint chart). */
+export type LegendFootprint = {
+  /** Intervals of the data feeding the footprints, finest first ("1T": ticks); empty: none finer than the chart's. */
+  intervals: string[];
+  ticks: boolean;
+  incomplete: boolean;
+  /** Tick-based calculation: on, and whether it can be switched on here. */
+  tickData: boolean;
+  ticksSupported: boolean;
+  symbol: string;
+};
+
+/** Footprint status icon (its name in src/assets/icons): a candle with volume cells on its sides. */
+export const FOOTPRINT_ICON = "glyph-footprint-18";
+/** Warning status icon (incomplete data): a triangle with an exclamation mark. */
+export const WARNING_ICON = "glyph-warning-fill-18";
+
+/** Footprint status popup texts: the side of the volume from bar or tick price moves. */
+export const FOOTPRINT_STATUS_TEXT = {
+  title: "Up/down price volume",
+  bars: "Volume direction is based on price movement. Bars closing above the open count as buys, below — as sells. If the close equals the open, the bar is compared to the previous close. If those are equal too, it keeps the previous bar's direction. The first bar counts as a buy.",
+  ticks: "Volume direction is based on price movement between ticks. Trades above the previous price count as buys, below — as sells. Trades at an unchanged price keep the previous direction. The first tick counts as a buy.",
+  tickCalculation: "Tick-based calculation",
+  tickTooltip: "Recalculates the latest footprints using tick data. This improves the classification of volume as buys and sells. Available on intervals of 1D and lower.",
+  incompleteTitle: "Incomplete tick data",
+} as const;

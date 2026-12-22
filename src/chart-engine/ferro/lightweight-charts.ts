@@ -1378,6 +1378,14 @@ class ChartHost {
 
     // Custom series: the view gets the bars placed at this frame's x, then draws
     // itself with the app's canvas code (bar widths, profiles, footprints).
+    // Clip to this pane's plot: the overlay canvas spans the whole chart element
+    // (including the price-label gutter), so the one-bar margin the views get
+    // past the right edge would paint over the price axis.
+    this.ctx.save();
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, Math.round(ctx.rect.y * dpr));
+    this.ctx.beginPath();
+    this.ctx.rect(0, 0, ctx.rect.width, ctx.rect.height);
+    this.ctx.clip();
     for (const entry of [...this.customs]) {
       if (!entry.visible || this.paneOfEntry(entry) !== paneIndex) continue;
       const rows = entry.rows;
@@ -1438,6 +1446,7 @@ class ChartHost {
         return y === null ? null : y - ctx.rect.y;
       });
     }
+    this.ctx.restore();
     drawPaneViews("normal");
     drawPaneViews("top");
 
@@ -2207,6 +2216,36 @@ export function createChart(container: HTMLElement | string, options?: base.Char
     : options;
   const chart = base.createChart(el, createOptions) as unknown as IChartApi;
   if (options?.layout?.attributionLogo === false) void hideAttribution(chart);
+  let gradientSeq = 0;
+  /**
+   * FerroChart paints only a gradient background's top colour. The element
+   * behind its canvas gets the CSS gradient instead, and FerroChart's own
+   * background goes transparent so it shows through — plot and price axis both.
+   */
+  const applyGradientBackground = (bg?: { type?: string; topColor?: string; bottomColor?: string }) => {
+    const gradient =
+      bg?.type === ColorType.VerticalGradient && bg.topColor && bg.bottomColor && bg.topColor !== bg.bottomColor
+        ? `linear-gradient(to bottom, ${bg.topColor}, ${bg.bottomColor})`
+        : "";
+    el.style.backgroundImage = gradient;
+    const seq = ++gradientSeq;
+    if (!gradient) return;
+    void chart.whenReady().then(() => {
+      // A solid background asked for after this one keeps its own colour.
+      if (seq !== gradientSeq) return;
+      const fc = chart.ferrochart;
+      if (!fc) return;
+      try {
+        // FerroChart's theme is key by key: keep the other colours or they
+        // fall back to the light defaults.
+        const theme = { ...(fc.options().theme as Record<string, unknown>) };
+        delete theme.base;
+        theme.background = "rgba(0,0,0,0)";
+        fc.applyOptions({ theme });
+      } catch { /* the chart is gone */ }
+    });
+  };
+  applyGradientBackground(initialBg);
   const host = new ChartHost(el, chart);
   host.setTimeBehavior(behavior);
   const baseAddSeries = chart.addSeries.bind(chart) as unknown as (
@@ -2730,7 +2769,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
     applyOptions: (o: base.ChartOptions) => {
       // FerroChart renders a transparent background as black: resolve it to the
       // opaque panel behind the chart (the report charts ask for transparent).
-      const bg = (o as { layout?: { background?: { type?: string; color?: string; topColor?: string } } }).layout?.background;
+      const bg = (o as { layout?: { background?: { type?: string; color?: string; topColor?: string; bottomColor?: string } } }).layout?.background;
       const rawBg = bg?.type === "gradient" ? bg.topColor : bg?.color;
       if (bg !== undefined) transparentBackground = isTransparent(rawBg);
       const behind = transparentBackground ? opaqueBehind(el) : null;
@@ -2754,6 +2793,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       } else {
         baseApplyOptions(o);
       }
+      if (bg !== undefined) applyGradientBackground(bg);
       applyLookColors(o as Record<string, any>);
       applyScaleMargins(o as Record<string, any>);
       optionsCache = null;
@@ -2922,6 +2962,46 @@ export function createChart(container: HTMLElement | string, options?: base.Char
         else markerApi.setMarkers(markerList);
       };
 
+      // FerroChart's own last-value line and label belong to its series; a
+      // custom series has none, so draw them as a price line on the carrier:
+      // Value = the axis label, Name = its title plate, Line = the line itself.
+      let valueLine: PendingLine | null = null;
+      let lastValue: number | null = null;
+      let lastColor = "#808080";
+      const syncValueLine = () => {
+        const showLabel = entry.options.lastValueVisible === true;
+        const showLine = entry.options.priceLineVisible === true;
+        if (lastValue === null || (!showLabel && !showLine)) {
+          if (!valueLine) return;
+          const at = lines.indexOf(valueLine);
+          if (at >= 0) lines.splice(at, 1);
+          if (valueLine.handle) columns[0]?.removePriceLine(valueLine.handle);
+          valueLine = null;
+          host.invalidate();
+          return;
+        }
+        if (!valueLine) {
+          valueLine = { options: {}, handle: null };
+          lines.push(valueLine);
+          attachPlates();
+        }
+        const color = typeof entry.options.priceLineColor === "string" && entry.options.priceLineColor
+          ? entry.options.priceLineColor
+          : lastColor;
+        Object.assign(valueLine.options, {
+          price: lastValue,
+          color,
+          lineWidth: Math.max(1, Math.min(4, Number(entry.options.priceLineWidth ?? 1))),
+          lineStyle: Number(entry.options.priceLineStyle ?? 1),
+          lineVisible: showLine,
+          axisLabelVisible: showLabel,
+          title: typeof entry.options.title === "string" ? entry.options.title : "",
+        });
+        if (valueLine.handle) valueLine.handle.applyOptions(ferroPriceLine(valueLine.options));
+        else applyLines();
+        host.invalidate();
+      };
+
       // shortcut: the columns are rebuilt whole on every change; update them bar
       // by bar when a live custom chart needs it.
       const scale = () => {
@@ -2964,6 +3044,18 @@ export function createChart(container: HTMLElement | string, options?: base.Char
         }
         applyLines();
         applyMarkers();
+        // Last value of the visible columns: the view's last plot value (the
+        // close of a candle) and its direction colour for the label.
+        let last: number | null = null;
+        for (let i = values.length - 1; i >= 0 && last === null; i--) {
+          const v = values[i][values[i].length - 1];
+          if (typeof v === "number" && Number.isFinite(v)) last = v;
+        }
+        lastValue = last;
+        const row = entry.rows[entry.rows.length - 1]?.data as { color?: unknown; borderColor?: unknown } | undefined;
+        lastColor = [row?.color, row?.borderColor].find((c): c is string => typeof c === "string" && c !== "rgba(0,0,0,0)")
+          ?? (typeof entry.options.color === "string" ? entry.options.color : "#808080");
+        syncValueLine();
       };
       const changed = () => {
         entry.pane = paneNow();
@@ -3014,6 +3106,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
             autoscaleProvider = provider ?? null;
             scheduleAutoscale();
           }
+          syncValueLine();
           host.invalidate();
         },
         options: () => ({ priceFormat: { type: "price" }, ...entry.options, visible: entry.visible }),

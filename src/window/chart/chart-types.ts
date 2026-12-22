@@ -27,12 +27,10 @@ import {
   AreaSeries,
   BarSeries,
   BaselineSeries,
-  CandlestickSeries,
   LineSeries,
   LineStyle,
   LineType,
   createSeriesMarkers,
-  type CandlestickData,
   type IChartApi,
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
@@ -42,8 +40,10 @@ import type { ChartContext } from "oakscriptjs/script";
 import type { ChartTokens } from "./chart-tokens";
 import * as kv from "../../data/kv";
 import type { CandleStyleS } from "../header/chart-settings";
+import { FootprintPaneView, type FootprintSource } from "./footprint-view";
 import {
-  FootprintPaneView,
+  CandlePaneView,
+  type CandleBar,
   HiLoPaneView,
   HlcAreaPaneView,
   KagiPaneView,
@@ -51,7 +51,6 @@ import {
   ProfilePaneView,
   TpoHoverPrimitive,
   VolCandlePaneView,
-  toFootprint,
   toHiLo,
   toHlcArea,
   toProfile,
@@ -228,18 +227,23 @@ export function libLineStyle(style: number): LineStyle {
 const width4 = (w: number) => Math.max(1, Math.min(4, Math.round(w))) as 1 | 2 | 3 | 4;
 const TRANSPARENT = "rgba(0,0,0,0)";
 
-/** Candlestick options of a Body / Borders / Wick style (candle rows). */
-function candleOptions(c: CandleStyleS) {
+/** Body / border / wick colours of one candle; a hidden part is transparent.
+ *  The custom candlestick view draws these (FerroChart's own candlestick
+ *  series only takes the two body colours). */
+export function candleRow(b: Candle, up: boolean, c: CandleStyleS, hollow = false): CandleBar {
   return {
-    upColor: c.body ? c.bodyUp : TRANSPARENT,
-    downColor: c.body ? c.bodyDown : TRANSPARENT,
-    wickVisible: c.wick,
-    wickUpColor: c.wickUp,
-    wickDownColor: c.wickDown,
-    borderVisible: c.border,
-    borderUpColor: c.borderUp,
-    borderDownColor: c.borderDown,
+    ...b,
+    color: c.body && !hollow ? (up ? c.bodyUp : c.bodyDown) : TRANSPARENT,
+    borderColor: c.border ? (up ? c.borderUp : c.borderDown) : TRANSPARENT,
+    wickColor: c.wick ? (up ? c.wickUp : c.wickDown) : TRANSPARENT,
   };
+}
+/** Candles coloured by their own direction, or by the previous close. */
+function coloredCandles(bars: Candle[], c: CandleStyleS): CandleBar[] {
+  return bars.map((b, i) => {
+    const up = c.prevClose ? b.close >= (i > 0 ? bars[i - 1].close : b.open) : b.close >= b.open;
+    return candleRow(b, up, c);
+  });
 }
 
 /** Types whose series is rebuilt from the whole history on every live bar
@@ -254,6 +258,12 @@ export type SeriesHost = {
   addSeries(definition: any, options?: any, paneIndex?: number): any;
   addCustomSeries(view: any, options?: any, paneIndex?: number): any;
 };
+
+/** The footprint view of each footprint series. */
+const footprintViews = new WeakMap<object, FootprintPaneView>();
+export function footprintViewOf(series: AnySeries | null | undefined): FootprintPaneView | null {
+  return series ? footprintViews.get(series) ?? null : null;
+}
 
 export function createSeriesForType(
   chart: SeriesHost,
@@ -278,7 +288,7 @@ export function createSeriesForType(
       });
     case "hollowCandle":
       // Per-bar colours in setDataForType (hollow rule).
-      return add(CandlestickSeries, candleOptions(st.hollowCandle));
+      return addCustom(new CandlePaneView(), { priceLineVisible: true });
     case "line":
     case "lineWithMarkers":
     case "stepline": {
@@ -351,8 +361,12 @@ export function createSeriesForType(
       series.attachPrimitive(new TpoHoverPrimitive(view));
       return series;
     }
-    case "volFootprint":
-      return addCustom(new FootprintPaneView(tokens), { priceLineVisible: true });
+    case "volFootprint": {
+      const view = new FootprintPaneView(tokens);
+      const series = addCustom(view, { priceLineVisible: true });
+      footprintViews.set(series, view);
+      return series;
+    }
     case "volCandles":
       return addCustom(new VolCandlePaneView(tokens), {
         priceLineVisible: true,
@@ -367,36 +381,17 @@ export function createSeriesForType(
           thinBars: st.range.thin,
         });
       }
-      return add(CandlestickSeries, {
-        upColor: st.range.body.up,
-        downColor: st.range.body.down,
-        borderUpColor: st.range.border.up,
-        borderDownColor: st.range.border.down,
-        wickUpColor: st.range.wick.up,
-        wickDownColor: st.range.wick.down,
-        borderVisible: true,
-        wickVisible: true,
-      });
+      return addCustom(new CandlePaneView(), { priceLineVisible: true });
     case "renko":
     case "pb": {
       // Up / Down bars = fill + border; per-brick colours (incl. projection)
       // in setDataForType. Renko wicks follow the Wick row.
-      const s = st[type];
-      return add(CandlestickSeries, {
-        upColor: s.up.fill,
-        downColor: s.down.fill,
-        borderUpColor: s.up.border,
-        borderDownColor: s.down.border,
-        borderVisible: true,
-        wickVisible: type === "renko" && st.renko.wick,
-        wickUpColor: type === "renko" ? st.renko.wickUp : s.up.border,
-        wickDownColor: type === "renko" ? st.renko.wickDown : s.down.border,
-      });
+      return addCustom(new CandlePaneView(), { priceLineVisible: true });
     }
     case "ha":
-      return add(CandlestickSeries, candleOptions(st.ha));
+      return addCustom(new CandlePaneView(), { priceLineVisible: true });
     default:
-      return add(CandlestickSeries, candleOptions(st.candle));
+      return addCustom(new CandlePaneView(), { priceLineVisible: true });
   }
 }
 
@@ -424,7 +419,7 @@ export function setDataForType(
   type: ChartTypeId,
   raw: OHLC[],
   tokens: ChartTokens,
-  extras?: { subMinute?: OHLC[]; lastForming?: boolean; sessions?: SymbolSessions | null },
+  extras?: { footprint?: FootprintSource; lastForming?: boolean; sessions?: SymbolSessions | null },
 ): void {
   const st = tokens.styles;
   const forming = !!extras?.lastForming;
@@ -452,9 +447,11 @@ export function setDataForType(
     case "tpo":
       custom.setData(toProfile(raw, type, st.svp, extras?.sessions ?? null, st.tpo));
       return;
-    case "volFootprint":
-      custom.setData(toFootprint(raw, extras?.subMinute));
+    case "volFootprint": {
+      const view = footprintViews.get(series);
+      if (view) custom.setData(view.build(raw, extras?.footprint, tokens));
       return;
+    }
     case "hlcArea":
       custom.setData(toHlcArea(raw));
       return;
@@ -527,17 +524,12 @@ export function setDataForType(
       // Hollow candles: colour = close vs the PREVIOUS close, fill = close
       // vs the bar's own open (close > open → hollow).
       const c = st.hollowCandle;
-      const data: CandlestickData[] = raw.map((r, i) => {
+      const data = raw.map((r, i): CandleBar => {
         const up = r.close >= (i > 0 ? raw[i - 1].close : r.open);
         const hollow = r.close > r.open;
-        return {
-          time: r.time, open: r.open, high: r.high, low: r.low, close: r.close,
-          color: hollow || !c.body ? TRANSPARENT : up ? c.bodyUp : c.bodyDown,
-          borderColor: up ? c.borderUp : c.borderDown,
-          wickColor: up ? c.wickUp : c.wickDown,
-        };
+        return candleRow({ time: r.time, open: r.open, high: r.high, low: r.low, close: r.close }, up, c, hollow);
       });
-      (series as ISeriesApi<"Candlestick">).setData(data);
+      custom.setData(data);
       return;
     }
     case "renko":
@@ -548,49 +540,49 @@ export function setDataForType(
       else if (type === "pb") bricks = toLineBreak(raw, st.pb.lines, forming);
       else bricks = toRangeBars(raw, rangeSize(raw), st.range.phantom, forming);
       keepTransformBars(series, bricks);
-      const data = bricks.map((b) => {
+      if (type === "range" && st.range.style === "Bars") {
+        const r = st.range;
+        custom.setData(bricks.map((b) => ({
+          time: b.time, open: b.open, high: b.high, low: b.low, close: b.close,
+          color: b.proj ? (b.up ? r.projUp : r.projDown) : (b.up ? r.up : r.down),
+        })));
+        return;
+      }
+      const data = bricks.map((b): CandleBar => {
         const base = { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close };
         if (type === "range") {
           const r = st.range;
-          if (r.style === "Bars") return { ...base, color: b.proj ? (b.up ? r.projUp : r.projDown) : (b.up ? r.up : r.down) };
-          if (!b.proj) return base;
-          const c = b.up ? r.projCandles.up : r.projCandles.down;
-          return { ...base, color: c, borderColor: c, wickColor: c };
+          if (b.proj) {
+            const c = b.up ? r.projCandles.up : r.projCandles.down;
+            return { ...base, color: c, borderColor: c, wickColor: c };
+          }
+          return {
+            ...base,
+            color: b.up ? r.body.up : r.body.down,
+            borderColor: b.up ? r.border.up : r.border.down,
+            wickColor: b.up ? r.wick.up : r.wick.down,
+          };
         }
         const s = st[type];
         const fb = b.proj ? (b.up ? s.projUp : s.projDown) : (b.up ? s.up : s.down);
-        return { ...base, color: fb.fill, borderColor: fb.border, ...(type === "renko" ? { wickColor: b.up ? st.renko.wickUp : st.renko.wickDown } : {}) };
+        const wickColor = type === "renko" && st.renko.wick ? (b.up ? st.renko.wickUp : st.renko.wickDown) : TRANSPARENT;
+        return { ...base, color: fb.fill, borderColor: fb.border, wickColor };
       });
-      (series as ISeriesApi<"Candlestick">).setData(data);
+      custom.setData(data);
       return;
     }
     case "ha": {
       const c = st.ha;
-      const ha = toHeikinAshi(raw);
-      (series as ISeriesApi<"Candlestick">).setData(c.prevClose ? prevCloseColored(ha, c) : ha);
+      custom.setData(coloredCandles(toHeikinAshi(raw), c));
       return;
     }
     default: {
       // candle
       const c = st.candle;
       const bars = raw.map((r) => ({ time: r.time, open: r.open, high: r.high, low: r.low, close: r.close }));
-      (series as ISeriesApi<"Candlestick">).setData(c.prevClose ? prevCloseColored(bars, c) : bars);
+      custom.setData(coloredCandles(bars, c));
     }
   }
-}
-
-/** "Color bars based on previous close": each bar's colours compare its close
- *  to the PREVIOUS bar's close (first bar: its own open). */
-function prevCloseColored(bars: Candle[], c: CandleStyleS): CandlestickData[] {
-  return bars.map((b, i) => {
-    const up = b.close >= (i > 0 ? bars[i - 1].close : b.open);
-    return {
-      ...b,
-      color: c.body ? (up ? c.bodyUp : c.bodyDown) : TRANSPARENT,
-      borderColor: up ? c.borderUp : c.borderDown,
-      wickColor: up ? c.wickUp : c.wickDown,
-    };
-  });
 }
 
 /** Last Heikin-Ashi bar (the value the HA series' own label shows). */

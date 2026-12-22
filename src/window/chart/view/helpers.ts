@@ -150,6 +150,10 @@ export function appearanceOptions(t: ReturnType<typeof readChartTokens>) {
     alignLabels: t.alignLabels,
   };
   return {
+    // FerroChart caps zoomed-in bar spacing at 50 px; the custom chart types
+    // (footprint cells, TPO letters) need more. The ferro compat layer forwards
+    // this key to FerroChart.create (see scripts/patch-chart-library.mjs).
+    maxBarSpacing: 320,
     layout: {
       background,
       textColor: t.scaleTextColor,

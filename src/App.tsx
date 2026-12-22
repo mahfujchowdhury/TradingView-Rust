@@ -1371,6 +1371,7 @@ function App() {
           chartType={chartType()}
           intraday={isIntradayResolution(interval())}
           symbol={activeFullSymbol() ?? symbol()}
+          interval={interval()}
           onCommit={commitChartSettings}
         />
       </Show>
