@@ -60,7 +60,7 @@ import { type Coords } from "../drawings/coords";
 import { DrawingsOverlay } from "../drawings/DrawingsOverlay";
 import { cursorForMode } from "../drawings/cursors";
 import { createChartCx, type ChartCore, type ChartCx, type ChartMenuState, type ChartViewProps, type ShownSeries } from "./view/context";
-import { appearanceOptions } from "./view/helpers";
+import { appearanceOptions, rightOffsetFromLastBar } from "./view/helpers";
 import { createNavigation } from "./view/navigation";
 import { createMenus } from "./view/menus";
 import { createPriceAxis } from "./view/price-axis";
@@ -495,7 +495,7 @@ export function ChartView(props: ChartViewProps) {
             const last = isTransformType(cx.activeType) ? cx.mainLastIndex() : null;
             // Bar spacing and right offset too: a chart a larger template
             // adds opens at them (reference app).
-            const scale = { barSpacing: cx.chart.timeScale().options().barSpacing, rightOffset: cx.chart.timeScale().scrollPosition() };
+            const scale = { barSpacing: cx.chart.timeScale().options().barSpacing, rightOffset: rightOffsetFromLastBar(cx.chart, cx.mainLastIndex()) };
             cx.edits.setVisibleRange(last != null ? { from: lr.from, to: lr.to, last, ...scale } : { from: lr.from, to: lr.to, ...scale });
           }, 250);
         }

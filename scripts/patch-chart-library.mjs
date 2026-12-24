@@ -7,6 +7,8 @@
 // 2. FerroChart caps bar spacing at 50 px when zoomed in. The custom chart types need more (footprint numbers from
 //    60 px, TPO letters several hundred), so the lightweight-charts compatibility layer passes `maxBarSpacing` through
 //    to `FerroChart.create`.
+// 3. The compatibility layer ignores the renderer. CandleCraft asks for WebGL2 explicitly: FerroChart's WebGPU renderer
+//    paints a transparent (`rgba(0,0,0,0)`) background as opaque black, which hides the gradient chart background.
 //
 // Each fix names the exact text it replaces; a library update that changes it stops the install, so the fix is looked
 // at again instead of silently dropped.
@@ -49,6 +51,13 @@ export const FERRO_FIXES = [
     // CandleCraft: bar spacing above FerroChart's 50 px default (footprint
     // numbers from 60 px, TPO letters more).
     if (typeof o.maxBarSpacing === 'number' && Number.isFinite(o.maxBarSpacing)) look.maxBarSpacing = o.maxBarSpacing;`,
+  },
+  {
+    file: "lightweight-charts.js",
+    from: `    if (typeof o.maxBarSpacing === 'number' && Number.isFinite(o.maxBarSpacing)) look.maxBarSpacing = o.maxBarSpacing;`,
+    to: `    if (typeof o.maxBarSpacing === 'number' && Number.isFinite(o.maxBarSpacing)) look.maxBarSpacing = o.maxBarSpacing;
+    // CandleCraft: explicit renderer (WebGL2 keeps a transparent background).
+    if (typeof o.renderer === 'string') look.renderer = o.renderer;`,
   },
 ];
 

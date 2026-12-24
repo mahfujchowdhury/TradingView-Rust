@@ -272,3 +272,12 @@ export function projectionBars(chart: IChartApi, mainLast: number | null): numbe
   const r = ts.getVisibleLogicalRange();
   return r ? Math.max(0, Math.round(r.to - ts.scrollPosition() - mainLast)) : 0;
 }
+
+/** Distance in bars from the main series' last bar to the right edge. The library counts
+ *  `scrollPosition()` from the last data point of any series, future bars included
+ *  (see projectionBars), so it understates the margin by the future-bar count. */
+export function rightOffsetFromLastBar(chart: IChartApi, mainLast: number | null): number {
+  if (mainLast == null) return 0;
+  const r = chart.timeScale().getVisibleLogicalRange();
+  return r ? r.to - mainLast : 0;
+}

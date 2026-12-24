@@ -22,7 +22,7 @@ import { liveBarSpacing } from "../control-bar";
 import { dailyLoadIsWhole, initialViewBars, type BarsResult, type SessionId } from "../../../data/datafeed";
 import { isTransformType, setDataForType } from "../chart-types";
 import { type ChartCx } from "./context";
-import { toOHLC, barsSpan, MIN_VISIBLE_BARS, SYMBOL_CHANGE_MAX_BACK } from "./helpers";
+import { toOHLC, barsSpan, MIN_VISIBLE_BARS, SYMBOL_CHANGE_MAX_BACK, rightOffsetFromLastBar } from "./helpers";
 import type { Accessor, Setter } from "solid-js";
 import { lowerBound } from "../time-search";
 
@@ -104,14 +104,14 @@ export function createSymbolLoad(cx: ChartCx): SymbolLoadApi {
     } else if (cx.chart && sym === lastClearedSym && (int !== lastClearedInt || sess !== lastClearedSess)) {
       const bs = liveBarSpacing(cx.chart);
       const leftTime = currentTokens().saveLeftEdge ? (cx.chart.timeScale().getVisibleRange()?.from as number | undefined) : undefined;
-      pendingScaleKeep = bs ? { barSpacing: bs, rightOffset: cx.chart.timeScale().scrollPosition(), leftTime } : null;
+      pendingScaleKeep = bs ? { barSpacing: bs, rightOffset: rightOffsetFromLastBar(cx.chart, cx.mainLastIndex()), leftTime } : null;
     } else {
       // Symbol change: the new symbol opens at the same bar spacing and the
       // same distance from its last bar (no farther back than
       // SYMBOL_CHANGE_MAX_BACK), not on the old symbol's bar numbers.
       const bs = cx.chart && cx.raw.length > 0 ? liveBarSpacing(cx.chart) : null;
       pendingScaleKeep = bs && sym !== lastClearedSym
-        ? { barSpacing: bs, rightOffset: Math.max(cx.chart!.timeScale().scrollPosition(), -SYMBOL_CHANGE_MAX_BACK), symbol: true }
+        ? { barSpacing: bs, rightOffset: Math.max(rightOffsetFromLastBar(cx.chart!, cx.mainLastIndex()), -SYMBOL_CHANGE_MAX_BACK), symbol: true }
         : null;
       // A genuine symbol change drops any queued date-range preset — it rode
       // an interval change on the previous symbol.
@@ -202,6 +202,11 @@ export function createSymbolLoad(cx: ChartCx): SymbolLoadApi {
     // Fresh series (possibly a new ADJ basis) — re-snap the 1W/1M live-volume
     // baseline from the reloaded bars on the next tick.
     cx.liveVolBase = null;
+    // FerroChart keeps the old interval's bar times on the time axis until every series has no
+    // data, which shifts the logical indices onto old dates (4h -> 1D showed April instead of the
+    // latest day). Empty the studies and helper series before setting the new bars.
+    cx.dropFutureSeries();
+    cx.chart.clearAllSeriesData();
     setDataForType(cx.series, cx.activeType, cx.raw, currentTokens(), cx.dataExtras());
       cx.afterSeriesData();
     cx.updateSessionBreaks();

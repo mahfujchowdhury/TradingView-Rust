@@ -14,7 +14,8 @@
  * command list cannot express).
  */
 import * as base from "@ferrochart/core/lightweight-charts";
-import type { PluginCtx } from "@ferrochart/core";
+import type { PluginCommand, PluginCtx } from "@ferrochart/core";
+import { gridDash, priceTicks, type GridDash } from "./grid";
 import { pinnedAxisPlates, stackedPlateTops } from "./axis-plates";
 import { priceAxisArea, priceOfY, priceSamples, timeAxisArea, yOfPrice, type PriceSample, type Rect } from "./pane-geometry";
 import { priceLinePlate } from "./price-line-label";
@@ -398,6 +399,8 @@ type ChartExtras = {
   removePane(paneIndex: number): void;
   swapPanes(first: number, second: number): void;
   removeSeries(series: ISeriesApi): void;
+  /** Empty every series on the chart (FerroChart drops old time-axis points only when none has data). */
+  clearAllSeriesData(): void;
   takeScreenshot(includeCrosshair?: boolean): HTMLCanvasElement;
   addSeries<T extends base.SeriesType>(
     definition: base.SeriesDefinition<T>,
@@ -477,8 +480,20 @@ class ChartHost {
   private gutter = 0;
   /** Width the chart canvas was last resized to, CSS px (null: the element's). */
   private cssWidth: number | null = null;
-  /** One overlay layer per FerroChart pane (pane id â†’ layer id). */
+  /** One overlay layer per FerroChart pane (pane id → layer id). */
   private readonly layers = new Map<number, number>();
+  /** One background grid layer per FerroChart pane (pane id → layer id). */
+  private readonly gridLayers = new Map<number, number>();
+  /** The app's grid options (FerroChart's own grid is solid only). */
+  private grid = {
+    vert: { visible: true, color: undefined as string | undefined, style: "solid" as GridDash },
+    horz: { visible: true, color: undefined as string | undefined, style: "solid" as GridDash },
+    fontSize: 11,
+  };
+  /** Times (UTC ms) of the time-axis ticks: the vertical grid lines sit on them. */
+  private gridTimes: number[] = [];
+  /** Theme grid colour, for a grid that gives visibility/style without a colour. */
+  private defaultGridColor = "#2e2e2e";
   /** Pane id â†’ index, read outside a frame (the build callback may not ask FerroChart). */
   private readonly paneOrder = new Map<number, number>();
   /** One transparent proxy element per pane, so `getHTMLElement` gives that pane's box. */
@@ -559,6 +574,73 @@ class ChartHost {
     this.ctx = this.canvas.getContext("2d")!;
     this.axisCtx = this.axisCanvas.getContext("2d")!;
     void chart.whenReady().then(() => this.register());
+    void chart.whenReady().then(() => {
+      const color = chart.ferrochart?.options().theme.grid;
+      if (typeof color === "string" && color) {
+        this.defaultGridColor = color;
+        this.invalidate();
+      }
+    });
+  }
+
+  /** The app's grid options (lightweight-charts shape): visibility, colour and line style per direction. */
+  setGridConfig(grid: unknown, fontSize?: unknown): boolean {
+    const g = (grid && typeof grid === "object" ? grid : {}) as Record<string, any>;
+    const prev = this.grid;
+    const line = (p: typeof prev.vert, next: any) => ({
+      visible: next?.visible !== undefined ? !!next.visible : p.visible,
+      color: typeof next?.color === "string" ? next.color : p.color,
+      style: next?.style !== undefined ? gridDash(next.style) : p.style,
+    });
+    const vert = line(prev.vert, g.vertLines);
+    const horz = line(prev.horz, g.horzLines);
+    const size = typeof fontSize === "number" && fontSize > 0 ? fontSize : prev.fontSize;
+    const changed =
+      vert.visible !== prev.vert.visible ||
+      vert.color !== prev.vert.color ||
+      vert.style !== prev.vert.style ||
+      horz.visible !== prev.horz.visible ||
+      horz.color !== prev.horz.color ||
+      horz.style !== prev.horz.style ||
+      size !== prev.fontSize;
+    this.grid = { vert, horz, fontSize: size };
+    return changed;
+  }
+
+  /** The grid lines of one pane, drawn by a background layer plugin under the series. */
+  private gridCommands(ctx: PluginCtx, paneIndex: number): PluginCommand[] {
+    const { vert, horz, fontSize } = this.grid;
+    const out: PluginCommand[] = [];
+    const { x, y, width, height } = ctx.rect;
+    const right = x + width;
+    const bottom = y + height;
+    if (vert.visible && this.gridTimes.length) {
+      const color = vert.color ?? this.defaultGridColor;
+      for (const ms of this.gridTimes) {
+        const gx = ctx.timeToX(ms);
+        if (gx === null || gx < x || gx > right) continue;
+        const px = Math.floor(gx) + 0.5;
+        out.push({ type: "line", x1: px, y1: y, x2: px, y2: bottom, color, width: 1, dash: vert.style });
+      }
+    }
+    if (horz.visible) {
+      const pTop = ctx.yToPrice(y);
+      const pBottom = ctx.yToPrice(bottom);
+      if (pTop != null && pBottom != null && Number.isFinite(pTop) && Number.isFinite(pBottom)) {
+        const lo = Math.min(pTop, pBottom);
+        const hi = Math.max(pTop, pBottom);
+        const log = this.scaleOptions.get(paneIndex)?.mode === 1;
+        const color = horz.color ?? this.defaultGridColor;
+        for (const p of priceTicks(lo, hi, height, fontSize * 2.5, log)) {
+          const gy = ctx.priceToY(p);
+          if (gy === null) continue;
+          const py = Math.floor(gy) + 0.5;
+          if (py > y && py < bottom)
+            out.push({ type: "line", x1: x, y1: py, x2: right, y2: py, color, width: 1, dash: horz.style });
+        }
+      }
+    }
+    return out;
   }
 
   /** The app's options, read back by `readOptions` (its formatters live there). */
@@ -920,9 +1002,10 @@ class ChartHost {
       const x = this.chart.timeScale().logicalToCoordinate(from + index);
       return x === null ? null : (x as number);
     };
+    let ticks: ReturnType<typeof chooseAxisTicks> = [];
     if (typeof tickFormat === "function" && times.length > 1) {
       const maxTicks = Math.max(2, Math.min(8, Math.floor((right - left) / 80)));
-      const ticks = chooseAxisTicks(times, weights, {
+      ticks = chooseAxisTicks(times, weights, {
         maxTicks,
         gap: 8,
         xOf,
@@ -937,6 +1020,12 @@ class ChartHost {
         if (!text || x === null) continue;
         ctx.fillText(text, x, y);
       }
+    }
+    // The vertical grid lines sit under the time labels drawn above.
+    const gridTimes = ticks.map((t) => times[t.index] * 1000);
+    if (gridTimes.length !== this.gridTimes.length || gridTimes.some((t, i) => t !== this.gridTimes[i])) {
+      this.gridTimes = gridTimes;
+      this.invalidate();
     }
 
     const at = this.pinned
@@ -983,6 +1072,7 @@ class ChartHost {
     }
     this.refreshGeometry();
     for (const layer of this.layers.values()) this.chart.ferrochart?.invalidateLayer(layer);
+    for (const layer of this.gridLayers.values()) this.chart.ferrochart?.invalidateLayer(layer);
   }
 
   /**
@@ -1230,7 +1320,19 @@ class ChartHost {
       try { fc.removeLayer(layer); } catch { /* pane already gone */ }
       this.layers.delete(id);
     }
+    for (const [id, layer] of [...this.gridLayers]) {
+      if (ids.includes(id)) continue;
+      try { fc.removeLayer(layer); } catch { /* pane already gone */ }
+      this.gridLayers.delete(id);
+    }
     for (const id of ids) {
+      if (!this.gridLayers.has(id)) {
+        this.gridLayers.set(id, fc.addLayer({
+          position: "background",
+          pane: id,
+          build: (ctx) => this.gridCommands(ctx, this.paneOrder.get(id) ?? -1),
+        }));
+      }
       if (this.layers.has(id)) continue;
       this.layers.set(id, fc.addLayer({
         position: "overlay",
@@ -2190,6 +2292,9 @@ export async function hideAttribution(chart: {
   chart.ferrochart?.setAttributionLogo(false);
 }
 
+/** FerroChart's own grid is solid only: the adapter draws it (styles and all) on its own layer. */
+const HIDDEN_GRID = { vertLines: { visible: false }, horzLines: { visible: false } };
+
 export function createChart(container: HTMLElement | string, options?: base.ChartOptions, behavior?: unknown): IChartApi {
   const el = typeof container === "string" ? document.getElementById(container) : container;
   if (!el) throw new Error(`chart container '${container}' not found`);
@@ -2206,6 +2311,10 @@ export function createChart(container: HTMLElement | string, options?: base.Char
           : options.layout;
         return {
           ...options,
+          // FerroChart's WebGPU renderer paints a transparent background as
+          // opaque black; WebGL2 keeps it transparent for the gradient CSS.
+          renderer: "webgl2",
+          grid: HIDDEN_GRID,
           layout,
           rightPriceScale:
             (options as { leftPriceScale?: { visible?: boolean } }).leftPriceScale?.visible === true
@@ -2213,7 +2322,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
               : options.rightPriceScale,
         };
       })()
-    : options;
+    : { renderer: "webgl2", grid: HIDDEN_GRID };
   const chart = base.createChart(el, createOptions) as unknown as IChartApi;
   if (options?.layout?.attributionLogo === false) void hideAttribution(chart);
   let gradientSeq = 0;
@@ -2247,6 +2356,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
   };
   applyGradientBackground(initialBg);
   const host = new ChartHost(el, chart);
+  host.setGridConfig((options as { grid?: unknown } | undefined)?.grid, options?.layout?.fontSize);
   host.setTimeBehavior(behavior);
   const baseAddSeries = chart.addSeries.bind(chart) as unknown as (
     def: unknown,
@@ -2759,6 +2869,11 @@ export function createChart(container: HTMLElement | string, options?: base.Char
     .catch(() => {});
 
   return Object.assign(chart, {
+    clearAllSeriesData: () => {
+      for (const s of series) {
+        try { s.setData([]); } catch { /* already gone */ }
+      }
+    },
     chartElement: () => el,
     // The pager narrows the canvas for its arrows; re-apply the price gutter
     // the app's own labels need after every resize.
@@ -2779,6 +2894,12 @@ export function createChart(container: HTMLElement | string, options?: base.Char
           layout: { ...(o as { layout?: object }).layout, background: { type: ColorType.Solid, color: behind } },
         } as base.ChartOptions;
       }
+      // The grid: keep the app's visibility, colours and line styles for the
+      // adapter's grid layer, and keep FerroChart's own solid grid hidden.
+      const appGrid = (o as { grid?: unknown }).grid;
+      const fontSize = (o as { layout?: { fontSize?: unknown } }).layout?.fontSize;
+      const gridChanged = appGrid !== undefined || fontSize !== undefined ? host.setGridConfig(appGrid, fontSize) : false;
+      const baseO = appGrid !== undefined ? ({ ...o, grid: HIDDEN_GRID } as base.ChartOptions) : o;
       const rv = (o as { rightPriceScale?: { visible?: boolean } }).rightPriceScale?.visible;
       const lv = (o as { leftPriceScale?: { visible?: boolean } }).leftPriceScale?.visible;
       // FerroChart has one price axis: either side being shown keeps it drawn.
@@ -2789,9 +2910,9 @@ export function createChart(container: HTMLElement | string, options?: base.Char
         const current = readOptions() as { leftPriceScale?: { visible?: boolean }; rightPriceScale?: { visible?: boolean } };
         const right = rv ?? (current.rightPriceScale?.visible !== false);
         const left = lv ?? (current.leftPriceScale?.visible === true);
-        baseApplyOptions({ ...o, rightPriceScale: { ...o.rightPriceScale, visible: right || left } });
+        baseApplyOptions({ ...baseO, rightPriceScale: { ...baseO.rightPriceScale, visible: right || left } });
       } else {
-        baseApplyOptions(o);
+        baseApplyOptions(baseO);
       }
       if (bg !== undefined) applyGradientBackground(bg);
       applyLookColors(o as Record<string, any>);
@@ -2799,6 +2920,7 @@ export function createChart(container: HTMLElement | string, options?: base.Char
       optionsCache = null;
       readOptions();
       host.axisChanged();
+      if (gridChanged) host.invalidate();
     },
     paneSize: (index?: number) => {
       const time = chart.options().timeScale?.visible === false ? 0 : host.timeAxisHeight();

@@ -1,11 +1,25 @@
 import { describe, expect, it } from "vitest";
 import type { Time } from "lightweight-charts";
-import { buildFootprints, DEFAULT_FOOTPRINT_INPUTS, type FootprintCache, type IntrabarData } from "../footprint";
+import { buildFootprints, DEFAULT_FOOTPRINT_INPUTS, footprintRowSize, type FootprintCache, type IntrabarData } from "../footprint";
 
 const raw = [
   { time: 1000 as Time, open: 10, high: 11, low: 9, close: 10.5 },
   { time: 1060 as Time, open: 10.5, high: 11, low: 10, close: 10.8 },
 ];
+
+describe("footprintRowSize", () => {
+  it("keeps a manual row that is reasonable for the bars' range", () => {
+    const bars = Array.from({ length: 30 }, (_, i) => ({ time: i as Time, open: 10, high: 10.5, low: 9.5, close: 10 }));
+    // ATR 1: manual 10 ticks of 0.01 is 0.1, finer than Auto 0.2 but at the 0.1 floor.
+    expect(footprintRowSize(bars, { ...DEFAULT_FOOTPRINT_INPUTS, rowSize: "Manual", ticksPerRow: 10 }, 0.01)).toBeCloseTo(0.1);
+  });
+
+  it("clamps a manual row too fine for the bars' range to half the Auto row size", () => {
+    const bars = Array.from({ length: 30 }, (_, i) => ({ time: i as Time, open: 48000, high: 49500, low: 47000, close: 48500 }));
+    // ATR 2500: 10 ticks of 0.01 = 0.1 would be 25,000 rows per bar; clamp to 0.1 * ATR = 250.
+    expect(footprintRowSize(bars, { ...DEFAULT_FOOTPRINT_INPUTS, rowSize: "Manual", ticksPerRow: 10 }, 0.01)).toBeCloseTo(250);
+  });
+});
 
 describe("buildFootprints live updates", () => {
   it("rebuilds the forming bar when its last intrabar unit changes and keeps the earlier bar cached", () => {

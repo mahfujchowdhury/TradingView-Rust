@@ -184,7 +184,7 @@ export type ChartMenuState = { x: number; y: number; nodes: CtxNode[]; endX?: bo
 
 /** State and functions ChartView itself owns. */
 /** A series as the chart loads it. */
-export type ShownSeries = { symbol: string | undefined; interval: string | undefined; session: string | undefined };
+export type ShownSeries = { symbol: string | undefined; interval: string | undefined; session: SessionId | undefined };
 
 export interface ChartCore {
   props: ChartViewProps;

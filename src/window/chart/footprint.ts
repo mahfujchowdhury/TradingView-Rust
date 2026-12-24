@@ -191,8 +191,15 @@ export function latestAtr(bars: readonly OHLC[], length: number): number | null 
 /** Row size in price: Auto = max(1, round(0.2 Ã— ATR / min tick)) ticks, Manual = ticks per row. */
 export function footprintRowSize(bars: readonly OHLC[], inputs: FootprintInputs, minTick: number): number {
   const tick = minTick > 0 ? minTick : 0.01;
-  if (inputs.rowSize === "Manual") return Math.max(1, Math.round(inputs.ticksPerRow)) * tick;
   const atr = latestAtr(bars, inputs.atrLength);
+  if (inputs.rowSize === "Manual") {
+    const manual = Math.max(1, Math.round(inputs.ticksPerRow)) * tick;
+    // A manual row far finer than the bars' range (10 ticks of BTC's 0.01 on a daily chart = 0.1 against a
+    // ~1500 ATR) makes thousands of sub-pixel rows: the cells pile into a blob and no number fits. Keep the
+    // row at least half the Auto row size (0.1 ATR); a reasonable manual size is left as entered.
+    const floor = atr !== null && atr > 0 ? 0.1 * atr : 0;
+    return Math.max(manual, floor);
+  }
   const ticks = atr !== null && atr > 0 ? Math.max(1, Math.round((0.2 * atr) / tick)) : 1;
   return ticks * tick;
 }

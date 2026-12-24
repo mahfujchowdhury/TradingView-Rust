@@ -11,6 +11,10 @@ describe("chart library fix", () => {
     expect(ferroCompat).toContain("if (typeof o.maxBarSpacing === 'number' && Number.isFinite(o.maxBarSpacing)) look.maxBarSpacing = o.maxBarSpacing;");
   });
 
+  it("FerroChart takes an explicit renderer from chart options", () => {
+    expect(ferroCompat).toContain("if (typeof o.renderer === 'string') look.renderer = o.renderer;");
+  });
+
   it("is in the release build", () => {
     expect(production).toContain("c_(){this.qe()||this.Oo()||null===this.Co||(this.Co=null,this._o=null)}");
   });
