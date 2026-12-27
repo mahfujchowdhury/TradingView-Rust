@@ -1,11 +1,12 @@
 ﻿/*
- * The footprint's summary table (#426, "Show summary info" â†’ Table): a pane
+ * The footprint's summary table (#426, "Show summary info" → Table): a pane
  * under the chart with one column per bar and one 20 px row per figure ticked
- * in the settings, the figures' names in the price scale area (reference
- * summary pane view: rows 20 px, text 8-12 px fitted to the columns, delta
- * cells green or red, grid-coloured borders; "Summary info" when the pane is
- * collapsed). It is a pane owner of the IndicatorController, like a compared
- * symbol in its own pane.
+ * in the settings, the figures' names in the price scale area. Each row shades
+ * every cell against its own loudest bar on screen (neutral for volumes and
+ * prices, theme green/red for the signed figures and the buy and sell rows),
+ * with no grid lines, the text inking over the tint; text 8-12 px fitted to the
+ * columns; "Summary info" when the pane is collapsed. It is a pane owner of the
+ * IndicatorController, like a compared symbol in its own pane.
  */
 import type {
   CustomSeriesPricePlotValues,
@@ -25,6 +26,7 @@ import type { ChartTokens } from "./chart-tokens";
 import type { FootprintItem, FootprintStyle, FootprintTableRow } from "./footprint";
 import type { IndicatorLegendPlot } from "./indicators/indicator-layer";
 import type { PaneOwner } from "./indicators/indicator-controller";
+import { applyOpacity, parseColor } from "lightweight-charts-drawing/core/color";
 import { FOOTPRINT_TABLE_ROWS } from "../../data/chart-properties";
 import { translate } from "../../i18n/translator";
 
@@ -36,8 +38,8 @@ const MIN_FONT = 8;
 const MAX_FONT = 12;
 const CELL_MARGIN = 4;
 const CELL_MARGIN_COEFF = 0.1;
-const POSITIVE = "#089981";
-const NEGATIVE = "#F23645";
+/** Cell width as a share of the bar spacing (the rest is the gap between cells). */
+const CELL_WIDTH = 0.86;
 
 /** Pane id of the table among the controller's studies and pane owners. */
 export const FOOTPRINT_SUMMARY_ID = "_footprintSummary";
@@ -51,31 +53,60 @@ function useMedia(target: DrawTarget, fn: (s: MediaScope) => void): void {
   (target as unknown as { useMediaCoordinateSpace: (h: (s: MediaScope) => void) => void }).useMediaCoordinateSpace(fn);
 }
 
-function isDark(color: string): boolean {
-  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(color.trim());
-  if (!m) return true;
-  return parseInt(m[1], 16) + parseInt(m[2], 16) + parseInt(m[3], 16) < 384;
+function rgb(color: string): [number, number, number] {
+  const h = parseColor(color).hex.replace("#", "");
+  return [parseInt(h.slice(0, 2), 16) || 0, parseInt(h.slice(2, 4), 16) || 0, parseInt(h.slice(4, 6), 16) || 0];
 }
 
-/** The text and fill of each ticked row of a bar. */
-function cellsOf(item: Item, prevVolume: number | undefined, rows: FootprintTableRow[], f: SummaryFormats): { text: string; bg?: string }[] {
+/** `color` blended over `bg` at `t` (0..1), as a hex string. */
+function mix(bg: string, color: string, t: number): string {
+  const a = rgb(bg), b = rgb(color), k = Math.max(0, Math.min(1, t));
+  const c = (x: number, y: number) => Math.round(x + (y - x) * k).toString(16).padStart(2, "0");
+  return `#${c(a[0], b[0])}${c(a[1], b[1])}${c(a[2], b[2])}`;
+}
+
+/** The text colour that reads on `hex` (relative luminance below 0.179: white, else near black). */
+function ink(hex: string): string {
+  const [r, g, b] = rgb(hex).map((v) => {
+    const x = v / 255;
+    return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.179 ? "#FFFFFF" : "#0B0B0B";
+}
+
+/** How a row's cell is tinted: neutral (volume and price figures), by sign, or by buy/sell side. */
+type Tone = "neutral" | "signed" | "up" | "down";
+type Cell = { text: string; value: number | null; tone: Tone };
+
+/** The text and value of each ticked row of a bar. */
+function cellsOf(item: Item, prevVolume: number | undefined, rows: FootprintTableRow[], f: SummaryFormats): Cell[] {
   const s = item.stats!;
-  const signed = (v: number) => ({ text: f.price(v), bg: v >= 0 ? POSITIVE : NEGATIVE });
-  return rows.map((r) => {
+  const signed = (v: number): Cell => ({ text: f.price(v), value: v, tone: "signed" });
+  return rows.map((r): Cell => {
     switch (r) {
-      case "volume": return { text: f.volume(s.volume) };
-      case "volumeChange": return { text: prevVolume ? f.price(((s.volume - prevVolume) / prevVolume) * 100) : "â€”" };
-      case "buy": return { text: f.volume(s.buy) };
-      case "buyPct": return { text: f.price((s.buy / s.volume) * 100) };
-      case "sell": return { text: f.volume(s.sell) };
-      case "sellPct": return { text: f.price((s.sell / s.volume) * 100) };
+      case "volume": return { text: f.volume(s.volume), value: s.volume, tone: "neutral" };
+      case "volumeChange": {
+        if (!prevVolume) return { text: "—", value: null, tone: "neutral" };
+        const v = ((s.volume - prevVolume) / prevVolume) * 100;
+        return { text: f.price(v), value: v, tone: "signed" };
+      }
+      case "buy": return { text: f.volume(s.buy), value: s.buy, tone: "up" };
+      case "buyPct": {
+        const v = (s.buy / s.volume) * 100;
+        return { text: f.price(v), value: v, tone: "up" };
+      }
+      case "sell": return { text: f.volume(s.sell), value: s.sell, tone: "down" };
+      case "sellPct": {
+        const v = (s.sell / s.volume) * 100;
+        return { text: f.price(v), value: v, tone: "down" };
+      }
       case "delta": return signed(s.delta);
       case "deltaPct": return signed((s.delta / s.volume) * 100);
       case "minDelta": return signed(s.minDelta);
       case "maxDelta": return signed(s.maxDelta);
-      case "sessionCvd": return { text: f.volume(s.sessionCvd) };
-      case "poc": return { text: f.price(s.poc) };
-      case "hlRange": return { text: f.price(s.hlRange) };
+      case "sessionCvd": return signed(s.sessionCvd);
+      case "poc": return { text: f.price(s.poc), value: s.poc, tone: "neutral" };
+      case "hlRange": return { text: f.price(s.hlRange), value: s.hlRange, tone: "neutral" };
     }
   });
 }
@@ -200,16 +231,8 @@ export class FootprintSummaryPane implements PaneOwner {
     const t = this.tokens();
     const names = this.rowNames();
     ctx.save();
-    ctx.strokeStyle = t.gridHorzColor;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    names.forEach((_, k) => {
-      const y = (k + 1) * CELL_HEIGHT - 0.5;
-      ctx.moveTo(0, y);
-      ctx.lineTo(mediaSize.width, y);
-    });
-    ctx.stroke();
-    ctx.fillStyle = isDark(t.bg) ? "#DBDBDB" : "#0F0F0F";
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = t.text;
     ctx.font = `${MAX_FONT}px ${t.fontFamily}`;
     ctx.textBaseline = "middle";
     const right = this.scaleId() === "right";
@@ -220,11 +243,10 @@ export class FootprintSummaryPane implements PaneOwner {
 
   drawTable({ context: ctx, mediaSize }: MediaScope, data: PaneRendererCustomData<Time, Item>): void {
     const t = this.tokens();
-    const textColor = isDark(t.bg) ? "#DBDBDB" : "#0F0F0F";
     ctx.save();
     if (mediaSize.height < CELL_HEIGHT) {
       // A collapsed pane: its name only.
-      ctx.fillStyle = textColor;
+      ctx.fillStyle = t.text;
       ctx.font = `13px ${t.fontFamily}`;
       ctx.textBaseline = "middle";
       ctx.fillText(translate("Summary info"), 9, mediaSize.height / 2);
@@ -239,78 +261,61 @@ export class FootprintSummaryPane implements PaneOwner {
     }
     const a = data.bars[r.from];
     const xOf = (i: number) => a.x + (data.bars[i].time - a.time) * data.barSpacing;
-    // Delta and Total sit right of the bar's candle; the other types fill the bar's own width.
+    // Delta and Total sit right of the bar's candle; the other types centre on the bar.
     const centered = this.style.type !== "Delta" && this.style.type !== "Total";
     const f = this.formats();
     const from = Math.max(0, r.from - 5);
     const to = Math.min(data.bars.length, r.to + 5);
-    const columns: { left: number; right: number; cells: { text: string; bg?: string }[] }[] = [];
+    const w = Math.max(2, data.barSpacing * CELL_WIDTH);
+    const columns: { x: number; cells: Cell[] }[] = [];
     for (let i = from; i < to; i++) {
       const item = data.bars[i].originalData;
       if (!item.stats) continue;
-      const x = xOf(i);
-      // Centred footprints: the bar's width; one column right of the candle: from the bar to the next.
-      const [left, right] = centered ? [x - data.barSpacing / 2, x + data.barSpacing / 2] : [x, x + data.barSpacing];
       const prev = i > 0 ? data.bars[i - 1].originalData.stats?.volume : undefined;
-      columns.push({ left: Math.round(left), right: Math.round(right), cells: cellsOf(item, prev, rows, f) });
+      columns.push({ x: xOf(i) + (centered ? 0 : data.barSpacing / 2), cells: cellsOf(item, prev, rows, f) });
     }
-    const size = this.fitFont(ctx, columns, t.fontFamily);
+    const size = this.fitFont(ctx, columns, w, t.fontFamily);
     ctx.font = `${size}px ${t.fontFamily}`;
     ctx.textBaseline = "middle";
-    for (const col of columns) {
-      const w = col.right - col.left;
-      col.cells.forEach((c, k) => {
-        const y0 = k * CELL_HEIGHT;
-        if (c.bg) {
-          ctx.fillStyle = c.bg;
-          ctx.fillRect(col.left, y0, w, CELL_HEIGHT);
-        }
-        ctx.fillStyle = textColor;
+    rows.forEach((_, k) => {
+      const loudest = columns.reduce((m, c) => Math.max(m, Math.abs(c.cells[k].value ?? 0)), 0);
+      const y0 = k * CELL_HEIGHT;
+      for (const col of columns) {
+        const c = col.cells[k];
+        const v = c.value ?? 0;
+        const strength = loudest > 0 && c.value !== null ? Math.sqrt(Math.min(1, Math.abs(v) / loudest)) : 0;
+        const color = c.tone === "neutral" ? t.text : c.tone === "up" ? t.up : c.tone === "down" ? t.down : v >= 0 ? t.up : t.down;
+        const alpha = (c.tone === "neutral" ? 12 + 60 * strength : 25 + 160 * strength) / 255;
+        const x0 = Math.round(col.x - w / 2);
+        ctx.fillStyle = applyOpacity(parseColor(color).hex, alpha * 100);
+        ctx.fillRect(x0, y0 + 0.5, w, CELL_HEIGHT - 1);
+        // The cell is a tint over the chart background: ink that reads on the blend.
+        ctx.fillStyle = ink(mix(t.bg, color, alpha));
         if (ctx.measureText(c.text).width > w - 2 * CELL_MARGIN) {
           // Too wide: cut at the cell.
           ctx.save();
           ctx.beginPath();
-          ctx.rect(col.left + CELL_MARGIN, y0, w - 2 * CELL_MARGIN, CELL_HEIGHT);
+          ctx.rect(x0 + CELL_MARGIN, y0, w - 2 * CELL_MARGIN, CELL_HEIGHT);
           ctx.clip();
           ctx.textAlign = "left";
-          ctx.fillText(c.text, col.left + CELL_MARGIN, y0 + CELL_HEIGHT / 2);
+          ctx.fillText(c.text, x0 + CELL_MARGIN, y0 + CELL_HEIGHT / 2);
           ctx.restore();
         } else {
           ctx.textAlign = "center";
-          ctx.fillText(c.text, (col.left + col.right) / 2, y0 + CELL_HEIGHT / 2);
+          ctx.fillText(c.text, col.x, y0 + CELL_HEIGHT / 2);
         }
-      });
-    }
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = t.gridVertColor;
-    ctx.beginPath();
-    for (const col of columns) {
-      ctx.moveTo(col.left + 0.5, 0);
-      ctx.lineTo(col.left + 0.5, mediaSize.height);
-    }
-    const last = columns[columns.length - 1];
-    if (last) {
-      ctx.moveTo(last.right + 0.5, 0);
-      ctx.lineTo(last.right + 0.5, mediaSize.height);
-    }
-    ctx.stroke();
-    ctx.strokeStyle = t.gridHorzColor;
-    ctx.beginPath();
-    for (let k = 1; k <= rows.length; k++) {
-      ctx.moveTo(0, k * CELL_HEIGHT - 0.5);
-      ctx.lineTo(mediaSize.width, k * CELL_HEIGHT - 0.5);
-    }
-    ctx.stroke();
+      }
+    });
     ctx.restore();
   }
 
-  /** Largest font (8-12 px) every text fits its column at, else 8 (texts are cut). */
-  private fitFont(ctx: CanvasRenderingContext2D, columns: { left: number; right: number; cells: { text: string }[] }[], family: string): number {
+  /** Largest font (8-12 px) every text fits its cell at, else 8 (texts are cut). */
+  private fitFont(ctx: CanvasRenderingContext2D, columns: { cells: Cell[] }[], width: number, family: string): number {
     for (let size = MAX_FONT; size > MIN_FONT; size--) {
       ctx.font = `${size}px ${family}`;
       const margin = Math.max(CELL_MARGIN, 2 * CELL_MARGIN_COEFF * size);
       // The last column may be cut by the pane edge: not counted (reference).
-      const fits = columns.slice(0, -1).every((c) => c.cells.every((cell) => ctx.measureText(cell.text).width < c.right - c.left - margin));
+      const fits = columns.slice(0, -1).every((c) => c.cells.every((cell) => ctx.measureText(cell.text).width < width - margin));
       if (fits) return size;
     }
     return MIN_FONT;
