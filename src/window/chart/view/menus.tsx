@@ -817,9 +817,10 @@ export function createMenus(cx: ChartCx): MenusApi {
   }
 
   /** Plus button → crosshair menu of the pane under it: an "Add alert on
-   *  SOURCE at PRICE" row per source on that scale (plusAlertRows), then (no
-   *  trading items: no broker) "Draw horizontal line at PRICE" on the pane's
-   *  main source (the series, else the pane's first study). */
+   *  SOURCE at PRICE" row per source on that scale (plusAlertRows), then the
+   *  price pane's Buy / Sell / Add order rows at that price, then "Draw
+   *  horizontal line at PRICE" on the pane's main source (the series, else
+   *  the pane's first study). */
   function openPlusMenu(r: DOMRect, yAbs: number) {
     const paneIdx = cx.plusPane();
     const box = cx.paneBoxes().find((b) => b.index === paneIdx);
@@ -832,10 +833,24 @@ export function createMenus(cx: ChartCx): MenusApi {
     if (price == null) return;
     const p = price as number;
     const priceStr = main.priceFormatter().format(p);
+    const sym = splitSymbol(props.symbol ?? "").ticker;
+    const latest = cx.latestBar();
+    const openTicket = (side?: "buy" | "sell") => {
+      // No broker, replay or paper trading yet: the trade opens paper trading, like the legend More menu.
+      if (!replayEnabled() && !paperBroker.enabled() && !pluginBroker.status()?.active) paperBroker.setEnabled(true);
+      tradingUi.openOrderTicket({ side, price: p, last: latest?.close ?? null });
+    };
     const alerts = plusAlertRows(paneIdx, y);
+    const trading: CtxNode[] = inPricePane ? [
+      { kind: "item", id: "plus-buy", label: translateWith("Buy 1 {0} @ {1} limit", sym, priceStr), shortcut: "Alt + Shift + B", icon: CtxIcons.buy, onSelect: () => openTicket("buy") },
+      { kind: "item", id: "plus-sell", label: translateWith("Sell 1 {0} @ {1} stop", sym, priceStr), shortcut: "Alt + Shift + S", icon: CtxIcons.sell, onSelect: () => openTicket("sell") },
+      { kind: "item", id: "plus-order", label: translateWith("Add order on {0} at {1}…", sym, priceStr), shortcut: "Shift + T", icon: CtxIcons.order, onSelect: () => openTicket() },
+    ] : [];
     const nodes: CtxNode[] = [
       ...alerts,
       ...(alerts.length ? [{ kind: "separator" } as CtxNode] : []),
+      ...trading,
+      ...(trading.length ? [{ kind: "separator" } as CtxNode] : []),
       { kind: "item", id: "plus-hline", label: translateWith("Draw horizontal line at {0}", priceStr), shortcut: "Alt + H", icon: <Icon name="draw-horizontal-line" size={24} />,
         onSelect: () => {
           const last = cx.latestBar();
