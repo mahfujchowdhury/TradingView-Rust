@@ -309,7 +309,7 @@ export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintI
     const label = (v: number) => this.formatVolume(significant(v, digits));
     const cells: Cell[] = [];
     const marks: { x0: number; x1: number; y0: number; y1: number; color: string }[] = [];
-    const vaLines: { x0: number; x1: number; y: number; text: string }[] = [];
+    const vaLines: { x0: number; x1: number; y: number; text: string; room: number }[] = [];
     const infos: { bar: FootprintItem; fp: Footprint; cols: Columns; top: number; rowH: number }[] = [];
 
     for (let i = from; i < to; i++) {
@@ -332,10 +332,13 @@ export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintI
       }
       if (showVA) {
         const span: [number, number] = profile && mode === "right" ? [cols.candle[1], cols.level[1]] : cols.level;
+        // Free space to the left of this footprint (the previous bar's cells end here).
+        const prev = i > 0 ? columnsOf(Math.round(xOf(i - 1)), spacing, mode, profile, st.highlight) : null;
+        const room = Math.floor(span[0] - (prev ? prev.level[1] : 0));
         const yh = y(fp.vah);
         const yl = y(fp.val);
-        if (yh != null) vaLines.push({ x0: span[0], x1: span[1], y: Math.round(yh), text: "VAH" });
-        if (yl != null) vaLines.push({ x0: span[0], x1: span[1], y: Math.round(yl), text: "VAL" });
+        if (yh != null) vaLines.push({ x0: span[0], x1: span[1], y: Math.round(yh), text: "VAH", room });
+        if (yl != null) vaLines.push({ x0: span[0], x1: span[1], y: Math.round(yl), text: "VAL", room });
       }
       if (showInfo) {
         const low = fp.levels[0].price;
@@ -348,7 +351,7 @@ export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintI
       ctx.fillStyle = m.color;
       ctx.fillRect(m.x0, m.y0, m.x1 - m.x0, Math.max(1, m.y1 - m.y0));
     }
-    this.drawLevels(ctx, vaLines, theme.labels, spacing);
+    this.drawLevels(ctx, vaLines, theme.labels);
     for (const info of infos) this.drawInfo(ctx, info, sided || pair, pair, profile, theme, label);
   }
 
@@ -531,8 +534,9 @@ export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintI
     return null;
   }
 
-  /** VAH/VAL: a dashed line across the footprint, a triangle at its left and, on wide bars, its name. */
-  private drawLevels(ctx: CanvasRenderingContext2D, lines: { x0: number; x1: number; y: number; text: string }[], color: string, spacing: number): void {
+  /** VAH/VAL: a dashed line across the footprint, a triangle at its left and, where the gap to the previous bar has
+   *  room for it, its name. */
+  private drawLevels(ctx: CanvasRenderingContext2D, lines: { x0: number; x1: number; y: number; text: string; room: number }[], color: string): void {
     if (!lines.length) return;
     ctx.save();
     ctx.strokeStyle = color;
@@ -550,15 +554,17 @@ export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintI
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     for (const l of lines) {
-      const tip = l.x0 - 2;
-      const back = tip - 4;
+      if (l.room < 6) continue;
+      const tip = l.x0 - 3;
+      const back = l.x0 - 6;
       ctx.beginPath();
       ctx.moveTo(tip, l.y + 0.5);
       ctx.lineTo(back, l.y - 3);
       ctx.lineTo(back, l.y + 4);
       ctx.closePath();
       ctx.fill();
-      if (spacing >= 330) ctx.fillText(translate(l.text), back - 4, l.y + 0.5);
+      const name = translate(l.text);
+      if (ctx.measureText(name).width + 7 <= l.room) ctx.fillText(name, l.x0 - 7, l.y + 0.5);
     }
     ctx.restore();
   }
