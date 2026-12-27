@@ -1739,17 +1739,31 @@ class PriceFormatter {
 }
 
 /**
+ * Decimals of the app's price format: a custom formatter plus `minMove` gives
+ * FerroChart only `minMove`'s decimals (it reads `precision`); null when it
+ * should pick its own.
+ */
+function pricePrecisionOf(pf: PriceFormat | undefined): number | null {
+  if (!pf) return null;
+  if (typeof pf.precision === "number") return pf.precision;
+  if (pf.type !== "custom") return null;
+  const move = pf.minMove;
+  if (typeof move !== "number" || !(move > 0) || !Number.isFinite(move)) return null;
+  let digits = 0;
+  while (digits < 12 && Math.abs(Math.round(move * 10 ** digits) / 10 ** digits - move) > Math.abs(move) * 1e-9) digits++;
+  return digits;
+}
+
+/**
  * The app's price format is a custom formatter plus `minMove`; FerroChart only
  * reads `precision`, so a type-axis would guess its decimals. Pass the tick
  * size's decimals through (the formatter stays, for the app's own labels).
  */
 function withPricePrecision(options: SeriesOptions | undefined): SeriesOptions | undefined {
-  const pf = (options as unknown as { priceFormat?: { type?: string; precision?: number; minMove?: number } })?.priceFormat;
+  const pf = options?.priceFormat as PriceFormat | undefined;
   if (!pf || pf.type !== "custom" || typeof pf.precision === "number") return options;
-  const move = pf.minMove;
-  if (typeof move !== "number" || !(move > 0) || !Number.isFinite(move)) return options;
-  let digits = 0;
-  while (digits < 12 && Math.abs(Math.round(move * 10 ** digits) / 10 ** digits - move) > Math.abs(move) * 1e-9) digits++;
+  const digits = pricePrecisionOf(pf);
+  if (digits === null) return options;
   return { ...options, priceFormat: { ...pf, precision: digits } } as SeriesOptions;
 }
 
@@ -3033,6 +3047,8 @@ export function createChart(container: HTMLElement | string, options?: base.Char
         api: null,
       };
       const columns: base.ISeriesApi<base.SeriesType>[] = [];
+      // The carriers format FerroChart's crosshair price label: follow the app's price format.
+      let carrierPrecision = pricePrecisionOf(entry.options.priceFormat as PriceFormat | undefined);
       const listeners = new Set<() => void>();
       const primitives = new Set<ISeriesPrimitive<any>>();
       // The columns' pane id, so the entry follows a renumbered pane. Read it
@@ -3147,7 +3163,14 @@ export function createChart(container: HTMLElement | string, options?: base.Char
           columns.push(
             baseAddSeries(
               base.LineSeries,
-              { color: "transparent", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false },
+              {
+                color: "transparent",
+                lineWidth: 1,
+                priceLineVisible: false,
+                lastValueVisible: false,
+                crosshairMarkerVisible: false,
+                ...(carrierPrecision !== null ? { priceFormat: { type: "price", precision: carrierPrecision } } : {}),
+              },
               paneNow(),
             ),
           );
@@ -3217,6 +3240,15 @@ export function createChart(container: HTMLElement | string, options?: base.Char
         },
         applyOptions(next: CustomSeriesOptions) {
           entry.options = { ...entry.options, ...next };
+          if (next.priceFormat !== undefined) {
+            const digits = pricePrecisionOf(next.priceFormat as PriceFormat | undefined);
+            if (digits !== null && digits !== carrierPrecision) {
+              carrierPrecision = digits;
+              for (const column of columns) {
+                column.applyOptions({ priceFormat: { type: "price", precision: digits } });
+              }
+            }
+          }
           const shown = (next as { visible?: boolean }).visible;
           if (shown !== undefined && shown !== entry.visible) {
             entry.visible = shown;
