@@ -20,6 +20,7 @@ import { trendFibTimeLevels } from "../kinds/fib-time";
 import { FIB_CIRCLE_LEGACY_LEVELS, fibLevelGeom } from "../kinds/fib-levels";
 import { extendRay, speedFanGeometry } from "../kinds/speed-fan";
 import { spiralSamples } from "../kinds/hit-tests";
+import { radialAnchors } from "../kinds/anchors";
 import type { Scene, SceneItem } from "./types";
 import { textCrossesLine, tvTextItems } from "./text";
 import { activeLevels, extendSeg, levelDash, levelFillOpacity, levelWidth } from "./levels";
@@ -398,9 +399,17 @@ export function sceneFibSpeedArcs(pts: Pt[], selected: boolean, s: DrawingStyle)
   const items: SceneItem[] = [];
   if (unit >= 1e-6) {
     if (fillO > 0) {
-      levels.slice(1).forEach((hi, i) => {
-        const r0 = unit * levels[i].coeff;
+      levels.forEach((hi, i) => {
         const r1 = unit * hi.coeff;
+        // The first band is the half-disc (or circle) from the centre out.
+        if (i === 0) {
+          const d = full
+            ? `${arc(r1)} Z`
+            : `M ${c.x - r1} ${c.y} A ${r1} ${r1} 0 0 ${dir > 0 ? 0 : 1} ${c.x + r1} ${c.y} Z`;
+          items.push({ t: "path", d, fill: hi.color, fillOpacity: fillO, stroke: "none", inert: true });
+          return;
+        }
+        const r0 = unit * levels[i - 1].coeff;
         // Annulus half: outer arc + inner arc reversed.
         const d = full
           ? `${arc(r1)} Z ${arc(r0)} Z`
@@ -452,9 +461,10 @@ export function sceneFibWedge(pts: Pt[], selected: boolean, s: DrawingStyle): Sc
   const [p0, p1, p2raw] = pts;
   const len1 = Math.hypot(p1.x - p0.x, p1.y - p0.y);
   if (len1 < 1e-6) return anchorsIf(selected, pts);
+  const anchors = radialAnchors(pts);
   const a1 = Math.atan2(p1.y - p0.y, p1.x - p0.x);
   const a2raw = Math.atan2(p2raw.y - p0.y, p2raw.x - p0.x);
-  const p2 = { x: p0.x + Math.cos(a2raw) * len1, y: p0.y + Math.sin(a2raw) * len1 };
+  const p2 = anchors[2];
   let sweep = a2raw - a1;
   while (sweep > Math.PI) sweep -= 2 * Math.PI;
   while (sweep < -Math.PI) sweep += 2 * Math.PI;
@@ -475,10 +485,11 @@ export function sceneFibWedge(pts: Pt[], selected: boolean, s: DrawingStyle): Sc
     { t: "hit", a: p0, b: p2, width: 12 },
   ];
   if (fillO > 0) {
-    levels.slice(1).forEach((hi, i) => {
+    levels.forEach((hi, i) => {
       const outer = arcPts(len1 * hi.coeff);
-      const inner = arcPts(len1 * levels[i].coeff).reverse();
-      items.push({ t: "polygon", pts: [...outer, ...inner], fill: hi.color, fillOpacity: fillO, stroke: "none", inert: true });
+      // The first band closes at the apex; the rest are arc-to-arc rings.
+      const pts = i === 0 ? [p0, ...outer] : [...outer, ...arcPts(len1 * levels[i - 1].coeff).reverse()];
+      items.push({ t: "polygon", pts, fill: hi.color, fillOpacity: fillO, stroke: "none", inert: true });
     });
   }
   // TV fib wedge: the two edges are its "Trend line".
@@ -491,7 +502,7 @@ export function sceneFibWedge(pts: Pt[], selected: boolean, s: DrawingStyle): Sc
       items.push({ t: "text", x: p0.x + Math.cos(midAng) * (r + 8), y: p0.y + Math.sin(midAng) * (r + 8), text: fmtCoeff(lvl.coeff), size: 11, fill: lvl.color, anchor: "middle", inert: true });
     }
   }
-  items.push(...anchorsIf(selected, pts));
+  items.push(...anchorsIf(selected, anchors));
   return items;
 }
 

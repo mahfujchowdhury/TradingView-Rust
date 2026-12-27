@@ -23,6 +23,7 @@ import { drawingAxisLabels } from "../core/kinds/axis-labels";
 import { tableCanRemove, tableEdgeOf, tableInsert, tableLayout, tableRemove, tableWithText, type TableCellRef, type TableUi } from "../core/kinds/table";
 import { drawingImageFailed, imageInitialSize, onImagesChanged } from "../core/kinds/images";
 import { sceneLockedAnchors, sceneOf } from "../core/scene";
+import { drawingAnchors } from "../core/kinds/anchors";
 import type { Scene } from "../core/scene/types";
 import { parseDrawings } from "../core/serialize";
 import { DRAG_THRESHOLD, FREEHAND_SAMPLE_PX, MIN_DISTANCE_BETWEEN_POINTS, TAP_MAX_DURATION, TAP_SLOP } from "../core/interact/constants";
@@ -471,7 +472,7 @@ export class DrawingManager {
       const tableUi = d.kind === "table" && sel && this.tableUi?.id === d.id ? this.tableUi : null;
       const scene = sceneOf(d, pts, { w, h, coords: c, selected: active && !d.locked, hovered: hov, textSelected: sel, tableUi });
       out.push({ scene, selected: sel, hoveredAnchor: hov ? this.hovered!.anchor : -1 });
-      if (sel && d.locked) out.push({ scene: sceneLockedAnchors(pts, d.style.color), selected: sel, hoveredAnchor: -1 });
+      if (sel && d.locked) out.push({ scene: sceneLockedAnchors(drawingAnchors(d.kind, pts), d.style.color), selected: sel, hoveredAnchor: -1 });
     }
     const p = this.previewScene(w, h);
     if (p) out.push({ scene: p, selected: false, hoveredAnchor: -1 });

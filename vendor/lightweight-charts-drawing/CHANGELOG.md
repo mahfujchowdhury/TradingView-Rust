@@ -4,6 +4,15 @@
 
 ### Fixed
 
+- Fib wedge and fib speed resistance arcs: the innermost band (from the apex / centre to the first
+  level) now fills with the first level's background colour like the bands beyond it; it was skipped
+  because the fill loop started at the second level.
+- Fib wedge, sector, time cycles, flat top/bottom and arc: their derived handles no longer detach
+  from the drawn shape. The handle is rendered and hit-tested on the geometry itself (wedge / sector
+  third handle on the clamped second edge, time cycles on the baseline, arc on the arc apex) and its
+  drag is constrained to that geometry (rotate at radius, slide on the baseline, bend the arc apex
+  only). Flat top/bottom now shows TradingView's four corner handles (both flat-line ends drag the
+  flat price only).
 - Ghost feed: the candles are drawn while the drawing is placed (the leg under the pointer included)
   instead of only once it is committed, and they always run the whole leg and close on the next
   anchor — including the last leg of a zig-zag. They derive from the anchors (noise keyed off a step

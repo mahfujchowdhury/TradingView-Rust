@@ -6,6 +6,7 @@
 import { bboxCorners, dashFor, fillStyle, HIT_TOLERANCE, type Pt } from "../_shared";
 import type { Drawing, DrawingStyle } from "../types";
 import { arcSamples, bezierSamples, curveFanSamples, doubleCurveGeom, rectEdgeMidpoints, sineSamples } from "../kinds/hit-tests";
+import { arcAnchors, radialAnchors, timeCycleAnchors } from "../kinds/anchors";
 import { rectangleTextLayout } from "../kinds/rectangle-text";
 import { rotatedRectCorners } from "../rotated-rect";
 import type { Scene, SceneItem } from "./types";
@@ -156,10 +157,11 @@ export function sceneTriangle(pts: Pt[], selected: boolean, s: DrawingStyle, hov
  *  arc and the chord is filled. */
 export function sceneArc(pts: Pt[], selected: boolean, s: DrawingStyle): Scene {
   const [a, b] = pts;
+  const anchors = pts.length === 3 ? arcAnchors(pts) : pts;
   const dash = dashFor(s);
-  const samples = pts.length === 3 ? arcSamples(a, b, pts[2]) : null;
+  const samples = pts.length === 3 ? arcSamples(a, b, anchors[2]) : null;
   if (!samples) {
-    return [{ t: "line", a, b, stroke: s.color, strokeWidth: s.width, dash, cap: "round" }, ...anchorsIf(selected, pts)];
+    return [{ t: "line", a, b, stroke: s.color, strokeWidth: s.width, dash, cap: "round" }, ...anchorsIf(selected, anchors)];
   }
   const d = pathOf(samples);
   const f = fillStyle(s);
@@ -167,7 +169,7 @@ export function sceneArc(pts: Pt[], selected: boolean, s: DrawingStyle): Scene {
     // fill closes back to the chord start; only the arc itself is stroked
     { t: "path", d: `${d} Z`, fill: f.fill, fillOpacity: f.fillOpacity, stroke: "none" },
     { t: "path", d, fill: "none", stroke: s.color, strokeWidth: s.width, dash, cap: "round" },
-    ...anchorsIf(selected, pts),
+    ...anchorsIf(selected, anchors),
   ];
 }
 
@@ -226,9 +228,10 @@ export function sceneSector(pts: Pt[], selected: boolean, s: DrawingStyle): Scen
   if (!p2raw || len1 < 1e-6) {
     return [{ t: "line", a: p0, b: p1, stroke: s.color, strokeWidth: s.width }, ...anchorsIf(selected, pts)];
   }
+  const anchors = radialAnchors(pts);
   const a1 = Math.atan2(p1.y - p0.y, p1.x - p0.x);
   const a2 = Math.atan2(p2raw.y - p0.y, p2raw.x - p0.x);
-  const p2 = { x: p0.x + Math.cos(a2) * len1, y: p0.y + Math.sin(a2) * len1 };
+  const p2 = anchors[2];
   let sweep = a2 - a1;
   while (sweep > Math.PI) sweep -= 2 * Math.PI;
   while (sweep < -Math.PI) sweep += 2 * Math.PI;
@@ -250,7 +253,7 @@ export function sceneSector(pts: Pt[], selected: boolean, s: DrawingStyle): Scen
     { t: "line", a: p0, b: p1, stroke: s.color, strokeWidth: s.width },
     { t: "line", a: p0, b: p2, stroke: s.color, strokeWidth: s.width },
     { t: "polyline", pts: arc, fill: "none", stroke: s.color, strokeWidth: s.width },
-    ...anchorsIf(selected, pts),
+    ...anchorsIf(selected, anchors),
   ];
 }
 
@@ -283,6 +286,7 @@ export function sceneSineLine(pts: Pt[], selected: boolean, w: number, s: Drawin
  *  over the whole pane width. */
 export function sceneTimeCycles(pts: Pt[], selected: boolean, w: number, s: DrawingStyle): Scene {
   const [p1, p2] = pts;
+  const anchors = timeCycleAnchors(pts);
   const unit = Math.abs(p2.x - p1.x);
   const r = unit / 2;
   const dash = dashFor(s);
@@ -301,6 +305,6 @@ export function sceneTimeCycles(pts: Pt[], selected: boolean, w: number, s: Draw
       out.push({ t: "path", d: `M ${sx} ${baseY} A ${r} ${r} 0 0 1 ${sx + unit} ${baseY}`, fill: "none", stroke: s.color, strokeWidth: s.width, dash });
     }
   }
-  out.push(...anchorsIf(selected, pts));
+  out.push(...anchorsIf(selected, anchors));
   return out;
 }

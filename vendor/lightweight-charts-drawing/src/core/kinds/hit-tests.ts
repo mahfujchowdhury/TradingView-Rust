@@ -48,6 +48,7 @@ import { tableAnchors, tableEdgeIndex, tableHitCell, tableLayout } from "./table
 import { imageAnchors, imageBox } from "./images";
 import { signpostLayout } from "./signpost";
 import { calloutLayout, commentLayout, noteLayout, pinLayout, priceLabelLayout, priceLabelText, textToolLayout } from "./text-tools";
+import { arcAnchors, flatTopBottomAnchors, radialAnchors, timeCycleAnchors } from "./anchors";
 
 /** A press on a fill, off the strokes (see HitResult `background`). */
 const background = (): HitResult => ({ hit: "body", background: true });
@@ -451,7 +452,7 @@ function disjointChannelHit(drawing: Drawing, pts: Pt[], cursor: Pt, tol: number
 /** Flat top/bottom channel: pts 0-1 are the sloped edge, pt2 the price of
  *  the flat edge. Hit either edge (extended) or an endpoint. */
 function channelHit(drawing: Drawing, pts: Pt[], cursor: Pt, tol: number, width: number, height: number): HitResult | null {
-  const h = endpointHit(pts, cursor);
+  const h = endpointHit(flatTopBottomAnchors(pts), cursor);
   if (h) return h;
   // TV flat top/bottom: the p0-p1 line and the flat line at p2's price over
   // the same bars, both with the extend flags; no background hit on desktop.
@@ -817,7 +818,7 @@ function gannBoxHit(drawing: Drawing, pts: Pt[], cursor: Pt, coords: Coords | nu
 
 /** Sector: the anchors, the edges, the arc, then the filled wedge. */
 function sectorHit(drawing: Drawing, pts: Pt[], cursor: Pt, tol: number): HitResult | null {
-  const h = endpointHit(pts, cursor);
+  const h = endpointHit(radialAnchors(pts), cursor);
   if (h) return h;
   const [p0, p1, p2raw] = pts;
   if (!p2raw) return distToSegment(cursor.x, cursor.y, p0, p1) <= tol ? { hit: "body" } : null;
@@ -841,7 +842,7 @@ function sectorHit(drawing: Drawing, pts: Pt[], cursor: Pt, tol: number): HitRes
 }
 
 function wedgeHit(drawing: Drawing, pts: Pt[], cursor: Pt): HitResult | null {
-  const h = endpointHit(pts, cursor);
+  const h = endpointHit(radialAnchors(pts), cursor);
   if (h) return h;
   const [p0, p1, p2raw] = pts;
   if (!p2raw) return null;
@@ -1141,7 +1142,7 @@ function cyclicLinesHit(pts: Pt[], cursor: Pt, paneW: number, tol: number): HitR
 /** Time cycles (TV): contiguous semicircles of diameter = the anchor Δx,
  *  bulging UP from the baseline at p0.y, repeated across the whole pane. */
 function timeCyclesHit(pts: Pt[], cursor: Pt, paneW: number, tol: number): HitResult | null {
-  const h = endpointHit(pts, cursor);
+  const h = endpointHit(timeCycleAnchors(pts), cursor);
   if (h) return h;
   const [p1, p2] = pts;
   const unit = Math.abs(p2.x - p1.x);
@@ -1384,13 +1385,15 @@ function hitTestKindOf(
         cursor,
         tol,
       );
-    case "arc":
+    case "arc": {
+      const anchors = arcAnchors(pts);
       return sampledHit(
-        (pts.length === 3 ? arcSamples(pts[0], pts[1], pts[2]) : null) ?? [pts[0], pts[1]],
-        pts,
+        (pts.length === 3 ? arcSamples(pts[0], pts[1], anchors[2]) : null) ?? [pts[0], pts[1]],
+        anchors,
         cursor,
         tol,
       );
+    }
     case "double-curve": {
       const g = doubleCurveGeom(pts[0], pts[1], pts[2], !!drawing.style.extendLeft, !!drawing.style.extendRight);
       return sampledHit(g.stroke, g.anchors, cursor, tol);

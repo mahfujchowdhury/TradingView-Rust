@@ -13,6 +13,7 @@ import type { Scene, SceneItem } from "./types";
 import { channelLabelCutPoly, channelLabelItems, tvTextItems } from "./text";
 import { endArrowItems, SQUARE_ANCHORS } from "./lines";
 import { extendSeg, levelDash, levelFillOpacity, levelWidth } from "./levels";
+import { flatTopBottomAnchors } from "../kinds/anchors";
 
 /** Parallel channel anchors (TV line-tool-parallel-channel): p0, p1, their
  *  copies on the second line, the two middle points; `dy` = the second
@@ -143,6 +144,6 @@ export function sceneFlatTopBottom(d: Drawing, pts: Pt[], selected: boolean, s: 
   return [
     ...channelBodyItems(d, a, b, A, P, p2, p2, s, w, h, coords),
     ...channelLabelItems(a, b, A, P, s),
-    ...(selected ? [{ t: "anchors" as const, pts }] : []),
+    ...(selected ? [{ t: "anchors" as const, pts: flatTopBottomAnchors(pts) }] : []),
   ];
 }

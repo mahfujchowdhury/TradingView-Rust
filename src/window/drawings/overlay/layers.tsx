@@ -10,6 +10,7 @@ import { alertStore } from "../../../data/alert-store";
 import { screenPoints } from "lightweight-charts-drawing/core/interact/project";
 import { vwapScreenSeries } from "lightweight-charts-drawing/core/kinds/data-series";
 import { AnchorCtx, renderKind, renderLockedAnchors } from "./render";
+import { drawingAnchors } from "lightweight-charts-drawing/core/kinds/anchors";
 import { AXIS_PART_KINDS, renderAxisParts } from "./axis-labels";
 import { FIB_LABEL_KINDS, fibLabelPill, labelPill, labelText, withLabelPlaceholder, type LabelPill } from "../label-anchor";
 import { LINE_LABEL_KINDS } from "../settings/kind-config";
@@ -110,7 +111,7 @@ export function createLayers(cx: OverlayCx): LayersApi {
                         {renderKind(renderD(), v().pts, active() && !d.locked, v().f.dims.w, v().f.dims.h, v().c, hoveredId() === d.id && !d.locked, cx.isSunk(d))}
                       </AnchorCtx.Provider>
                       <Show when={selected() && d.locked}>
-                        {renderLockedAnchors(v().pts, d.style.color)}
+                        {renderLockedAnchors(drawingAnchors(d.kind, v().pts), d.style.color)}
                       </Show>
                       {/* The drawing's text control: "+ Add text" (faint) when
                           empty, or the level's own text (click to edit). A

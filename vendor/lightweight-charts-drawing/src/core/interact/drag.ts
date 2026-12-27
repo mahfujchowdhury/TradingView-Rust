@@ -242,6 +242,72 @@ function dragged(
   // Kind-specific anchor semantics (virtual anchors beyond the stored points).
   if (state.mode.hit === "handle") {
     switch (state.start.kind) {
+      // Derived-geometry handles stay on the drawn shape: the wedge / sector
+      // third handle rotates around the apex at the first edge's radius.
+      case "fib-wedge":
+      case "sector": {
+        if (state.mode.handleIndex !== 2) break;
+        const [p0S, p1S] = state.startScreen;
+        if (!p0S || !p1S) return null;
+        const len = Math.hypot(p1S.x - p0S.x, p1S.y - p0S.y);
+        const dx = cursor.x - p0S.x;
+        const dy = cursor.y - p0S.y;
+        const dist = Math.hypot(dx, dy);
+        if (len < 1e-6 || dist < 1e-6) break;
+        const m = unproject(coords, { x: p0S.x + (dx / dist) * len, y: p0S.y + (dy / dist) * len });
+        if (!m) return null;
+        const next = state.start.points.slice() as DataPoint[];
+        next[2] = snap(m);
+        return replaceDrawingPoints(state.start, next);
+      }
+      // Time cycles: both anchors stay on p1's baseline; the second moves
+      // horizontally only.
+      case "time-cycles": {
+        const m = unproject(coords, cursor);
+        if (!m) return null;
+        const pts = state.start.points;
+        const next = pts.slice() as DataPoint[];
+        if (state.mode.handleIndex === 0) {
+          next[0] = snap(m);
+          next[1] = { ...next[1], price: next[0].price };
+          return replaceDrawingPoints(state.start, next);
+        }
+        if (state.mode.handleIndex === 1) {
+          next[1] = { time: snap(m).time, price: pts[0].price };
+          return replaceDrawingPoints(state.start, next);
+        }
+        break;
+      }
+      // Flat top/bottom: both flat-line corner handles edit its price only.
+      case "flat-top-bottom": {
+        if (state.mode.handleIndex < 2) break;
+        const m = unproject(coords, cursor);
+        if (!m) return null;
+        const next = state.start.points.slice() as DataPoint[];
+        next[2] = { time: next[2].time, price: snap(m).price };
+        return replaceDrawingPoints(state.start, next);
+      }
+      // Arc: the bulge handle rides the chord's perpendicular bisector (the
+      // arc apex), so it can only bend the arc.
+      case "arc": {
+        if (state.mode.handleIndex !== 2) break;
+        const [a0, b0] = state.startScreen;
+        if (!a0 || !b0) break;
+        const dx = b0.x - a0.x;
+        const dy = b0.y - a0.y;
+        const u = Math.hypot(dx, dy);
+        if (u < 1e-3) break;
+        const nx = -dy / u;
+        const ny = dx / u;
+        const mx = (a0.x + b0.x) / 2;
+        const my = (a0.y + b0.y) / 2;
+        const off = (cursor.x - mx) * nx + (cursor.y - my) * ny;
+        const m = unproject(coords, { x: mx + nx * off, y: my + ny * off });
+        if (!m) return null;
+        const next = state.start.points.slice() as DataPoint[];
+        next[2] = snap(m);
+        return replaceDrawingPoints(state.start, next);
+      }
       case "long-position":
       case "short-position":
         return applyPositionDrag(state, cursor, coords, snap);
