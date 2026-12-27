@@ -239,7 +239,8 @@ export class FootprintSummaryPane implements PaneOwner {
     }
     const a = data.bars[r.from];
     const xOf = (i: number) => a.x + (data.bars[i].time - a.time) * data.barSpacing;
-    const sided = this.style.type === "Buy and sell" || this.style.type === "Ladder";
+    // Delta and Total sit right of the bar's candle; the other types fill the bar's own width.
+    const centered = this.style.type !== "Delta" && this.style.type !== "Total";
     const f = this.formats();
     const from = Math.max(0, r.from - 5);
     const to = Math.min(data.bars.length, r.to + 5);
@@ -248,8 +249,8 @@ export class FootprintSummaryPane implements PaneOwner {
       const item = data.bars[i].originalData;
       if (!item.stats) continue;
       const x = xOf(i);
-      // Two-sided footprints: the bar's width; one column: from the bar to the next.
-      const [left, right] = sided ? [x - data.barSpacing / 2, x + data.barSpacing / 2] : [x, x + data.barSpacing];
+      // Centred footprints: the bar's width; one column right of the candle: from the bar to the next.
+      const [left, right] = centered ? [x - data.barSpacing / 2, x + data.barSpacing / 2] : [x, x + data.barSpacing];
       const prev = i > 0 ? data.bars[i - 1].originalData.stats?.volume : undefined;
       columns.push({ left: Math.round(left), right: Math.round(right), cells: cellsOf(item, prev, rows, f) });
     }

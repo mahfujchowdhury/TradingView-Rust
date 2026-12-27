@@ -1,14 +1,16 @@
 ﻿/*
  * The volume footprint chart type's drawing (#426), after the reference app's
  * footprint pane view: per bar a thin candle in the middle, the sell cells on
- * its left and the buy cells on its right (Buy and sell, Ladder), or one column
- * on its right (Delta, Total); cells of equal width (Cluster) or as wide as
- * their volume (Profile); cell colours from the four-step gradient of the
- * bar's own volume range; the point of control row in its colour; imbalance
- * marks beside the rows; dashed VAH/VAL lines with a triangle (and their names
- * on wide bars); an info box under each footprint; stacked imbalances and
- * unfinished auctions projected right. A bar without a footprint is a plain
- * candle.
+ * its left and the buy cells on its right (Buy and sell, Ladder), one column on
+ * its right (Delta, Total), or one column across the bar without its candle
+ * (Volume: the row's total, Ask x Bid: "sell × buy" with the sell half and the
+ * buy half coloured apart, as the reference render draws it); cells of equal
+ * width (Cluster) or as wide as their volume (Profile); cell colours from the
+ * four-step gradient of the bar's own volume range; the point of control row in
+ * its colour; imbalance marks beside the rows; dashed VAH/VAL lines with a
+ * triangle (and their names on wide bars); an info box under each footprint;
+ * stacked imbalances and unfinished auctions projected right. A bar without a
+ * footprint is a plain candle.
  */
 import type {
   CustomSeriesPricePlotValues,
@@ -128,13 +130,19 @@ type Columns = {
   summary: [number, number];
 };
 
-function columnsOf(x: number, spacing: number, sided: boolean, profile: boolean, marks: boolean): Columns {
+/** Where a bar's footprint sits: two columns around the candle (sided), one column right of the candle (right), or one
+ *  column across the bar with no candle of its own (full). */
+type ColumnsMode = "sided" | "right" | "full";
+
+function columnsOf(x: number, spacing: number, mode: ColumnsMode, profile: boolean, marks: boolean): Columns {
+  const sided = mode === "sided";
   const r = Math.round(0.35 * spacing);
   const a = Math.round(0.1 * spacing);
   const left: [number, number] = [x - a - r, x - a];
   const right: [number, number] = [x + a + 1, x + a + 1 + r];
   const total: [number, number] = [x + a + 1, x + a + 1 + 2 * r];
   const candle: [number, number] = [x - a, x + a + 1];
+  const full: [number, number] = [left[0], right[1]];
   const barLeft = x - spacing / 2;
   const barRight = x + spacing / 2;
   const outer = Math.floor((spacing - (2 * r + 2 * a + 1)) / 2);
@@ -145,7 +153,9 @@ function columnsOf(x: number, spacing: number, sided: boolean, profile: boolean,
   };
   const base: Columns = sided
     ? { candle, left, right, sellMark: null, buyMark: null, level: [left[0], right[1]], summary: [left[0], right[1]] }
-    : { candle, left: total, right: total, sellMark: null, buyMark: null, level: [left[0], total[1]], summary: [candle[0], total[1]] };
+    : mode === "full"
+      ? { candle: full, left: full, right: full, sellMark: null, buyMark: null, level: full, summary: full }
+      : { candle, left: total, right: total, sellMark: null, buyMark: null, level: [left[0], total[1]], summary: [candle[0], total[1]] };
   if (!marks || spacing < 10) return base;
   if (sided && profile) {
     const m = markWidth(Math.floor(0.25 * r));
@@ -164,22 +174,29 @@ function columnsOf(x: number, spacing: number, sided: boolean, profile: boolean,
     const b = Math.max(rr[1], Math.min(barRight - m.w, rr[1] + m.off));
     return { ...base, left: l, right: rr, sellMark: [s - m.w, s], buyMark: [b, b + m.w] };
   }
+  // One column (right of the candle, or across the bar): the marks sit at its edges.
+  const [col0, col1] = base.left;
   if (profile) {
     const m = markWidth(Math.floor(0.5 * Math.max(0, Math.floor(0.25 * 2 * r) - 1)));
     if (!m) return base;
-    const s = total[0] + m.off;
+    const s = col0 + m.off;
     const b = s + m.w + m.off;
-    const col: [number, number] = [b + m.w + m.off, total[1]];
+    const col: [number, number] = [b + m.w + m.off, col1];
     return { ...base, left: col, right: col, sellMark: [s, s + m.w], buyMark: [b, b + m.w] };
   }
   const m = markWidth(Math.floor(0.25 * 2 * r));
   if (!m) return base;
-  const s = total[0] + m.off;
-  const col: [number, number] = [s + m.w, total[1]];
-  return { ...base, left: col, right: col, sellMark: [s, s + m.w], buyMark: [total[1] + m.off, total[1] + m.off + m.w] };
+  const s = col0 + m.off;
+  const col: [number, number] = [s + m.w, col1];
+  return { ...base, left: col, right: col, sellMark: [s, s + m.w], buyMark: [col1 + m.off, col1 + m.off + m.w] };
 }
 
-type Cell = { x0: number; x1: number; y0: number; y1: number; color: string; text: string; textColor: string; align: CanvasTextAlign };
+/** A drawn cell: `color` fills it, `colorRight` (Ask x Bid) fills its right half instead; `textColorRight` is the text
+ *  ink over that right half. */
+type Cell = {
+  x0: number; x1: number; y0: number; y1: number; color: string;
+  colorRight?: string; text: string; textColor: string; textColorRight?: string; align: CanvasTextAlign;
+};
 
 export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintItem, CustomSeriesOptions> {
   private data: PaneRendererCustomData<Time, FootprintItem> | null = null;
@@ -265,6 +282,8 @@ export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintI
     const st = this.style;
     const spacing = data.barSpacing;
     const sided = st.type === "Buy and sell" || st.type === "Ladder";
+    const pair = st.type === "Ask x Bid";
+    const mode: ColumnsMode = sided ? "sided" : pair || st.type === "Volume" ? "full" : "right";
     const profile = st.display === "Profile";
     const rowSize = this.result.rowSize;
     const dark = rgbOf(this.tokens.bg).r + rgbOf(this.tokens.bg).g + rgbOf(this.tokens.bg).b < 384;
@@ -280,13 +299,13 @@ export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintI
 
     // Projected zones under the footprints.
     if (rowSize > 0) {
-      this.drawZones(ctx, spacing, xOf, from, to, mediaSize.width, rowY, sided, profile);
+      this.drawZones(ctx, spacing, xOf, from, to, mediaSize.width, rowY, mode, profile);
     }
 
     const blocks = spacing > MIN_SPACING_BLOCKS;
     const showVA = st.inputs.showVA && spacing > MIN_SPACING_VA;
     const showInfo = st.summary && st.summaryMode === "Info box" && spacing > MIN_SPACING_SUMMARY;
-    const digits = 3 + [40, 55, 70].filter((t) => t < spacing / (sided ? 2 : 1)).length;
+    const digits = 3 + [40, 55, 70].filter((t) => t < spacing / (sided || pair ? 2 : 1)).length;
     const label = (v: number) => this.formatVolume(significant(v, digits));
     const cells: Cell[] = [];
     const marks: { x0: number; x1: number; y0: number; y1: number; color: string }[] = [];
@@ -297,8 +316,9 @@ export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintI
       const bar = data.bars[i].originalData;
       const x = Math.round(xOf(i));
       const fp = bar.fp;
-      const cols = columnsOf(x, spacing, sided, profile, st.highlight);
-      this.drawCandle(ctx, bar, fp ? cols.candle : null, x, spacing, y);
+      const cols = columnsOf(x, spacing, mode, profile, st.highlight);
+      // Full-width columns cover the candle's place; a bar without a footprint keeps its plain candle.
+      if (!fp || mode !== "full") this.drawCandle(ctx, bar, fp ? cols.candle : null, x, spacing, y);
       if (!fp || rowSize <= 0) continue;
       if (blocks) cells.push(...this.barCells(fp, cols, rowY, label));
       if (st.highlight) {
@@ -311,7 +331,7 @@ export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintI
         }
       }
       if (showVA) {
-        const span: [number, number] = profile && !sided ? [cols.candle[1], cols.level[1]] : cols.level;
+        const span: [number, number] = profile && mode === "right" ? [cols.candle[1], cols.level[1]] : cols.level;
         const yh = y(fp.vah);
         const yl = y(fp.val);
         if (yh != null) vaLines.push({ x0: span[0], x1: span[1], y: Math.round(yh), text: "VAH" });
@@ -329,7 +349,7 @@ export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintI
       ctx.fillRect(m.x0, m.y0, m.x1 - m.x0, Math.max(1, m.y1 - m.y0));
     }
     this.drawLevels(ctx, vaLines, theme.labels, spacing);
-    for (const info of infos) this.drawInfo(ctx, info, sided, profile, theme, label);
+    for (const info of infos) this.drawInfo(ctx, info, sided || pair, pair, profile, theme, label);
   }
 
   /** A candle: in the candle zone when the bar has a footprint, else a plain one. */
@@ -373,15 +393,25 @@ export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintI
     const levels = fp.levels;
     const isPoc = (l: FootprintLevel) => st.poc && l.price === fp.poc;
     const out: Cell[] = [];
-    const push = (l: FootprintLevel, side: [number, number], color: string | null, value: number, ratio: number | null, align: CanvasTextAlign, anchorRight: boolean) => {
-      const ry = rowY(l.price);
-      if (!ry) return;
+    type Anchor = "left" | "right" | "center";
+    /** `side` narrowed to `ratio` of its width, held at its left, right or middle. */
+    const span = (side: [number, number], ratio: number | null, anchor: Anchor): [number, number] => {
       let [x0, x1] = side;
       if (ratio !== null) {
         const w = Math.round((x1 - x0) * Math.max(0, Math.min(1, ratio)));
-        if (anchorRight) x0 = x1 - w;
-        else x1 = x0 + w;
+        if (anchor === "right") x0 = x1 - w;
+        else if (anchor === "center") {
+          const mid = (x0 + x1) / 2;
+          x0 = mid - w / 2;
+          x1 = mid + w / 2;
+        } else x1 = x0 + w;
       }
+      return [x0, x1];
+    };
+    const push = (l: FootprintLevel, side: [number, number], color: string | null, value: number, ratio: number | null, align: CanvasTextAlign, anchor: Anchor) => {
+      const ry = rowY(l.price);
+      if (!ry) return;
+      const [x0, x1] = span(side, ratio, anchor);
       const bg = color ?? this.tokens.bg;
       out.push({ x0, x1, y0: ry[0], y1: ry[1], color: color ?? "", text: label(value), textColor: textOn(bg), align });
     };
@@ -394,8 +424,8 @@ export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintI
       for (const l of levels) {
         const sellColor = isPoc(l) ? st.pocColor : ladder && l.buy >= l.sell ? null : colorIn(sMin, sMax, l.sell, st.sellBg);
         const buyColor = isPoc(l) ? st.pocColor : ladder && l.sell >= l.buy ? null : colorIn(bMin, bMax, l.buy, st.buyBg);
-        push(l, cols.left, sellColor, l.sell, profile ? (sMax > 0 ? l.sell / sMax : 0) : null, profile ? "right" : "center", true);
-        push(l, cols.right, buyColor, l.buy, profile ? (bMax > 0 ? l.buy / bMax : 0) : null, profile ? "left" : "center", false);
+        push(l, cols.left, sellColor, l.sell, profile ? (sMax > 0 ? l.sell / sMax : 0) : null, profile ? "right" : "center", "right");
+        push(l, cols.right, buyColor, l.buy, profile ? (bMax > 0 ? l.buy / bMax : 0) : null, profile ? "left" : "center", "left");
       }
       return out;
     }
@@ -408,15 +438,37 @@ export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintI
       for (const l of levels) {
         const d = l.buy - l.sell;
         const color = isPoc(l) ? st.pocColor : d > 0 ? colorIn(uMin, uMax, d, st.buyBg) : colorIn(dMin, dMax, -d, st.sellBg);
-        push(l, cols.right, color, d, profile ? (absMax > 0 ? Math.abs(d) / absMax : 0) : null, profile ? "left" : "center", false);
+        push(l, cols.right, color, d, profile ? (absMax > 0 ? Math.abs(d) / absMax : 0) : null, profile ? "left" : "center", "left");
       }
       return out;
     }
     const [tMin, tMax] = minMax(levels.map((l) => l.buy + l.sell));
+    if (st.type === "Total" || st.type === "Volume") {
+      // Volume is the same total column across the bar (the width grows from the middle with Profile).
+      const centered = st.type === "Volume";
+      for (const l of levels) {
+        const t = l.buy + l.sell;
+        const color = isPoc(l) ? st.pocColor : colorIn(tMin, tMax, t, st.totalBg);
+        push(l, cols.right, color, t, profile ? (tMax > 0 ? t / tMax : 0) : null, profile && !centered ? "left" : "center", centered ? "center" : "left");
+      }
+      return out;
+    }
+    // Ask x Bid: one cell per row across the bar, its left half the sell gradient and its right half the buy gradient.
+    const [sMin, sMax] = minMax(levels.map(sellOf));
+    const [bMin, bMax] = minMax(levels.map(buyOf));
     for (const l of levels) {
+      const ry = rowY(l.price);
+      if (!ry) continue;
       const t = l.buy + l.sell;
-      const color = isPoc(l) ? st.pocColor : colorIn(tMin, tMax, t, st.totalBg);
-      push(l, cols.right, color, t, profile ? (tMax > 0 ? t / tMax : 0) : null, profile ? "left" : "center", false);
+      const [x0, x1] = span(cols.right, profile ? (tMax > 0 ? t / tMax : 0) : null, "center");
+      const poc = isPoc(l);
+      const sellColor = poc ? st.pocColor : colorIn(sMin, sMax, l.sell, st.sellBg);
+      const buyColor = poc ? st.pocColor : colorIn(bMin, bMax, l.buy, st.buyBg);
+      out.push({
+        x0, x1, y0: ry[0], y1: ry[1], color: sellColor, colorRight: buyColor,
+        text: `${label(l.sell)} × ${label(l.buy)}`,
+        textColor: textOn(sellColor), textColorRight: textOn(buyColor), align: "center",
+      });
     }
     return out;
   }
@@ -427,6 +479,11 @@ export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintI
       if (!c.color) continue;
       ctx.fillStyle = c.color;
       ctx.fillRect(c.x0, c.y0, Math.max(0, c.x1 - c.x0), Math.max(1, c.y1 - c.y0));
+      if (c.colorRight) {
+        const mid = Math.round((c.x0 + c.x1) / 2);
+        ctx.fillStyle = c.colorRight;
+        ctx.fillRect(mid, c.y0, Math.max(0, c.x1 - mid), Math.max(1, c.y1 - c.y0));
+      }
     }
     if (!cells.length || spacing <= MIN_SPACING_BLOCKS) return;
     const font = this.fitFont(ctx, cells);
@@ -436,8 +493,23 @@ export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintI
     for (const c of cells) {
       ctx.textAlign = c.align;
       const tx = c.align === "center" ? (c.x0 + c.x1) / 2 : c.align === "right" ? c.x1 - 5 : c.x0 + 5;
-      ctx.fillStyle = c.textColor;
-      ctx.fillText(c.text, tx, (c.y0 + c.y1 + 1) / 2);
+      const ty = (c.y0 + c.y1 + 1) / 2;
+      if (c.colorRight && c.textColorRight && c.textColorRight !== c.textColor) {
+        // Each half of the split cell takes the ink that reads on its own colour.
+        const mid = Math.round((c.x0 + c.x1) / 2);
+        for (const [from, to, ink] of [[c.x0, mid, c.textColor], [mid, c.x1, c.textColorRight]] as const) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(from, c.y0, Math.max(0, to - from), Math.max(1, c.y1 - c.y0));
+          ctx.clip();
+          ctx.fillStyle = ink;
+          ctx.fillText(c.text, tx, ty);
+          ctx.restore();
+        }
+      } else {
+        ctx.fillStyle = c.textColor;
+        ctx.fillText(c.text, tx, ty);
+      }
     }
   }
 
@@ -492,11 +564,13 @@ export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintI
   }
 
   /** The info box under a footprint: Delta and Total (and, for one column, Total buy and Total sell); the totals
-   *  of sells and buys on a row of their own under the cells for the two-sided types. */
+   *  of sells and buys on a row of their own under the cells for the two-sided and Ask x Bid types (`split`: the
+   *  sell total under the column's left half and the buy total under its right half). */
   private drawInfo(
     ctx: CanvasRenderingContext2D,
     info: { fp: Footprint; cols: Columns; top: number; rowH: number },
     sided: boolean,
+    split: boolean,
     profile: boolean,
     theme: ReturnType<typeof themeColors>,
     label: (v: number) => string,
@@ -531,8 +605,14 @@ export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintI
         const tx = align === "center" ? (span[0] + span[1]) / 2 : align === "right" ? span[1] - 5 : span[0] + 5;
         ctx.fillText(text, tx, top + h / 2);
       };
-      cell(cols.left, label(fp.sell), theme.negative, profile ? "right" : "center");
-      cell(cols.right, label(fp.buy), theme.positive, profile ? "left" : "center");
+      if (split) {
+        const mid = (cols.summary[0] + cols.summary[1]) / 2;
+        cell([cols.summary[0], mid], label(fp.sell), theme.negative, "center");
+        cell([mid, cols.summary[1]], label(fp.buy), theme.positive, "center");
+      } else {
+        cell(cols.left, label(fp.sell), theme.negative, profile ? "right" : "center");
+        cell(cols.right, label(fp.buy), theme.positive, profile ? "left" : "center");
+      }
       top += h;
     }
     top += 5;
@@ -594,7 +674,7 @@ export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintI
     to: number,
     paneWidth: number,
     rowY: (p: number) => [number, number] | null,
-    sided: boolean,
+    mode: ColumnsMode,
     profile: boolean,
   ): void {
     const st = this.style;
@@ -603,8 +683,8 @@ export class FootprintPaneView implements ICustomSeriesPaneView<Time, FootprintI
         if (z.start >= to || (z.end !== null && z.end < from)) continue;
         const ry = rowY(z.price);
         if (!ry) continue;
-        const startCols = columnsOf(Math.round(xOf(z.start)), spacing, sided, profile, st.highlight);
-        const right = z.end === null ? paneWidth : Math.min(paneWidth, columnsOf(Math.round(xOf(z.end)), spacing, sided, profile, st.highlight).left[0]);
+        const startCols = columnsOf(Math.round(xOf(z.start)), spacing, mode, profile, st.highlight);
+        const right = z.end === null ? paneWidth : Math.min(paneWidth, columnsOf(Math.round(xOf(z.end)), spacing, mode, profile, st.highlight).left[0]);
         ctx.fillStyle = color;
         const left = Math.max(0, buySide ? startCols.right[0] : startCols.left[0]);
         if (right > left) ctx.fillRect(left, ry[0], right - left, Math.max(1, ry[1] - ry[0]));

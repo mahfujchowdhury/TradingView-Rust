@@ -21,6 +21,31 @@ describe("footprintRowSize", () => {
   });
 });
 
+describe("footprint volume unit", () => {
+  const bar = { time: 1000 as Time, open: 10, high: 11, low: 10, close: 11 };
+  const data: IntrabarData = {
+    ticks: true,
+    incomplete: false,
+    layers: [{ interval: "1T", units: [{ time: 1001, open: 10.5, high: 10.5, low: 10.5, close: 10.5, volume: 2 }] }],
+  };
+  const build = (volumeUnit: "Base Asset" | "USD/USDT") =>
+    buildFootprints([bar], data, { ...DEFAULT_FOOTPRINT_INPUTS, volumeUnit }, 1, 60, null).items[0].fp!;
+
+  it("keeps the feed's volume in Base Asset", () => {
+    const fp = build("Base Asset");
+    expect(fp.levels[0].buy).toBe(2);
+    expect(fp.buy).toBe(2);
+  });
+
+  it("values each row at its price in USD/USDT", () => {
+    // The tick sits in the row [10, 11) whose middle is 10.5: 2 BTC = 21 USD.
+    const fp = build("USD/USDT");
+    expect(fp.levels[0].buy).toBeCloseTo(21);
+    expect(fp.buy).toBeCloseTo(21);
+    expect(fp.maxDelta).toBeCloseTo(21);
+  });
+});
+
 describe("buildFootprints live updates", () => {
   it("rebuilds the forming bar when its last intrabar unit changes and keeps the earlier bar cached", () => {
     // The live sub-bar path mutates the units in place; the next build must see it (not reuse the cached bar).

@@ -721,6 +721,7 @@ function seriesStylesFrom(d: Draft): SeriesStyles {
       ...candle(g),
       tickData: on('Tick-based calculation'),
       inputs: {
+        volumeUnit: pick(g, (x) => x.sel('Volume')) === 'USD/USDT' ? 'USD/USDT' : 'Base Asset',
         rowSize: pick(g, (x) => x.sel('Row size')) === 'Manual' ? 'Manual' : 'Auto',
         atrLength: pick(g, (x) => x.num('ATR length')),
         ticksPerRow: pick(g, (x) => x.num('Ticks per row')),

@@ -227,7 +227,7 @@ export const LIGHT_FOOTPRINT_COLORS: typeof FOOTPRINT_COLORS = {
   sell: '#F7525F', buy: '#22AB94', total: '#3179F5', poc: '#000000',
 };
 /** Footprint types whose cells show buys and sells apart. */
-const FOOTPRINT_SIDED = ['Buy and sell', 'Ladder', 'Delta'];
+const FOOTPRINT_SIDED = ['Buy and sell', 'Ladder', 'Delta', 'Ask x Bid'];
 /** Rows of the footprint's summary table, with their factory state. */
 export const FOOTPRINT_TABLE_ROWS: { id: string; label: string; on: boolean }[] = [
   { id: 'volume', label: 'Volume', on: true },
@@ -263,17 +263,18 @@ function footprintRows(): FormItem[] {
     row({ label: 'ATR length', controls: [num(14, 1, 100, 1, true)], visibleWhen: { id: 'Row size', values: ['Auto (ATR)'] } }),
     row({ label: 'Ticks per row', controls: [num(100, 1, 1e6, 1, true)], visibleWhen: { id: 'Row size', values: ['Manual'] } }),
     row({ label: 'Display', controls: [{ c: 'select', value: 'Cluster', options: ['Cluster', 'Profile'] }] }),
-    row({ label: 'Type', controls: [{ c: 'select', value: 'Buy and sell', options: ['Buy and sell', 'Delta', 'Total', 'Ladder'] }] }),
+    row({ label: 'Type', controls: [{ c: 'select', value: 'Buy and sell', options: ['Buy and sell', 'Delta', 'Total', 'Ladder', 'Volume', 'Ask x Bid'] }] }),
+    row({ label: 'Volume', controls: [{ c: 'select', value: 'Base Asset', options: ['Base Asset', 'USD/USDT'] }] }),
     row({
       cb: true, checked: true, label: 'Apply gradient to background',
       info: 'If enabled, the individual squares within a footprint chart will be colored according to how volume of the current price level relates to footprint volume range:\n1st when ratio <= 25%\n2nd when 25% < ratio <= 50%\n3rd when 50% < ratio <= 75%\n4th when ratio > 75%',
     }),
     row({ id: 'Sell background gradient', label: 'Sell background', controls: colors(c.sellGradient), visibleWhen: { id: 'Type', values: FOOTPRINT_SIDED, checked: gradientOn(true) } }),
     row({ id: 'Buy background gradient', label: 'Buy background', controls: colors(c.buyGradient), visibleWhen: { id: 'Type', values: FOOTPRINT_SIDED, checked: gradientOn(true) } }),
-    row({ id: 'Background gradient', label: 'Background', controls: colors(c.totalGradient), visibleWhen: { id: 'Type', values: ['Total'], checked: gradientOn(true) } }),
+    row({ id: 'Background gradient', label: 'Background', controls: colors(c.totalGradient), visibleWhen: { id: 'Type', values: ['Total', 'Volume'], checked: gradientOn(true) } }),
     row({ id: 'Sell background', label: 'Sell background', controls: [{ c: 'color', color: c.sell }], visibleWhen: { id: 'Type', values: FOOTPRINT_SIDED, checked: gradientOn(false) } }),
     row({ id: 'Buy background', label: 'Buy background', controls: [{ c: 'color', color: c.buy }], visibleWhen: { id: 'Type', values: FOOTPRINT_SIDED, checked: gradientOn(false) } }),
-    row({ id: 'Background', label: 'Background', controls: [{ c: 'color', color: c.total }], visibleWhen: { id: 'Type', values: ['Total'], checked: gradientOn(false) } }),
+    row({ id: 'Background', label: 'Background', controls: [{ c: 'color', color: c.total }], visibleWhen: { id: 'Type', values: ['Total', 'Volume'], checked: gradientOn(false) } }),
     row({ cb: true, checked: false, label: 'Unfinished auction', controls: [{ c: 'color', color: '#D500F9', noOpacity: true }, { c: 'color', color: '#00E5FF', noOpacity: true }] }),
     row({ cb: true, checked: true, label: 'Value area', controls: [num(70, 0, 100, 1, true, '%')] }),
     section('Labels'),

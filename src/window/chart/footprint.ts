@@ -13,7 +13,9 @@
  *     close, and keeps the previous side when equal. A tick (open = close) is
  *     compared to the previous price the same way. The first one is a buy.
  *   â€¢ A bar's volume spreads evenly over the rows its range covers; a tick's
- *     goes to its price's row.
+ *     goes to its price's row. With the "USD/USDT" volume unit each row's share
+ *     is valued at the row's price (its middle); "Base Asset" keeps the feed's
+ *     own unit.
  *   â€¢ Row size: Auto = 0.2 Ã— the latest ATR(length) in ticks, Manual = ticks
  *     per row. Taken when the footprint is built (symbol, interval, inputs), not
  *     on each live update.
@@ -40,7 +42,11 @@ export type IntrabarLayer = { interval: string; units: IntrabarUnit[] };
  *  not reach the start of the latest session. */
 export type IntrabarData = { layers: IntrabarLayer[]; ticks: boolean; incomplete: boolean };
 
+/** Unit the footprint's volumes are shown in: the feed's own (base) unit, or the quote currency at each row's price. */
+export type FootprintVolumeUnit = "Base Asset" | "USD/USDT";
+
 export type FootprintInputs = {
+  volumeUnit: FootprintVolumeUnit;
   rowSize: "Auto" | "Manual";
   atrLength: number;
   ticksPerRow: number;
@@ -54,7 +60,7 @@ export type FootprintInputs = {
   unfinishedAuction: boolean;
 };
 
-export type FootprintType = "Buy and sell" | "Delta" | "Total" | "Ladder";
+export type FootprintType = "Buy and sell" | "Delta" | "Total" | "Ladder" | "Volume" | "Ask x Bid";
 
 /** Rows of the summary table (see FOOTPRINT_TABLE_ROWS). */
 export type FootprintTableRow =
@@ -89,6 +95,7 @@ export type FootprintStyle = {
 };
 
 export const DEFAULT_FOOTPRINT_INPUTS: FootprintInputs = {
+  volumeUnit: "Base Asset",
   rowSize: "Auto", atrLength: 14, ticksPerRow: 100, showVA: true, vaPercent: 70,
   imbalancePercent: 300, stacked: false, stackedCount: 3, ignoreZeros: false, minimalVolume: 0, unfinishedAuction: false,
 };
@@ -241,6 +248,7 @@ export function barFootprint(
   let maxDelta = -Infinity;
   let totalBuy = 0;
   let totalSell = 0;
+  const quote = inputs.volumeUnit === "USD/USDT";
   for (let i = from; i < to; i++) {
     const u = units[i];
     const v = u.volume;
@@ -249,10 +257,16 @@ export function barFootprint(
     const hi = rowOf(u.high, rowSize) - lowK;
     const w = v / (hi - lo + 1);
     const into = sides[i] > 0 ? buy : sell;
-    for (let k = lo; k <= hi; k++) into[k] += w;
-    if (sides[i] > 0) totalBuy += v;
-    else totalSell += v;
-    cum += sides[i] * v;
+    let val = 0;
+    for (let k = lo; k <= hi; k++) {
+      // In USD/USDT the row's share is worth its price (the row's middle).
+      const q = quote ? w * (rowPrice(lowK + k, rowSize) + rowSize / 2) : w;
+      into[k] += q;
+      val += q;
+    }
+    if (sides[i] > 0) totalBuy += val;
+    else totalSell += val;
+    cum += sides[i] * val;
     minDelta = Math.min(minDelta, cum);
     maxDelta = Math.max(maxDelta, cum);
   }
