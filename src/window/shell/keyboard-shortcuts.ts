@@ -2,7 +2,8 @@
  * Global keyboard shortcuts of the window. Window/alert shortcuts fire
  * regardless of chart focus; everything else is suppressed while a text
  * field is focused or a modal dialog already owns the keyboard:
- *   Alt+A         → Create alert;       Ctrl/Cmd+N → new window;
+ *   Alt+A         → Create alert;       Alt+N      → add a text note for the symbol;
+ *   Ctrl/Cmd+N    → new window;
  *   Ctrl/Cmd+S    → Save layout;
  *   Shift+F       → fullscreen;         "/"        → Indicators dialog;
  *   Alt+R/I/L/P   → reset / invert / log / percent scale (focused pane);
@@ -35,12 +36,12 @@ import { resetZoom, stepZoom } from "../../data/app-zoom";
 import { isTauri, openNewWindow, toggleFullscreen } from "./window-bridge";
 import type { AppTabs } from "./app-tabs";
 import {
+  openIndicatorsDialog,
   openMenuAt,
   openSymbolSearch,
   setActiveRailTab,
   setAlertDialog,
   setAppSettingsTab,
-  setIndicatorsDialogOpen,
   setIntervalDialog,
   setShortcutsOpen,
 } from "./app-dialogs";
@@ -330,6 +331,13 @@ export function installKeyboardShortcuts(a: ShortcutActions): () => void {
         requestDataWindow();
         return;
       }
+      // Alt+N → "Add text note for SYMBOL": the details panel's note editor.
+      if (e.code === "KeyN") {
+        e.preventDefault();
+        setActiveRailTab("base");
+        queueMicrotask(() => emitAppEvent("wl-open-note", { write: true }));
+        return;
+      }
       // Alt+W → add the focused symbol to the end of the active watchlist
       // (no anchor), deduped by the store.
       if (e.code === "KeyW") {
@@ -396,7 +404,7 @@ export function installKeyboardShortcuts(a: ShortcutActions): () => void {
     }
     if (e.key === "/") {
       e.preventDefault();
-      setIndicatorsDialogOpen(true);
+      openIndicatorsDialog();
     } else if (e.key === ".") {
       // "." → open the saved-layout browser ("Open layout").
       e.preventDefault();

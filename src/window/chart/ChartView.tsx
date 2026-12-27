@@ -56,6 +56,7 @@ import { isStrategyId } from "./indicators/strategy-entries";
 import { strategyTester } from "../../data/strategy-tester-store";
 import { registerChartState, unregisterChartState, type ChartBar } from "../../data/chart-state-registry";
 import { ChartContextMenu } from "./ChartContextMenu";
+import { ChartTableView } from "./ChartTableView";
 import { type Coords } from "../drawings/coords";
 import { DrawingsOverlay } from "../drawings/DrawingsOverlay";
 import { cursorForMode } from "../drawings/cursors";
@@ -220,6 +221,8 @@ export function ChartView(props: ChartViewProps) {
   // Right-click context menu: open position + resolved node list (null = closed).
   // `corner`: the price-scale menu of the axis corner button (opened above it).
   const [ctxMenu, setCtxMenu] = createSignal<ChartMenuState | null>(null);
+  /** Table view of this pane (legend More / chart menu "Table view"). */
+  const [tableOpen, setTableOpen] = createSignal(false);
   // Forced-refetch counter: bumped by "chart-reload-data" (e.g. the bottom
   // bar's ADJ toggle flips the kv adjustment flag, then asks every pane to
   // refetch on the new basis). Folded into the resource key so the same
@@ -384,6 +387,8 @@ export function ChartView(props: ChartViewProps) {
     setCompareSettingsFor,
     ctxMenu,
     setCtxMenu,
+    tableOpen,
+    setTableOpen,
     flagPopup,
     setFlagPopup,
     syncMenu,
@@ -964,6 +969,17 @@ export function ChartView(props: ChartViewProps) {
       {/* One column: the studies stack under the series
           row whatever its height (it wraps to two lines on narrow panes). */}
       <LegendStacks />
+      <Show when={tableOpen()}>
+        <ChartTableView
+          getBars={() => (cx.replayActive ? cx.raw : cx.allBars)}
+          symbol={props.symbol ?? ""}
+          interval={props.interval ?? "1D"}
+          timeZone={props.timeZone ?? "UTC"}
+          fmt={{ dateFormat: appearance().dateFormat, timeFormat: appearance().timeFormat, dayOfWeek: appearance().dayOfWeek }}
+          formatPrice={cx.legendPriceFormat() ?? ((v: number) => String(v))}
+          onClose={() => setTableOpen(false)}
+        />
+      </Show>
       <StudySettingsDialog />
       <Show when={compareSettingsFor() ? (props.compare ?? []).find((x) => x.id === compareSettingsFor()) : undefined} keyed>
         {(e) => (

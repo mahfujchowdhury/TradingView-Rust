@@ -256,6 +256,9 @@ export interface ChartCore {
   series: AnySeries | null;
   setCompareSettingsFor: Setter<string | null>;
   setCtxMenu: Setter<ChartMenuState | null>;
+  /** Table view: the pane shows its loaded bars as a table instead of the chart. */
+  tableOpen: Accessor<boolean>;
+  setTableOpen: Setter<boolean>;
   setReloadTick: Setter<number>;
   setSelectedStudy: Setter<string | null>;
   /** Study whose Settings dialog is open (null = closed) and the tab it opens on. */

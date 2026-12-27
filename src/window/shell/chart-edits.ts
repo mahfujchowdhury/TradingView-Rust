@@ -46,8 +46,8 @@ import type { Drawing } from "lightweight-charts-drawing/core/types";
  *  and pane (the group of the study pane it shares, null = a pane of its own), and the chart's drawings placed
  *  again with them (the drawings `key` holds, in their new order). */
 /** How a study is added: `confirm: false` skips the script's confirm inputs (an agent gives its inputs itself);
- *  `inputs`: values over the study's defaults. */
-export type AddStudyOptions = { confirm?: boolean; inputs?: Record<string, unknown> };
+ *  `inputs`: values over the study's defaults; `paneIndex`: the pane to add it to (default: the tab's active pane). */
+export type AddStudyOptions = { confirm?: boolean; inputs?: Record<string, unknown>; paneIndex?: number };
 
 export type SourcesPatch = {
   studies?: Record<string, PaneIndicatorSettings>;
@@ -256,29 +256,30 @@ export function createChartEdits(
     }
     addStudyTo(activeTab().id, typeId, parent, opts);
   }
-  /** Add a study to the focused pane of tab `tabId`, shown or not (an editor tab's chart, #325). */
+  /** Add a study to the focused pane of tab `tabId` (or `opts.paneIndex`), shown or not (an editor tab's chart, #325). */
   function addStudyTo(tabId: string, typeId: string, parent?: ChildStudyParent, opts?: AddStudyOptions) {
     const tab = tabOf(tabId);
     if (!tab) return;
+    const paneIdx = opts?.paneIndex ?? tab.activePane;
     // A script with `confirm` inputs asks for them first (points on the chart, then the Confirm Inputs dialog); it is
     // added once they are given, not when they are cancelled.
     const asking = getIndicatorEntry(typeId);
     if (opts?.confirm !== false && asking && confirmInputsOf(asking).length) {
       const base = loadIndicatorDefault(typeId)?.inputs ?? asking.defaultInputs ?? {};
-      const zone = cachedSymbolSessions(tab.panes[tab.activePane]?.symbol ?? "")?.timeZone;
-      void confirmStudyInputs({ tabId: tab.id, paneIndex: tab.activePane }, asking, { ...base }, zone).then((inputs) => {
-        if (inputs) addStudyTo(tabId, typeId, parent, { confirm: false, inputs });
+      const zone = cachedSymbolSessions(tab.panes[paneIdx]?.symbol ?? "")?.timeZone;
+      void confirmStudyInputs({ tabId: tab.id, paneIndex: paneIdx }, asking, { ...base }, zone).then((inputs) => {
+        if (inputs) addStudyTo(tabId, typeId, parent, { confirm: false, inputs, paneIndex: paneIdx });
       });
       return;
     }
     // A user's own script is counted, not named.
     track("indicator_added", { indicator: typeId.startsWith("user:") ? "user-script" : typeId });
-    const pane = tab.panes[tab.activePane] ?? tab.panes[0];
+    const pane = tab.panes[paneIdx] ?? tab.panes[0];
     // Ids still held by undo/redo entries of this pane are not reused: undo
     // would otherwise restore over the new instance.
     const held: string[] = [];
     for (const e of [...undo.undoStack(), ...undo.redoStack()])
-      if (e.kind === "study" && e.tabId === tab.id && e.paneIndex === tab.activePane) held.push(...e.ids);
+      if (e.kind === "study" && e.tabId === tab.id && e.paneIndex === paneIdx) held.push(...e.ids);
     const id = newStudyId(typeId, [...pane.indicators, ...held]);
     // A newly added study starts with the user's saved default ("Save as
     // default"), else the factory values (a new study never inherits the
@@ -326,7 +327,7 @@ export function createChartEdits(
       kind: "study",
       added: true,
       tabId: tab.id,
-      paneIndex: tab.activePane,
+      paneIndex: paneIdx,
       ids: [id],
       positions: [pane.indicators.length],
       settings: seed ? { [id]: seed } : {},

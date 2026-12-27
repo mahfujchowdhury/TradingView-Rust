@@ -53,6 +53,11 @@
   justify-content: center;
   color: var(--color-main-text);
 }
+/* One icon size across every menu: the mock's 24×24 glyphs (inline SVGs carry 18px attrs). */
+.ot-chart-ctx-icon > svg {
+  width: 24px;
+  height: 24px;
+}
 
 .ot-chart-ctx-label {
   flex: 1 1 auto;

@@ -66,38 +66,79 @@ export const CtxIcons = {
     </svg>
   ),
   settings: (
-    <svg viewBox="0 0 28 28" width="18" height="18" fill="currentColor">
-      <path fill-rule="evenodd" d="M18 14a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm-1 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-      <path fill-rule="evenodd" d="M8.5 5h11l5 9-5 9h-11l-5-9 5-9Zm-3.86 9L9.1 6h9.82l4.45 8-4.45 8H9.1l-4.45-8Z" />
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M7.5 4h9L21 12l-4.5 8h-9L3 12z" />
+      <circle cx="12" cy="12" r="3.5" />
     </svg>
   ),
-  // Legend More menus.
   hide: (
-    <svg viewBox="0 0 28 28" width="18" height="18">
-      <path fill="currentColor" d="M18.15 7.02A9.05 9.05 0 0014 6c-3.45 0-6.08 2-7.8 3.92a18.18 18.18 0 00-2.64 3.84v.02h-.01L4 14l-.45-.21-.1.21.1.21L4 14l-.45.21.01.03a5.85 5.85 0 00.16.32c.11.2.28.51.5.87a18.18 18.18 0 002.4 3.12l.71-.71A17.18 17.18 0 014.56 14a10.05 10.05 0 01.52-.91c.41-.69 1.04-1.6 1.85-2.5C8.58 8.75 10.95 7 14 7a8 8 0 013.4.77l.75-.75zm-3.11 3.12a4 4 0 00-4.9 4.9l.86-.87V14a3 3 0 013.17-3l.87-.86zm1.96 3.7l.86-.88a4 4 0 01-4.9 4.9l.87-.86A3 3 0 0017 13.83zm-6.4 6.4A8 8 0 0014 21c3.05 0 5.42-1.76 7.07-3.58A17.18 17.18 0 0023.44 14a9.47 9.47 0 00-.52-.91 17.18 17.18 0 00-2.25-2.93l.7-.7a18.18 18.18 0 013.06 4.3l.02.02L24 14l.45.21-.01.03a7.03 7.03 0 01-.16.32c-.11.2-.28.51-.5.87-.44.72-1.1 1.69-1.97 2.65C20.08 20.01 17.45 22 14 22c-1.55 0-2.94-.4-4.15-1.02l.75-.75zM24 14l.45-.21.1.21-.1.21L24 14zM22.2 6.5L6.5 22.2l-.7-.7L21.5 5.8l.7.7z" />
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6zM4 20L20 4" />
+      <circle cx="12" cy="12" r="3" />
     </svg>
   ),
   show: (
-    <svg viewBox="0 0 28 28" width="18" height="18">
-      <g fill="none" fill-rule="evenodd" stroke="currentColor" transform="translate(3 6)">
-        <path d="M.964 8C3 4 6.679.5 11 .5 15.32.5 19 4 21.036 8 19 12 15.32 15.5 11 15.5 6.679 15.5 3 12 .964 8z" />
-        <circle cx="11" cy="8" r="3.5" />
-      </g>
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6z" />
+      <circle cx="12" cy="12" r="3" />
     </svg>
   ),
   addIndicator: (
-    <svg viewBox="0 0 28 28" width="18" height="18">
-      <g fill="none" fill-rule="evenodd" stroke="currentColor">
-        <path stroke-linecap="square" d="M11.5 21.5v-7m3 7v-5m3 5v-3m-9 3v-5" />
-        <path d="M5.5 22v-3" />
-        <path stroke-linecap="square" d="M5.5 13.5l4.297-4.297a2.406 2.406 0 0 1 3.406 0l2.594 2.594c.94.94 2.463.943 3.406 0L23.5 7.5M22.5 12.5v6m-3-3h6" />
-      </g>
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 10l4-4 4 3 4-4" />
+      <path d="M4 20v-2M8 20v-6M12 20v-4M16 20v-3" />
+      <path d="M19 10v6M16 13h6" />
+    </svg>
+  ),
+  metric: (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="14" width="4.5" height="6" rx="0.5" />
+      <rect x="7.5" y="8" width="4.5" height="12" rx="0.5" />
+      <rect x="12" y="11" width="4.5" height="9" rx="0.5" />
+      <rect x="16.5" y="5" width="4.5" height="15" rx="0.5" />
+    </svg>
+  ),
+  metrics: (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="7.5" height="7.5" rx="1.5" />
+      <rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5" />
+      <rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5" />
+      <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5" />
+    </svg>
+  ),
+  layers: (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="12 3 21 8.5 12 14 3 8.5 12 3" />
+      <polyline points="3 13.5 12 19 21 13.5" />
+    </svg>
+  ),
+  move: (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="12 4 19 10 5 10 12 4" />
+      <polygon points="12 20 19 14 5 14 12 20" />
+    </svg>
+  ),
+  pin: (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="6" cy="18" r="1.5" />
+      <path d="M6 16.5V4M3 7l3-3 3 3" />
+      <path d="M7.5 18H20M17 15l3 3-3 3" />
+    </svg>
+  ),
+  watchlist: (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M19 11V3H5v18h7M8 8h8M8 12h6M18 14v8M14 18h8" />
+    </svg>
+  ),
+  note: (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M19 12v9H4V4h9M9 15l1-4 8-8 3 3-8 8z" />
     </svg>
   ),
   info: (
-    <svg viewBox="0 0 28 28" width="18" height="18">
-      <circle cx="14" cy="14" r="8.5" fill="none" stroke="currentColor" />
-      <path fill="currentColor" d="M13.4 12.5h1.2v6h-1.2zM14 9.3a.85.85 0 1 1 0 1.7.85.85 0 0 1 0-1.7Z" />
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v6M12 7.5v.5" />
     </svg>
   ),
   favorite: (

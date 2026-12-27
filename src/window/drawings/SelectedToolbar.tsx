@@ -750,7 +750,7 @@ function MoreMenu(props: {
         submenu: VISIBILITY_ROWS.map(([mode, label]): CtxNode => ({ kind: "item", id: `vis-${mode}`, label, onSelect: () => props.onVisibility(mode) })),
       },
       SEP,
-      { kind: "item", id: "clone", label: "Clone", shortcut: "Ctrl + Drag", icon: <Icon name="dt-cm-clone" size={18} />, onSelect: props.onClone },
+      { kind: "item", id: "clone", label: "Clone", shortcut: "Ctrl + Drag", icon: <Icon name="dt-cm-clone" size={24} />, onSelect: props.onClone },
       { kind: "item", id: "copy", label: "Copy", shortcut: "Ctrl + C", onSelect: props.onCopy },
     ];
     if (props.sync !== undefined && props.onSync) {

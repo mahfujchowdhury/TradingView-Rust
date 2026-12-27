@@ -51,6 +51,7 @@
 @import "./styles/indicators-dialog.css";
 @import "./styles/chart-properties.css";
 @import "./styles/chart-context-menu.css";
+@import "./styles/chart-table.css";
 @import "./styles/chart-loading.css";
 @import "./styles/alerts-panel.css";
 @import "./styles/alert-dialog.css";

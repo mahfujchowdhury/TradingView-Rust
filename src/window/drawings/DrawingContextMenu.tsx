@@ -73,7 +73,7 @@ type Props = {
 
 const SEP: CtxNode = { kind: "separator" };
 /** Icon component nodes: one per row (a node renders in one place). */
-const icon = (name: string) => () => <Icon name={name} size={18} />;
+const icon = (name: string) => () => <Icon name={name} size={24} />;
 
 export function DrawingContextMenu(props: Props) {
   const group = () => (props.group?.length ? props.group : [props.drawing]);

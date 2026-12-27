@@ -6,7 +6,8 @@
  * reports (visible range, eyes, link group) and the reads still go through.
  */
 import type { Drawing, NewDrawing } from "lightweight-charts-drawing/core/types";
-import type { ChartEdits, SourcesPatch } from "../../shell/chart-edits";
+import type { ChildStudyParent } from "../../../data/app-events";
+import type { AddStudyOptions, ChartEdits, SourcesPatch } from "../../shell/chart-edits";
 import type { DrawingStore } from "../../drawings/drawing-store";
 import type { ComparePatch, PaneChart, PaneIndicatorSettings } from "../../shell/tabs";
 import type { SyncMode } from "../../drawings/DrawingToolbar";
@@ -29,6 +30,9 @@ export function createPaneEdits(t: PaneEditsTarget) {
   const live = () => t.shown !== false;
   return {
     // ── Sources ────────────────────────────────────────────────────────
+    /** Add a study to this pane (the legend "Metrics" submenu): an undo step, saved with the tab. */
+    addIndicator: (typeId: string, parent?: ChildStudyParent, opts?: AddStudyOptions) =>
+      live() && t.chartEdits.addStudyTo(t.tabId, typeId, parent, { ...opts, paneIndex: t.paneIndex }),
     removeIndicator: (id: string) => live() && t.chartEdits.removeIndicatorFromPane(t.tabId, t.paneIndex, id),
     /** Persist a study's settings (no undo step: the eye, a scale given to a new request). */
     setIndicatorSettings: (id: string, s: PaneIndicatorSettings) => live() && t.chartEdits.setIndicatorSettingsForPane(t.tabId, t.paneIndex, id, s),

@@ -53,6 +53,7 @@ export const SHORTCUT_SECTIONS: ShortcutSection[] = [
       { label: "Previous chart", combos: [k("Shift", "Tab"), k("Shift", "←")], note: "Layouts of several charts." },
       { label: "Fullscreen mode", combos: [k("Shift", "F")] },
       { label: "Open data window", combos: [k("Alt", "D")] },
+      { label: "Add text note for symbol", combos: [k("Alt", "N")] },
       { label: "Download chart image", combos: [k("Ctrl", "Alt", "S")] },
       { label: "Copy chart image", combos: [k("Ctrl", "Shift", "S")] },
       { label: "Undo", combos: [k("Ctrl", "Z")] },

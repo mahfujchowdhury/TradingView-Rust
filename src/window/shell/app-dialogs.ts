@@ -74,6 +74,14 @@ const [intervalDialog, setIntervalDialog] = createSignal<{ initVal: string; sele
 const [indicatorsDialogOpen, setIndicatorsDialogOpen] = createSignal(false);
 /** The source the studies picked in the Indicators dialog are calculated on ("Add indicator/strategy on …"). */
 const [indicatorsParent, setIndicatorsParent] = createSignal<ChildStudyParent | null>(null);
+/** Sidebar tab the Indicators dialog opens on ("Add financial metric for …" = fundamentals); undefined = its last tab. */
+const [indicatorsTab, setIndicatorsTab] = createSignal<string | undefined>(undefined);
+/** Open the Indicators dialog, optionally on a source and a sidebar tab. */
+export function openIndicatorsDialog(opts: { parent?: ChildStudyParent | null; tab?: string } = {}): void {
+  setIndicatorsParent(opts.parent ?? null);
+  setIndicatorsTab(opts.tab);
+  setIndicatorsDialogOpen(true);
+}
 const [settingsDialogOpen, setSettingsDialogOpen] = createSignal(false);
 // Tab the Settings dialog opens on (axis menus → "More settings…" = Scales).
 const [settingsDialogTab, setSettingsDialogTab] = createSignal<string | undefined>();
@@ -89,8 +97,10 @@ export {
   setIntervalDialog,
   indicatorsDialogOpen,
   indicatorsParent,
+  indicatorsTab,
   setIndicatorsParent,
   setIndicatorsDialogOpen,
+  setIndicatorsTab,
   settingsDialogOpen,
   setSettingsDialogOpen,
   settingsDialogTab,

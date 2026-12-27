@@ -13,7 +13,7 @@ import { showConfirm, showRename } from "../../components/Dialogs";
 import { chartTemplateDraft, chartTemplates, removeChartTemplate, saveChartTemplate } from "../header/chart-templates";
 import { patchDraftScales, saveChartSettingsDefaults, SETTINGS_FINGERPRINT, SETTINGS_REV, type Draft } from "../header/chart-settings";
 import type { AppTabs } from "./app-tabs";
-import { setActiveRailTab, setAlertDialog, setIndicatorsDialogOpen, setIndicatorsParent, setSettingsDialogOpen, setSettingsDialogTab } from "./app-dialogs";
+import { openIndicatorsDialog, setActiveRailTab, setAlertDialog, setSettingsDialogOpen, setSettingsDialogTab } from "./app-dialogs";
 import { alertStore, isScreenRule } from "../../data/alert-store";
 import { openScreenAlertDialog } from "../alerts/screen-alert-dialog";
 
@@ -102,8 +102,7 @@ export function installAppRequests(a: RequestActions): () => void {
     // Legend series More → "Add indicator/strategy on …".
     // Study / compared symbol More → "Add indicator/strategy on …": the dialog adds studies calculated on it.
     onAppEvent("chart-open-indicators", (d) => {
-      setIndicatorsParent(d?.parent ?? null);
-      setIndicatorsDialogOpen(true);
+      openIndicatorsDialog({ parent: d?.parent ?? null, tab: d?.tab });
     }),
   ];
   return () => offs.forEach((off) => off());

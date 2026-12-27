@@ -166,9 +166,11 @@ import {
   compareTarget,
   indicatorsDialogOpen,
   indicatorsParent,
+  indicatorsTab,
   intervalDialog,
   pineEditorOpen,
   onRailTabSelect,
+  openIndicatorsDialog,
   openMenu,
   openMenuAt,
   openSymbolSearch,
@@ -178,6 +180,7 @@ import {
   setCompareTarget,
   setIndicatorsDialogOpen,
   setIndicatorsParent,
+  setIndicatorsTab,
   setIntervalDialog,
   setPineEditorOpen,
   setSettingsDialogOpen,
@@ -986,10 +989,7 @@ function App() {
         intervalAvailable={(id) => symbolServesResolution(activeFullSymbol() ?? symbol(), id)}
         onMenuOpen={openMenuAt}
         onSymbolSearch={() => openSymbolSearch(null)}
-        onOpenIndicators={() => {
-          setIndicatorsParent(null);
-          setIndicatorsDialogOpen(true);
-        }}
+        onOpenIndicators={() => openIndicatorsDialog()}
         onToggleFullscreen={() => void toggleFullscreen()}
         onOpenSettings={() => setSettingsDialogOpen(true)}
         onOpenAppSettings={(tab) => setAppSettingsTab(tab)}
@@ -1348,6 +1348,7 @@ function App() {
       <ConfirmInputsHost />
       <Show when={indicatorsDialogOpen()}>
         <IndicatorsDialog
+          initialTab={indicatorsTab()}
           onAddIndicator={(id) => {
             // A script that asks for its inputs (points on the chart, Confirm Inputs): the dialog makes way for it.
             const entry = getIndicatorEntry(id);
@@ -1357,6 +1358,7 @@ function App() {
           onClose={() => {
             setIndicatorsDialogOpen(false);
             setIndicatorsParent(null);
+            setIndicatorsTab(undefined);
           }}
         />
       </Show>

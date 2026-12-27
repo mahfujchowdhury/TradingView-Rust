@@ -58,6 +58,8 @@ type Props = {
   onAddIndicator?: (indicatorId: string) => void;
   /** Dialog title (default: the chart's "Indicators, metrics, and strategies"). */
   title?: string;
+  /** Sidebar tab to open on ("fundamentals" from "Add financial metric for …"); undefined = the last tab. */
+  initialTab?: string;
   /** Picker of another tool (the script screener): the rows it cannot use are greyed, with `unsupportedText` as
    *  their tooltip, and the fundamentals metrics cannot be picked. */
   supported?: (indicatorId: string) => boolean;
@@ -221,7 +223,14 @@ export function IndicatorsDialog(props: Props) {
   // Favorites is listed only once something is starred (reference rule); a plugin's tab while it sends scripts.
   const isVisibleTab = (id: string) =>
     id.startsWith(PLUGIN_TAB_PREFIX) ? pluginTabs().some((t) => t.id === id) : id !== "favorites" || hasFavorites();
-  const firstTab = () => (lastTab && isVisibleTab(lastTab) ? lastTab : hasFavorites() ? DEFAULT_SIDEBAR_ITEM : FALLBACK_SIDEBAR_ITEM);
+  const firstTab = () =>
+    props.initialTab && isVisibleTab(props.initialTab)
+      ? props.initialTab
+      : lastTab && isVisibleTab(lastTab)
+        ? lastTab
+        : hasFavorites()
+          ? DEFAULT_SIDEBAR_ITEM
+          : FALLBACK_SIDEBAR_ITEM;
 
   // null while searching: the search spans every tab.
   const [activeItem, setActiveItem] = createSignal<string | null>(firstTab());

@@ -37,7 +37,9 @@ import { type ChartCx } from "./context";
 import { emitAppEvent } from "../../../data/app-events";
 import { replayEnabled } from "../../../data/replay";
 import { paperBroker } from "../../../data/trading/paper-broker";
+import { pluginBroker } from "../../../data/trading/plugin-broker";
 import { tradingUi } from "../../../data/trading/trading-ui";
+import { setActiveRailTab } from "../../shell/app-dialogs";
 import { sourceCodeMenuRows } from "./source-code-rows";
 import type { ScaleTarget } from "./scales";
 import { formatted, translatePlural, translateWith } from "../../../i18n/translator";
@@ -337,9 +339,7 @@ export function createMenus(cx: ChartCx): MenusApi {
 
   /** Legend series "More" → the series actions menu, opened under the button
    *  (button left, bottom + 3). No cursor price here, so the prices are the
-   *  last close. Rows with no OT
-   *  feature are left out: Add order, Add financial metric,
-   *  Metrics, Table view, Add text note. */
+   *  last close. Rows and order follow the reference legend menu. */
   function openSeriesMoreMenu(anchor: DOMRect) {
     const full = props.symbol ?? "";
     const sym = splitSymbol(full).ticker;
@@ -371,25 +371,46 @@ export function createMenus(cx: ChartCx): MenusApi {
     const nodes: CtxNode[] = [
       { kind: "item", id: "alert", label: translateWith("Add alert on {0} at {1}…", sym, localNumber(p)), shortcut: "Alt + A", icon: CtxIcons.alert,
         onSelect: () => emitAppEvent("chart-open-alert-dialog", { symbol: full, price: last ?? undefined }) },
+      // No broker, replay or paper trading yet: "Add order" starts paper trading, like the Trade pill.
+      { kind: "item", id: "order", label: translateWith("Add order on {0} at {1}…", sym, localNumber(p)), shortcut: "Shift + T", icon: CtxIcons.order,
+        onSelect: () => {
+          if (!replayEnabled() && !paperBroker.enabled() && !pluginBroker.status()?.active) paperBroker.setEnabled(true);
+          tradingUi.openOrderTicket({ price: last ?? undefined, last });
+        } },
       { kind: "item", id: "add-indicator", label: translateWith("Add indicator/strategy on {0}…", sym), icon: CtxIcons.addIndicator,
         onSelect: () => emitAppEvent("chart-open-indicators") },
+      { kind: "item", id: "add-financial-metric", label: translateWith("Add financial metric for {0}…", sym), icon: CtxIcons.metric,
+        onSelect: () => emitAppEvent("chart-open-indicators", { tab: "fundamentals" }) },
       { kind: "separator" },
       symbolInfoRow(full),
+      { kind: "item", id: "metrics", label: "Metrics", icon: CtxIcons.metrics, submenu: [
+        { kind: "item", id: "metric-volume", label: "Volume", onSelect: () => cx.edits.addIndicator("volume") },
+        { kind: "item", id: "metric-open-interest", label: "Open interest", onSelect: () => cx.edits.addIndicator("open-interest") },
+        { kind: "item", id: "metric-volatility", label: "Volatility", onSelect: () => cx.edits.addIndicator("hist-volatility") },
+      ] },
       { kind: "separator" },
       { kind: "item", id: "copy-price", label: translateWith("Copy price {0}", localNumber(p)),
         onSelect: () => { if (last != null) void navigator.clipboard?.writeText(p); } },
       { kind: "item", id: "paste", label: "Paste", shortcut: "Ctrl + V", disabled: !hasClipboardContent(), onSelect: pasteClipboard },
+      { kind: "separator" },
+      { kind: "item", id: "table-view", label: "Table view", onSelect: () => cx.setTableOpen(!cx.tableOpen()) },
       { kind: "separator" },
       // Visual order, Move to, Pin to scale (reference order: before Hide).
       ...cx.seriesArrangeRows(),
       { kind: "item", id: "hide", label: hidden ? "Show" : "Hide", icon: hidden ? CtxIcons.show : CtxIcons.hide,
         onSelect: () => cx.edits.toggleSeriesHidden() },
       { kind: "separator" },
-      { kind: "item", id: "watchlist", label: translateWith("Add {0} to watchlist", sym), submenu: [
+      { kind: "item", id: "watchlist", label: translateWith("Add {0} to watchlist", sym), icon: CtxIcons.watchlist, submenu: [
         ...listRows,
         { kind: "separator" },
         { kind: "item", id: "wl-create", label: "Create new list…", onSelect: () => promptNewWatchlist((name) => watchlistStore.createListWith(row, name)) },
       ] },
+      { kind: "item", id: "text-note", label: translateWith("Add text note for {0}", sym), shortcut: "Alt + N", icon: CtxIcons.note,
+        onSelect: () => {
+          setActiveRailTab("base");
+          // The details panel mounts on the tab switch; its note editor listens once mounted.
+          queueMicrotask(() => emitAppEvent("wl-open-note", { write: true }));
+        } },
       { kind: "separator" },
       { kind: "item", id: "settings", label: "Settings…", icon: CtxIcons.settings,
         onSelect: () => emitAppEvent("chart-open-settings") },
@@ -744,7 +765,6 @@ export function createMenus(cx: ChartCx): MenusApi {
     const decimals = a >= 1 ? 2 : a >= 0.01 ? 4 : 6;
     const priceStr = rawPrice == null ? "—" : rawPrice.toFixed(decimals);
     const openPanel = (id: string) => emitAppEvent("chart-open-panel", { id });
-    const noop = () => {};
     const ds = props.drawings ?? [];
     const nodes = buildChartContextMenu(
       {
@@ -779,7 +799,7 @@ export function createMenus(cx: ChartCx): MenusApi {
           const t = xRel != null ? cx.chart?.timeScale().coordinateToTime(xRel) : null;
           if (t != null) setCrosshairLockTime(t as number);
         },
-        tableView: noop,
+        tableView: () => cx.setTableOpen(!cx.tableOpen()),
         moveChart: (back) => emitAppEvent("chart-move-in-layout", { back }),
         applyToLayout: () => emitAppEvent("chart-apply-studies-to-layout"),
         objectTree: () => openPanel("object_tree"),
@@ -816,7 +836,7 @@ export function createMenus(cx: ChartCx): MenusApi {
     const nodes: CtxNode[] = [
       ...alerts,
       ...(alerts.length ? [{ kind: "separator" } as CtxNode] : []),
-      { kind: "item", id: "plus-hline", label: translateWith("Draw horizontal line at {0}", priceStr), shortcut: "Alt + H", icon: <Icon name="draw-horizontal-line" size={18} />,
+      { kind: "item", id: "plus-hline", label: translateWith("Draw horizontal line at {0}", priceStr), shortcut: "Alt + H", icon: <Icon name="draw-horizontal-line" size={24} />,
         onSelect: () => {
           const last = cx.latestBar();
           if (!last) return;

@@ -62,8 +62,8 @@ export interface AppEvents {
   "chart-set-session": { id: SessionId };
   "chart-set-timezone": { label: string };
   /** The Indicators dialog; `parent` = a study / compared symbol the picked study is calculated on ("Add
-   *  indicator/strategy on …"). */
-  "chart-open-indicators": { parent?: ChildStudyParent } | undefined;
+   *  indicator/strategy on …"); `tab` = the sidebar tab it opens on ("fundamentals"). */
+  "chart-open-indicators": { parent?: ChildStudyParent; tab?: string } | undefined;
   /** Main series / compared symbol menu "Symbol info…": the dialog on that symbol. */
   "chart-open-symbol-info": { symbol: string };
   /** Study / compared-symbol menu "Add this … to entire layout" (the

@@ -14,7 +14,6 @@ import { translateWith } from "../../../i18n/translator";
  * chart has two scales or more). Not here (missing feature): financial
  * metrics.
  */
-import { Icon } from "../../../components/Icon";
 import type { SourcesPatch } from "../../shell/chart-edits";
 import type { ComparePatch } from "../../shell/tabs";
 import { splitSymbol } from "../../../data/datafeed";
@@ -55,15 +54,6 @@ export interface SourceMenuApi {
 }
 
 type Item = Extract<CtxNode, { kind: "item" }>;
-
-/** "Pin to scale" icon (an axis with its scale marks and a pin). */
-const PIN_ICON = () => (
-  <svg viewBox="0 0 28 28" width="18" height="18" fill="none" stroke="currentColor">
-    <path d="M19.5 4v20M19.5 8h3M19.5 14h3M19.5 20h3" />
-    <path d="M6.5 14h9M12.5 11l3 3-3 3" />
-    <circle cx="6.5" cy="14" r="2" />
-  </svg>
-);
 
 
 
@@ -148,7 +138,7 @@ export function createSourceMenu(cx: ChartCx): SourceMenuApi {
       kind: "item", id: `z-${op}`, label, disabled: !enabled, onSelect: () => cx.moveZ(id, op, Z_UNDO[op](sourceTitle(id))),
     });
     return {
-      kind: "item", id: "visual-order", label: "Visual order", icon: <Icon name="dt-cm-visual-order" size={18} />,
+      kind: "item", id: "visual-order", label: "Visual order", icon: CtxIcons.layers,
       submenu: [
         row("front", "Bring to front", steps.front),
         row("back", "Send to back", steps.back),
@@ -200,7 +190,7 @@ export function createSourceMenu(cx: ChartCx): SourceMenuApi {
       kind: "item", id: `move-${k}`, label, onSelect: () => cx.moveStudy(id, k, MOVE_UNDO[k]),
     }));
     if (!submenu.length) return null;
-    return { kind: "item", id: "move-to", label: "Move to", icon: <Icon name="ot-header-move-to" size={18} />, submenu };
+    return { kind: "item", id: "move-to", label: "Move to", icon: CtxIcons.move, submenu };
   }
 
   // ── Pin to scale ───────────────────────────────────────────────────────
@@ -277,7 +267,7 @@ export function createSourceMenu(cx: ChartCx): SourceMenuApi {
       onSelect: () => { if (cur !== "none") pin("none", `make ${title} no scale (Full screen)`); },
     });
     const now = cur === "none" || !curSlot ? "no scale" : named ? scaleLetter(curSlot.side, curSlot.index) : curSlot.side;
-    return { kind: "item", id: "pin-to-scale", label: translateWith("Pin to scale (now {0})", now), icon: PIN_ICON(), submenu: sub };
+    return { kind: "item", id: "pin-to-scale", label: translateWith("Pin to scale (now {0})", now), icon: CtxIcons.pin, submenu: sub };
   }
 
   // ── Compared symbols: Move to, Pin to scale ─────────────────────────────
@@ -339,7 +329,7 @@ export function createSourceMenu(cx: ChartCx): SourceMenuApi {
       kind: "item", id: `move-${k}`, label, onSelect: () => moveCompare(id, k),
     }));
     if (!submenu.length) return null;
-    return { kind: "item", id: "move-to", label: "Move to", icon: <Icon name="ot-header-move-to" size={18} />, submenu };
+    return { kind: "item", id: "move-to", label: "Move to", icon: CtxIcons.move, submenu };
   }
   function comparePinRow(id: string): CtxNode | null {
     const e = cx.compareEntry(id);
@@ -414,7 +404,7 @@ export function createSourceMenu(cx: ChartCx): SourceMenuApi {
       const submenu = rows.filter(([k]) => moves[k]).map(([k, label]): CtxNode => ({
         kind: "item", id: `move-${k}`, label, onSelect: () => cx.moveSeries(k, MOVE_UNDO[k]),
       }));
-      if (submenu.length) out.push({ kind: "item", id: "move-to", label: "Move to", icon: <Icon name="ot-header-move-to" size={18} />, submenu });
+      if (submenu.length) out.push({ kind: "item", id: "move-to", label: "Move to", icon: CtxIcons.move, submenu });
     }
     out.push(pinRowFor(MAIN_SOURCE_ID, cx.seriesKey() as StudyScale, cx.mainPane(), pinSeries));
     return out;
