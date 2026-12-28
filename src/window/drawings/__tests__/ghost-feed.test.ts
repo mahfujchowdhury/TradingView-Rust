@@ -19,14 +19,22 @@ const coords = {
 const dp = (i: number, price: number) => ({ time: BAR0 + i * BAR_SEC, price }) as unknown as DataPoint;
 const style = { color: "#2962ff", width: 1 } as unknown as DrawingStyle;
 
-/** The candle bodies of a ghost-feed scene: their x and vertical extent. */
-function bodies(points: DataPoint[], amplitude?: number) {
+/** Coords of the same chart zoomed to `px` pixels per bar. */
+function zoomed(px: number): Coords {
+  return {
+    ...coords,
+    timeToX: (t: unknown) => 20 + (((t as number) - BAR0) / BAR_SEC) * px,
+  } as unknown as Coords;
+}
+
+/** The candle bodies of a ghost-feed scene: their x, width and vertical extent. */
+function bodies(points: DataPoint[], amplitude?: number, c: Coords = coords) {
   const ghost = amplitude === undefined ? undefined : { seed: 7, amplitude };
   const d = { id: "x", kind: "ghost-feed", points, style, ghost } as unknown as Drawing;
-  const pts = points.map((p) => ({ x: coords.timeToX(p.time)!, y: coords.priceToY(p.price)! }));
-  const scene = sceneGhostFeed(d, pts, false, style, coords);
-  const group = scene.find((s) => s.t === "group") as { items: { t: string; x?: number; y?: number; h?: number }[] };
-  return group.items.filter((i) => i.t === "rect").map((i) => ({ x: i.x!, top: i.y!, bottom: i.y! + i.h! }));
+  const pts = points.map((p) => ({ x: c.timeToX(p.time)!, y: c.priceToY(p.price)! }));
+  const scene = sceneGhostFeed(d, pts, false, style, c);
+  const group = scene.find((s) => s.t === "group") as { items: { t: string; x?: number; y?: number; w?: number; h?: number }[] };
+  return group.items.filter((i) => i.t === "rect").map((i) => ({ x: i.x!, w: i.w!, top: i.y!, bottom: i.y! + i.h! }));
 }
 
 describe("ghost feed candles (draft-aware, reference model)", () => {
@@ -58,6 +66,21 @@ describe("ghost feed candles (draft-aware, reference model)", () => {
     const draft = bodies([dp(5, 100), dp(20, 105)]);
     expect(draft.length).toBeGreaterThan(3);
     expect(draft).toEqual(bodies([dp(5, 100), dp(20, 105)], 0));
+  });
+
+  // A double-click (or an older save) can leave the last anchor twice: the
+  // empty leg must neither add a candle nor shrink every candle's body.
+  it("ignores a repeated anchor leg instead of thinning every candle", () => {
+    const repeated = [...zigzag, dp(30, 135)];
+    expect(bodies(repeated, 1, zoomed(40))).toEqual(bodies(zigzag, 1, zoomed(40)));
+  });
+
+  // CandleCraft zooms its bars to 320 px: the bodies follow the zoom.
+  it("scales candle bodies with the bar spacing at deep zoom", () => {
+    const normal = bodies(zigzag, 1);
+    const deep = bodies(zigzag, 1, zoomed(200));
+    expect(deep[0].w).toBe(121); // 2 * floor(0.3 * 200) + 1
+    expect(deep[0].w).toBeGreaterThan(normal[0].w);
   });
 
   it("derives the amplitude from the loaded bars and freezes it at placement", () => {

@@ -324,10 +324,13 @@ export function sceneGhostFeed(d: Drawing, pts: Pt[], selected: boolean, s: Draw
       const to = d.points[k + 1];
       const idxA = coords.timeToBarIndex(from.time);
       const idxB = coords.timeToBarIndex(to.time);
+      // Two anchors on one bar (a repeated point): an empty leg draws nothing
+      // and must not collapse the body width of every other candle.
+      if (idxA != null && idxB != null && idxA === idxB) continue;
       const span = idxA != null && idxB != null ? Math.abs(idxB - idxA) : 1;
       const steps = Math.min(Math.max(Math.round(span) || 1, 1), GHOST_MAX_STEPS);
       const dx = pts[k + 1].x - pts[k].x;
-      spacing = Math.min(spacing, Math.abs(dx) / steps);
+      if (dx !== 0) spacing = Math.min(spacing, Math.abs(dx) / steps);
       // The wobble scale: the drawing's frozen average bar range, else this
       // leg's own per-bar move (the reference app's model) — the placement
       // preview has no frozen amplitude yet.
@@ -350,9 +353,9 @@ export function sceneGhostFeed(d: Drawing, pts: Pt[], selected: boolean, s: Draw
         candles.push({ x: pts[k].x + dx * t, openY: oy, highY: hy, lowY: ly, closeY: cy, up });
       }
     }
-    // Body half-width: 0.3 of the bar spacing, clamped so a leg spanning only
-    // a bar or two cannot blow up into one giant candle.
-    const half = Math.min(20, Math.max(1, Math.floor(0.3 * (Number.isFinite(spacing) && spacing > 0 ? spacing : 8))));
+    // Body half-width: 0.3 of the bar spacing, so the candles keep the chart's
+    // zoomed width (no cap: the app zooms its candles far wider than 50 px).
+    const half = Math.max(1, Math.floor(0.3 * (Number.isFinite(spacing) && spacing > 0 ? spacing : 8)));
     const yA = coords.priceToY(d.points[0].price);
     const yB = coords.priceToY(d.points[0].price + amp);
     const bandPx = yA != null && yB != null ? Math.abs(yB - yA) : 10;

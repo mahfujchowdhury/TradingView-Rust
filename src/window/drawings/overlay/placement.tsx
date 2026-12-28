@@ -96,16 +96,24 @@ export function createPlacement(cx: OverlayCx): PlacementApi {
     if (!f) return;
     if (pend.length === 0) setPlaceKey(f.key);
     const sp = cx.toLocalClamped(spG, f);
-    // Variable-length finish gesture (polyline / path): a click within the
-    // vertex tolerance of the LAST placed point commits the drawing instead of
-    // appending; polyline ALSO commits on the FIRST point (closing the shape,
-    // `filled` is set there). Path only finishes on the last point.
+    const dp0 = dataAt(sp, f);
+    if (!dp0) return;
+    // Variable-length finish gesture (polyline / path / ghost feed): a click
+    // within the vertex tolerance of the LAST placed point commits the drawing
+    // instead of appending; polyline ALSO commits on the FIRST point (closing
+    // the shape, `filled` is set there). Path only finishes on the last point.
     // Double-click keeps working (on:dblclick). The tolerance is the minimum
-    // distance between points = 5px with a mouse (10px on touch).
+    // distance between points = 5px with a mouse (10px on touch). The point
+    // this click would place counts too: zoomed in, a click snaps to its bar's
+    // centre (and magnet level), which can sit far from the raw cursor — the
+    // second press of a double-click there must not stack a duplicate vertex.
     if (spec.variableLength && pend.length >= 1) {
+      const q = projectPoint(f.coords, dp0);
       const nearVertex = (v: DataPoint) => {
         const p = projectPoint(f.coords, v);
-        return !!p && Math.hypot(p.x - sp.x, p.y - sp.y) < MIN_DISTANCE_BETWEEN_POINTS;
+        if (!p) return false;
+        if (Math.hypot(p.x - sp.x, p.y - sp.y) < MIN_DISTANCE_BETWEEN_POINTS) return true;
+        return !!q && Math.hypot(p.x - q.x, p.y - q.y) < MIN_DISTANCE_BETWEEN_POINTS;
       };
       // Last point first (checked first): finishing on the last point
       // leaves the polyline open; on the first point it closes it (filled).
@@ -120,8 +128,6 @@ export function createPlacement(cx: OverlayCx): PlacementApi {
         return;
       }
     }
-    const dp0 = dataAt(sp, f);
-    if (!dp0) return;
     // Shift: the per-tool placement rule (lib interact/shift: 45° against
     // the previous point, square, Gann fixed increments; the ellipse ends as a
     // circle on its 2nd click).
