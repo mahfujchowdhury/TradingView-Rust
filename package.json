@@ -30,7 +30,7 @@
   "author": "CandleCraft contributors",
   "repository": {
     "type": "git",
-    "url": "https://github.com/mahfujchowdhury/TradingView-Rust.git"
+    "url": "https://github.com/mahfujchowdhury/Candle_Craft.git"
   },
   "overrides": {
     "lightweight-charts-indicators": {

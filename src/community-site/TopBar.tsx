@@ -9,7 +9,7 @@ import { me, signOut } from "../data/community/session";
 import { unread } from "../data/community/notifications";
 import { go, navigate, route } from "./router";
 import { SEARCH_ICON, initials, signInPath } from "./ui";
-import icon from "../../docs/assets/site/icon-64.png";
+import icon from "./assets/icon-64.png";
 
 export const RULES_URL = "https://candlecraft.markets/community-rules.html";
 

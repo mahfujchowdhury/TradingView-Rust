@@ -1,16 +1,10 @@
-<p align="center">
-  <img src="docs/assets/logo.png" alt="CandleCraft" width="520">
-</p>
-
 # CandleCraft
 
-**Downloads and releases:** [GitHub Releases](https://github.com/mahfujchowdhury/TradingView-Rust/releases)
+**Downloads and releases:** [GitHub Releases](https://github.com/mahfujchowdhury/Candle_Craft/releases)
 
 **An attempt at an open trading app.** CandleCraft is a free, open-source desktop charting application built for speed. It is an open-source alternative to commercial trading software, out in the open for anyone to read, run, and extend.
 
 It is an early work in progress: some features are stubbed or partially wired. Contributions, issues, and ideas are welcome.
-
-![CandleCraft](docs/assets/screenshot.png)
 
 > **Disclaimer:** CandleCraft is an independent project, not affiliated with any commercial trading platform, broker or data provider. It is for charting and research and is **not financial advice**. Trading through a broker plugin you install sends real orders to your broker: you do it at your own risk, CandleCraft is not a broker and does not check your orders. Trading is off until you turn it on, and orders to a live account are confirmed first. Provided "as is", without warranty. See [LICENSE](LICENSE).
 
@@ -22,15 +16,13 @@ It is an early work in progress: some features are stubbed or partially wired. C
 
 ## Download
 
-Download the installer for your system and run it. Nothing else to set up: no account, no API key, no token. Market data works out of the box.
+The Windows installer is built on GitHub Actions — no local build needed:
 
-| OS | Download |
-|---|---|
-| Windows | [Installer (.exe)](https://github.com/mahfujchowdhury/TradingView-Rust/releases) or [.msi](https://github.com/mahfujchowdhury/TradingView-Rust/releases) |
-| macOS (Intel and Apple Silicon) | [Disk image (.dmg)](https://github.com/mahfujchowdhury/TradingView-Rust/releases) |
-| Linux | [.AppImage](https://github.com/mahfujchowdhury/TradingView-Rust/releases), [.deb](https://github.com/mahfujchowdhury/TradingView-Rust/releases) or [.rpm](https://github.com/mahfujchowdhury/TradingView-Rust/releases). |
+1. Open the [Test build (Windows) workflow](https://github.com/mahfujchowdhury/Candle_Craft/actions/workflows/test-build.yml).
+2. Click **Run workflow** on `main` (a push to `main` also runs it automatically).
+3. Download the **CandleCraft-windows-test** artifact from the finished run and run the `.exe` (or `.msi`) inside it.
 
-The installers' names carry their version (`CandleCraft_0.5.2_x64-setup.exe`). All versions and release notes: [GitHub Releases](https://github.com/mahfujchowdhury/TradingView-Rust/releases).
+That build is unsigned and needs no repository secrets: the app installs and runs, crypto charts work out of the box, and other markets stay empty without a gateway token.
 
 The installers are not signed with a paid certificate:
 
@@ -74,7 +66,7 @@ User scripts are **Pine Script v6**. A script is compiled and executed in Rust b
 
 The built-in indicators are unchanged: they are the JavaScript study library, running on their own worker. Only the scripts you write or edit are Pine. Legacy JavaScript scripts are archived read-only: they can be read and exported, are never converted to Pine silently, and are not the language of new or edited scripts.
 
-The engine, its commands and its known limits are in [docs/pine-engine.md](docs/pine-engine.md). PineWASM's licence and source offer are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+PineWASM's licence and source offer are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Build from source
 
@@ -90,8 +82,8 @@ The engine, its commands and its known limits are in [docs/pine-engine.md](docs/
 The drawing core is vendored in `vendor/lightweight-charts-drawing`, so one clone is enough:
 
 ```bash
-git clone https://github.com/mahfujchowdhury/TradingView-Rust.git
-cd TradingView-Rust
+git clone https://github.com/mahfujchowdhury/Candle_Craft.git
+cd Candle_Craft
 npm ci
 ```
 
@@ -122,19 +114,16 @@ The first run is slow (cold Rust build, a few minutes). Later runs take seconds.
 src/                  frontend (window/, components/, data/, styles/, assets/, agent/)
 src-tauri/            backend and app config
   crates/pine/        PineWASM engine boundary (user Pine scripts)
-docs/assets/          README images
-docs/pine-engine.md   Pine engine architecture, commands and limits
 vendor/lightweight-charts-drawing/   vendored drawing core, chart bridge and agent guide
-.github/workflows/    release build
+.github/workflows/    CI, Windows test build and release builds
 ```
 
-## Release
+## GitHub Actions
 
-1. The [Prepare release workflow](.github/workflows/prepare-release.yml) bumps `oakscriptjs` and `lightweight-charts-indicators` to their latest release, bumps the app version, runs the checks, then commits, tags and pushes to `main`. It runs daily (releases only when a library has a new version) and from the Actions tab with "Run workflow" (also releases new commits since the last tag). The drawing core is vendored and is not bumped automatically.
-2. The [Release workflow](.github/workflows/release.yml) then builds Windows, macOS and Linux installers into a release for the tag, with notes from the commits, and publishes it once all three are built. A manually pushed version tag (`git tag v0.1.0 && git push origin v0.1.0`) runs the same build.
-3. Installed apps (Windows and macOS) find the new version at their next start or within an hour, download it, and offer "Update the app".
-
-The workflow needs the repository secrets `CANDLECRAFT_GATEWAY_TOKEN`, `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (update signing key; its public key is `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`).
+- **[Test build (Windows)](.github/workflows/test-build.yml)** — builds the unsigned Windows installer (`.exe` / `.msi`) and uploads it as the `CandleCraft-windows-test` artifact. Runs on every push to `main` and from the Actions tab ("Run workflow"). No secrets needed.
+- **[CI](.github/workflows/ci.yml)** — Rust tests, Pine strategy sources, TypeScript type check and the unit tests.
+- **[Release](.github/workflows/release.yml)** — builds Windows, macOS and Linux installers into a GitHub Release. Runs on a pushed version tag (`v*`) or from the Actions tab. Needs the repository secrets `CANDLECRAFT_GATEWAY_TOKEN` (gateway token compiled into the app), `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (update signing key; its public key is `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`).
+- **[Prepare release](.github/workflows/prepare-release.yml)** — manual: bumps the version, commits, tags and runs the Release workflow for the tag.
 
 ## Third-party notices
 
