@@ -30,6 +30,9 @@ export type PineContext = {
   currentContract?: string;
   volumetype?: string;
   expirationDate?: number;
+  /** Host series for external `request.security` selectors (lower-timeframe
+   *  requests the host rewrote): selector -> value per chart bar, null = na. */
+  requestData?: Record<string, (number | null)[]>;
 };
 
 /** The session hours of a `ChartContext.session` (a spec object or a string). */
@@ -80,6 +83,8 @@ export function pineContextOf(chart: ChartContext | undefined): PineContext | un
     volumetype: chart.volumetype,
     expirationDate: chart.expirationDate,
   };
+  const requestData = (chart as ChartContext & { requestData?: PineContext['requestData'] }).requestData;
+  if (requestData) source.requestData = requestData;
   const context: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(source)) {
     if (value !== undefined && value !== null) context[key] = value;

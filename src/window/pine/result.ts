@@ -388,13 +388,35 @@ function drawingsOf(wire: PineDrawingsWire | undefined, bars: PineBarTime[]) {
   }
 
   for (const drawing of wire?.tables ?? []) {
-    const cells: TableCellData[] = (drawing.cells ?? []).map((cell) => ({
-      row: Number(cell.row),
-      column: Number(cell.column),
-      text: String(cell.attrs.text ?? ''),
-      bgColor: typeof cell.attrs.bgcolor === 'string' ? cell.attrs.bgcolor : undefined,
-      textColor: typeof cell.attrs.text_color === 'string' ? cell.attrs.text_color : undefined,
-    }));
+    const cells: TableCellData[] = (drawing.cells ?? []).map((cell) => {
+      const attrs = cell.attrs;
+      const mapped: TableCellData = {
+        row: Number(cell.row),
+        column: Number(cell.column),
+        text: String(attrs.text ?? ''),
+        bgColor: typeof attrs.bgcolor === 'string' ? attrs.bgcolor : undefined,
+        textColor: typeof attrs.text_color === 'string' ? attrs.text_color : undefined,
+      };
+      const size = fieldString(attrs, 'text_size')?.replace(/^size\./, '');
+      if (size) mapped.textSize = size as TableCellData['textSize'];
+      const width = numeric(attrs.width);
+      if (width) mapped.width = width;
+      const height = numeric(attrs.height);
+      if (height) mapped.height = height;
+      const textHAlign = fieldString(attrs, 'text_halign')?.replace(/^text\.align_/, '');
+      if (textHAlign === 'left' || textHAlign === 'center' || textHAlign === 'right') mapped.textHAlign = textHAlign;
+      const textVAlign = fieldString(attrs, 'text_valign')?.replace(/^text\.align_/, '');
+      if (textVAlign === 'top' || textVAlign === 'center' || textVAlign === 'bottom') mapped.textVAlign = textVAlign;
+      const tooltip = fieldString(attrs, 'tooltip');
+      if (tooltip) mapped.tooltip = tooltip;
+      const fontFamily = fieldString(attrs, 'text_font_family')?.replace(/^font\.family_/, '');
+      if (fontFamily === 'default' || fontFamily === 'monospace') mapped.fontFamily = fontFamily;
+      const formatting = fieldString(attrs, 'text_formatting')?.replace(/^text\.format_/, '');
+      if (formatting === 'none') mapped.textFormatting = 0;
+      else if (formatting === 'bold') mapped.textFormatting = 1;
+      else if (formatting === 'italic') mapped.textFormatting = 2;
+      return mapped;
+    });
     tables.push({
       position: pineTablePosition(fieldString(drawing.fields, 'position')),
       columns: fieldNumber(drawing.fields, 'columns') ?? 0,

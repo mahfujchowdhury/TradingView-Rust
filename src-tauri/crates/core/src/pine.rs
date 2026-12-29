@@ -117,6 +117,10 @@ pub struct PineContext {
     pub volumetype: Option<String>,
     /// Contract expiration, epoch milliseconds.
     pub expiration_date: Option<f64>,
+    /// Host series for external `request.security` selectors the frontend
+    /// serves itself (lower-timeframe reads the VM cannot resample): selector
+    /// -> per-chart-bar value, `null` for `na`.
+    pub request_data: Option<HashMap<String, Vec<Option<f64>>>>,
 }
 
 /// A compile/runtime diagnostic positioned in the user's source. `line` and
@@ -1319,6 +1323,17 @@ fn apply_market_context(market: &mut MarketData, context: &PineContext) {
     if let Some(expiration) = context.expiration_date.filter(|value| value.is_finite()) {
         sym.expiration_date = Some(expiration.round() as i64);
     }
+    if let Some(request_data) = &context.request_data {
+        for (selector, series) in request_data {
+            market.request_data.insert(
+                selector.clone(),
+                series
+                    .iter()
+                    .map(|value| value.unwrap_or(f64::NAN))
+                    .collect(),
+            );
+        }
+    }
 }
 
 fn input_value(input: &PineInputOverride) -> Option<InputValue> {
@@ -1561,6 +1576,37 @@ mod tests {
         // chart was plumbed through): the timeframe reads as a daily chart.
         let uncontexted = engine.run(None, Some(source), &bars(&[1.0, 2.0]), Vec::new());
         assert_eq!(uncontexted.plots[0].values.last(), Some(&Some(86_400.0)));
+    }
+
+    #[test]
+    fn request_data_in_the_chart_context_reaches_lower_timeframe_requests() {
+        let engine = PineEngine::default();
+        let source = "//@version=6\nindicator(\"Lower TF\")\n\
+            plot(request.security(\"BINANCE:BNBUSDT\", \"5\", close))";
+        let mut request_data = HashMap::new();
+        request_data.insert(
+            "security/BINANCE:BNBUSDT/5/close".to_string(),
+            vec![Some(10.0), None, Some(30.0)],
+        );
+        let context = PineContext {
+            timeframe: Some("60".into()),
+            tickerid: Some("BINANCE:BNBUSDT".into()),
+            request_data: Some(request_data),
+            ..PineContext::default()
+        };
+
+        let run = engine.run_with_context(
+            None,
+            Some(source),
+            &bars(&[1.0, 2.0, 3.0]),
+            Vec::new(),
+            Some(&context),
+        );
+        assert!(run.runtime_errors.is_empty(), "{:?}", run.runtime_errors);
+        assert_eq!(
+            run.plots[0].values,
+            vec![Some(10.0), None, Some(30.0)]
+        );
     }
 
     #[test]

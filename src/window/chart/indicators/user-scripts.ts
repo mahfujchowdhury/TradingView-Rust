@@ -29,6 +29,7 @@ import type { ChartContext, LogEntry } from "oakscriptjs/script";
 import * as scripts from "../../../data/script-store";
 import { ScriptEngineError } from "../../pine-editor/engine-error";
 import { pineEngineHost } from "../../pine/engine";
+import { lowerTimeframeData, lowerTimeframePlan } from "../../pine/lower-timeframe";
 import type { ScriptBar, ScriptCompiledMeta } from "../../pine-editor/engine-types";
 import { BUILTIN_SOURCES, externalSource } from "oakscriptjs";
 import type { StudyCalcContext } from "./indicator-layer";
@@ -63,7 +64,14 @@ const EMPTY_RESULT = { metadata: { title: "", overlay: true }, plots: {} };
  *  shows the study as loading. */
 const PENDING_RESULT = { ...EMPTY_RESULT, pending: true };
 
-type QueuedRun = { bars: ScriptBar[]; inputs: Record<string, unknown>; chart: ChartContext | undefined; key: string };
+type QueuedRun = {
+  bars: ScriptBar[];
+  inputs: Record<string, unknown>;
+  chart: ChartContext | undefined;
+  key: string;
+  /** Pine source after the host's lower-timeframe rewrite (undefined: as written). */
+  source?: string;
+};
 
 /** Run state of one study instance on one chart. */
 type Run = {
@@ -143,6 +151,7 @@ async function runInWorker(
   inputs: Record<string, unknown>,
   chart: ChartContext | undefined,
   key: string,
+  source?: string,
 ): Promise<void> {
   const script = scripts.loadScript(scriptId);
   const requests = run.requests.list;
@@ -163,9 +172,11 @@ async function runInWorker(
         structural = (rt.entry.overlay ?? true) !== compiled.meta.overlay;
         applyMeta(rt.entry, script.name, compiled.meta);
       }
+      const runSource = source ?? script.source;
       const out = chart
-        ? await engine.update(scriptId, script.source, bars, inputs, chart)
-        : await engine.update(scriptId, script.source, bars, inputs);
+        ? await engine.update(scriptId, runSource, bars, inputs, chart)
+        : await engine.update(scriptId, runSource, bars, inputs);
+      if (out.runtimeErrors.length) throw new Error(out.runtimeErrors.map((error) => error.message).join("\n"));
       run.result = out.result;
       run.resultSeries = seriesOf(chart);
       run.fullRunReason = out.fullRunReason;
@@ -202,7 +213,7 @@ async function runInWorker(
     if (next && next.key !== run.key) {
       run.running = true;
       if (structural) dispatchUpdated(scriptId, true);
-      void runInWorker(rt, run, runKey, scriptId, next.bars, next.inputs, next.chart, next.key);
+      void runInWorker(rt, run, runKey, scriptId, next.bars, next.inputs, next.chart, next.key, next.source);
     } else {
       dispatchUpdated(scriptId, structural);
     }
@@ -241,6 +252,23 @@ function makeCalculate(scriptId: string): IndicatorRegistryEntry["calculate"] {
     const read = readRequests(run.requests.list, symbolBars, symbolInfo, symbolEvents);
     if (!read) return kept ?? PENDING_RESULT;
     const { key: symbolsKey } = read;
+    // PineWASM resamples the chart feed upwards only: a lower-timeframe
+    // request.security on the chart symbol would abort the run. Serve those
+    // calls from the chart's lower-timeframe bars through the host lane.
+    let runChart = chart;
+    let runSource: string | undefined;
+    let lowerKey = "";
+    const currentScript = scripts.loadScript(scriptId);
+    if (currentScript && scripts.scriptLanguage(currentScript) === "pine" && symbolBars && chart.tickerid) {
+      const plan = lowerTimeframePlan(currentScript.source, chart);
+      if (plan) {
+        const lower = lowerTimeframeData(plan, typedBars, chart.timeframe, (request) => symbolBars(request.symbol, request.timeframe));
+        if (!lower) return kept ?? PENDING_RESULT;
+        runChart = { ...chart, requestData: lower.data } as typeof chart;
+        runSource = plan.source;
+        lowerKey = lower.key;
+      }
+    }
     // Source inputs naming another source of the chart (study on study): its values take part in the cache key, so a
     // change to the source invalidates the cached result.
     let sourcesKey = "";
@@ -251,15 +279,15 @@ function makeCalculate(scriptId: string): IndicatorRegistryEntry["calculate"] {
       const arr = Array.from(values);
       sourcesKey += `|${v}:${arr.length}:${arr[arr.length - 1]}:${arr.reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0)}`;
     }
-    const key = `${stalenessKey(typedBars, typedInputs)}:${JSON.stringify(chart)}${symbolsKey}${sourcesKey}`;
+    const key = `${stalenessKey(typedBars, typedInputs)}:${JSON.stringify(runChart)}${symbolsKey}${sourcesKey}${lowerKey}`;
     if (run.key !== key) {
       // Snapshot the array (ChartView mutates `raw` in place on live ticks).
       const snapshot = typedBars.slice();
       if (run.running) {
-        run.queued = { bars: snapshot, inputs: typedInputs, chart, key };
+        run.queued = { bars: snapshot, inputs: typedInputs, chart: runChart, key, source: runSource };
       } else {
         run.running = true;
-        void runInWorker(rt, run, runKey, scriptId, snapshot, typedInputs, chart, key);
+        void runInWorker(rt, run, runKey, scriptId, snapshot, typedInputs, runChart, key, runSource);
       }
     }
     // The run for these bars and inputs failed: the chart shows the error with the study.

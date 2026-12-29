@@ -147,6 +147,93 @@ describe("pineRunToIndicatorResult", () => {
     expect(mapped.result.labels?.[0]).toMatchObject({ time: 200, price: 20, text: "hi", color: "#ffffff" });
   });
 
+  it("keeps table cell size, width, height, alignment, tooltip and formatting", () => {
+    const envelope: PineRunEnvelopeWire = {
+      fullRunReason: null,
+      result: {
+        diagnostics: [],
+        runtimeErrors: [],
+        barsExecuted: 2,
+        compile: null,
+        plots: [],
+        drawings: {
+          tables: [
+            {
+              kind: "table",
+              id: 0,
+              fields: { position: "position.top_right", columns: 2, rows: 1 },
+              cells: [
+                {
+                  column: 0,
+                  row: 0,
+                  attrs: {
+                    text: "M1 Buy: 92%",
+                    bgcolor: null,
+                    text_color: "#4CAF50",
+                    text_size: "size.large",
+                    width: 0,
+                    height: 0,
+                    text_halign: "text.align_left",
+                    text_valign: "text.align_top",
+                    tooltip: "buy",
+                    text_font_family: "font.family_monospace",
+                    text_formatting: "text.format_bold",
+                  },
+                },
+                {
+                  column: 1,
+                  row: 0,
+                  attrs: {
+                    text: "",
+                    bgcolor: "#FF5252",
+                    text_color: "#363A45",
+                    text_size: "size.normal",
+                    width: 7,
+                    height: 1,
+                    text_halign: "text.align_center",
+                    text_valign: "text.align_center",
+                    tooltip: "",
+                    text_font_family: "font.family_default",
+                    text_formatting: "text.format_none",
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      },
+    };
+    const mapped = pineRunToIndicatorResult(envelope, pineMetaToOakMeta(compiled), [{ time: 100 }, { time: 200 }]);
+    const cells = mapped.result.tables?.[0]?.cells ?? [];
+    expect(cells[0]).toMatchObject({
+      column: 0,
+      row: 0,
+      text: "M1 Buy: 92%",
+      textColor: "#4CAF50",
+      textSize: "large",
+      textHAlign: "left",
+      textVAlign: "top",
+      tooltip: "buy",
+      fontFamily: "monospace",
+      textFormatting: 1,
+    });
+    expect(cells[0].bgColor).toBeUndefined();
+    expect(cells[0].width).toBeUndefined();
+    expect(cells[1]).toMatchObject({
+      column: 1,
+      row: 0,
+      bgColor: "#FF5252",
+      textSize: "normal",
+      width: 7,
+      height: 1,
+      textHAlign: "center",
+      textVAlign: "center",
+      fontFamily: "default",
+      textFormatting: 0,
+    });
+    expect(cells[1].tooltip).toBeUndefined();
+  });
+
   it("groups plotcandle fields into one candle series", () => {
     const candle = (field: string, values: number[]) => ({
       slot: 0,
