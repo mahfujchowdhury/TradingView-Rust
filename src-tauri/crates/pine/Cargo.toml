@@ -9,6 +9,6 @@ edition = "2021"
 publish = false
 
 [dependencies]
-pinewasm_compiler = { git = "https://github.com/artificial-intelligence-edge/PineWASM.git", rev = "eb388bd10dd96015f2109b7127d8a2999a482c3c" }
+pinewasm_compiler = { git = "https://github.com/artificial-intelligence-edge/PineWASM.git", rev = "7232121b02a50c4ef236cb0c03e45f62126c7e39" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

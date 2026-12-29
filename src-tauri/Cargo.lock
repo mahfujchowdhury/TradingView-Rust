@@ -3369,7 +3369,7 @@ checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
 [[package]]
 name = "pinewasm_broker"
 version = "0.1.0"
-source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=eb388bd10dd96015f2109b7127d8a2999a482c3c#eb388bd10dd96015f2109b7127d8a2999a482c3c"
+source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=7232121b02a50c4ef236cb0c03e45f62126c7e39#7232121b02a50c4ef236cb0c03e45f62126c7e39"
 dependencies = [
  "libm",
  "serde",
@@ -3378,7 +3378,7 @@ dependencies = [
 [[package]]
 name = "pinewasm_compiler"
 version = "0.1.0"
-source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=eb388bd10dd96015f2109b7127d8a2999a482c3c#eb388bd10dd96015f2109b7127d8a2999a482c3c"
+source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=7232121b02a50c4ef236cb0c03e45f62126c7e39#7232121b02a50c4ef236cb0c03e45f62126c7e39"
 dependencies = [
  "csv",
  "pinewasm_broker",
@@ -3398,7 +3398,7 @@ dependencies = [
 [[package]]
 name = "pinewasm_csil"
 version = "0.1.0"
-source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=eb388bd10dd96015f2109b7127d8a2999a482c3c#eb388bd10dd96015f2109b7127d8a2999a482c3c"
+source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=7232121b02a50c4ef236cb0c03e45f62126c7e39#7232121b02a50c4ef236cb0c03e45f62126c7e39"
 dependencies = [
  "pinewasm_hir",
  "pinewasm_mir",
@@ -3411,7 +3411,7 @@ dependencies = [
 [[package]]
 name = "pinewasm_hir"
 version = "0.1.0"
-source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=eb388bd10dd96015f2109b7127d8a2999a482c3c#eb388bd10dd96015f2109b7127d8a2999a482c3c"
+source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=7232121b02a50c4ef236cb0c03e45f62126c7e39#7232121b02a50c4ef236cb0c03e45f62126c7e39"
 dependencies = [
  "pinewasm_broker",
  "pinewasm_span",
@@ -3422,7 +3422,7 @@ dependencies = [
 [[package]]
 name = "pinewasm_mir"
 version = "0.1.0"
-source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=eb388bd10dd96015f2109b7127d8a2999a482c3c#eb388bd10dd96015f2109b7127d8a2999a482c3c"
+source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=7232121b02a50c4ef236cb0c03e45f62126c7e39#7232121b02a50c4ef236cb0c03e45f62126c7e39"
 dependencies = [
  "pinewasm_hir",
  "pinewasm_span",
@@ -3432,7 +3432,7 @@ dependencies = [
 [[package]]
 name = "pinewasm_num"
 version = "0.1.0"
-source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=eb388bd10dd96015f2109b7127d8a2999a482c3c#eb388bd10dd96015f2109b7127d8a2999a482c3c"
+source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=7232121b02a50c4ef236cb0c03e45f62126c7e39#7232121b02a50c4ef236cb0c03e45f62126c7e39"
 dependencies = [
  "libm",
 ]
@@ -3440,7 +3440,7 @@ dependencies = [
 [[package]]
 name = "pinewasm_parse"
 version = "0.1.0"
-source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=eb388bd10dd96015f2109b7127d8a2999a482c3c#eb388bd10dd96015f2109b7127d8a2999a482c3c"
+source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=7232121b02a50c4ef236cb0c03e45f62126c7e39#7232121b02a50c4ef236cb0c03e45f62126c7e39"
 dependencies = [
  "pinewasm_span",
  "pinewasm_syntax",
@@ -3449,7 +3449,7 @@ dependencies = [
 [[package]]
 name = "pinewasm_semantics"
 version = "0.1.0"
-source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=eb388bd10dd96015f2109b7127d8a2999a482c3c#eb388bd10dd96015f2109b7127d8a2999a482c3c"
+source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=7232121b02a50c4ef236cb0c03e45f62126c7e39#7232121b02a50c4ef236cb0c03e45f62126c7e39"
 dependencies = [
  "pinewasm_hir",
  "pinewasm_num",
@@ -3462,7 +3462,7 @@ dependencies = [
 [[package]]
 name = "pinewasm_span"
 version = "0.1.0"
-source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=eb388bd10dd96015f2109b7127d8a2999a482c3c#eb388bd10dd96015f2109b7127d8a2999a482c3c"
+source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=7232121b02a50c4ef236cb0c03e45f62126c7e39#7232121b02a50c4ef236cb0c03e45f62126c7e39"
 dependencies = [
  "serde",
 ]
@@ -3470,7 +3470,7 @@ dependencies = [
 [[package]]
 name = "pinewasm_syntax"
 version = "0.1.0"
-source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=eb388bd10dd96015f2109b7127d8a2999a482c3c#eb388bd10dd96015f2109b7127d8a2999a482c3c"
+source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=7232121b02a50c4ef236cb0c03e45f62126c7e39#7232121b02a50c4ef236cb0c03e45f62126c7e39"
 dependencies = [
  "pinewasm_span",
  "serde",
@@ -3479,7 +3479,7 @@ dependencies = [
 [[package]]
 name = "pinewasm_ta"
 version = "0.1.0"
-source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=eb388bd10dd96015f2109b7127d8a2999a482c3c#eb388bd10dd96015f2109b7127d8a2999a482c3c"
+source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=7232121b02a50c4ef236cb0c03e45f62126c7e39#7232121b02a50c4ef236cb0c03e45f62126c7e39"
 dependencies = [
  "libm",
  "pinewasm_num",
@@ -3489,7 +3489,7 @@ dependencies = [
 [[package]]
 name = "pinewasm_tz"
 version = "0.1.0"
-source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=eb388bd10dd96015f2109b7127d8a2999a482c3c#eb388bd10dd96015f2109b7127d8a2999a482c3c"
+source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=7232121b02a50c4ef236cb0c03e45f62126c7e39#7232121b02a50c4ef236cb0c03e45f62126c7e39"
 dependencies = [
  "jiff-tzdb",
 ]
@@ -3497,7 +3497,7 @@ dependencies = [
 [[package]]
 name = "pinewasm_vm"
 version = "0.1.0"
-source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=eb388bd10dd96015f2109b7127d8a2999a482c3c#eb388bd10dd96015f2109b7127d8a2999a482c3c"
+source = "git+https://github.com/artificial-intelligence-edge/PineWASM.git?rev=7232121b02a50c4ef236cb0c03e45f62126c7e39#7232121b02a50c4ef236cb0c03e45f62126c7e39"
 dependencies = [
  "fancy-regex",
  "pinewasm_broker",
@@ -4390,9 +4390,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.150"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e8014e44b4736ed0538adeecded0fce2a272f22dc9578a7eb6b2d9993c74cfb9"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",
