@@ -122,13 +122,13 @@ function candlesOf(
 ): { plotCandles: NonNullable<IndicatorResult['plotCandles']>; plotBars: NonNullable<IndicatorResult['plotBars']> } {
   const groups = new Map<string, { kind: 'candle' | 'bar'; open?: PinePlotSeriesWire; high?: PinePlotSeriesWire; low?: PinePlotSeriesWire; close?: PinePlotSeriesWire }>();
   for (const plot of plots) {
-    if (plot.style.kind !== 'PlotCandle' && plot.style.kind !== 'PlotBar') continue;
+    if (plot.style.kind !== 'plot_candle' && plot.style.kind !== 'plot_bar') continue;
     const title = plot.title ?? '';
     const field = /\.(open|high|low|close)$/.exec(title)?.[1];
     if (!field) continue;
     const base = baseTitle(title);
     const key = `${plot.style.kind}|${base}`;
-    const group = groups.get(key) ?? { kind: plot.style.kind === 'PlotBar' ? 'bar' : 'candle' };
+    const group = groups.get(key) ?? { kind: plot.style.kind === 'plot_bar' ? 'bar' : 'candle' };
     group[field as 'open' | 'high' | 'low' | 'close'] = plot;
     groups.set(key, group);
   }
@@ -168,9 +168,9 @@ function visualsOf(
       const paint = color(paints[i]);
       const time = barTime(bars, i);
       if (!paint || time === undefined) continue;
-      if (visual.style.kind === 'Bgcolor') {
+      if (visual.style.kind === 'bgcolor') {
         bgColors.push({ time, color: paint, id: pineVisualId(visual.slot), forceOverlay: visual.style.forceOverlay || undefined });
-      } else if (visual.style.kind === 'Barcolor') {
+      } else if (visual.style.kind === 'barcolor') {
         barColors.push({ time, color: paint, id: pineVisualId(visual.slot) });
       }
     }
@@ -450,14 +450,14 @@ export function pineRunToIndicatorResult(
 
   for (const plot of wire.plots) {
     switch (plot.style.kind) {
-      case 'Plot':
+      case 'plot':
         plots[pinePlotId(plot.slot)] = pointsOf(plot, bars);
         break;
-      case 'PlotShape':
-      case 'PlotChar':
+      case 'plot_shape':
+      case 'plot_char':
         markers.push(...markersOf(plot, bars));
         break;
-      case 'PlotArrow':
+      case 'plot_arrow':
         arrows.push(...arrowsOf(plot, bars));
         break;
       default:

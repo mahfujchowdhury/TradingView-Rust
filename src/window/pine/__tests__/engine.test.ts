@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+﻿import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PineDisplayStyleWire } from "../pine-wire";
 
 const commands = vi.hoisted(() => ({
@@ -65,7 +65,7 @@ function compiledJson(): string {
         indicator: { title: "SMA", shorttitle: "SMA", format: null, precision: 2, overlay: true },
       },
       inputs: [input(0, "Int", 20), input(1, "Bool", false), input(2, "String", "x"), input(3, "Float", 1.5), input(4, "Color", "#2962FF")],
-      plots: [{ title: "SMA", style: style("Plot") }],
+      plots: [{ title: "SMA", style: style("plot") }],
       visuals: [],
       fills: [],
     },
@@ -120,7 +120,7 @@ describe("PineEngineHost", () => {
       status: "ok",
       data: runEnvelope({
         runMs: 12,
-        plots: [{ slot: 0, title: "SMA", style: style("Plot"), values: [null, 1.5, 2.5] }],
+        plots: [{ slot: 0, title: "SMA", style: style("plot"), values: [null, 1.5, 2.5] }],
       }),
     });
     const host = new PineEngineHost();
@@ -210,5 +210,6 @@ describe("PineEngineHost", () => {
     expect(run.diagnostics[0]?.message).toBe("not json");
   });
 });
+
 
 

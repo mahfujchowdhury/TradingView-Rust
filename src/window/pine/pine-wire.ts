@@ -49,7 +49,7 @@ export type PineColorSeriesWire = {
 
 export type PineDisplayStyleWire = {
   sourceOrder?: number;
-  kind: 'Plot' | 'PlotShape' | 'PlotChar' | 'PlotArrow' | 'PlotCandle' | 'PlotBar' | 'Hline' | 'Bgcolor' | 'Barcolor';
+  kind: 'plot' | 'plot_shape' | 'plot_char' | 'plot_arrow' | 'plot_candle' | 'plot_bar' | 'hline' | 'bgcolor' | 'barcolor';
   plotStyle: string;
   lineStyle: string;
   lineWidth: number;
@@ -68,7 +68,11 @@ export type PineDisplayStyleWire = {
   text: string | null;
   minHeight: number | null;
   maxHeight: number | null;
-  colorPalette?: { role: string; resolvedColor?: string }[];
+  colorPalette?: {
+    role: string;
+    resolvedColor?: string;
+    source?: { kind?: string; r?: number; g?: number; b?: number; t?: number };
+  }[];
   arrowStaticColors?: { up?: string; down?: string };
 };
 

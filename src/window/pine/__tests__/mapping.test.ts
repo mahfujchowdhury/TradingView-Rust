@@ -27,7 +27,7 @@ function style(kind: PineDisplayStyleWire["kind"], plotStyle = "line"): PineDisp
   };
 }
 
-const plot = (title: string, kind: PineDisplayStyleWire["kind"] = "Plot"): PinePlotWire => ({ title, style: style(kind) });
+const plot = (title: string, kind: PineDisplayStyleWire["kind"] = "plot"): PinePlotWire => ({ title, style: style(kind) });
 
 const compiled: PineCompileWire = {
   success: true,
@@ -122,6 +122,43 @@ describe("pineMetaToOakMeta", () => {
     expect(meta.defaultInputs).toMatchObject({ "0": "Top right", "1": 20, "3": true, "5": "close" });
   });
 
+  it("maps plot shapes from plots and bar colors from visuals", () => {
+    const line = plot("Kernel");
+    line.style.colorPalette = [{ role: "color", resolvedColor: "#009988CC" }];
+    const buy = plot("Buy", "plot_shape");
+    buy.style.markerShape = "label_up";
+    buy.style.markerLocation = "below_bar";
+    buy.style.markerSize = "small";
+    buy.style.colorPalette = [{ role: "color", source: { kind: "constant", r: 0, g: 153, b: 136, t: 20 } }];
+    const barColor = plot("Bar color", "barcolor");
+    barColor.style.colorPalette = [{ role: "color", source: { kind: "constant", r: 204, g: 51, b: 17, t: 50 } }];
+    const wire: PineCompileWire = {
+      success: true,
+      diagnostics: [],
+      meta: { ...compiled.meta!, plots: [line, buy], visuals: [barColor] },
+    };
+    const meta = pineMetaToOakMeta(wire)!;
+    expect(meta.plotConfig).toEqual([expect.objectContaining({ id: "plot-0", title: "Kernel", color: "#009988CC" })]);
+    expect(meta.shapeConfig).toEqual([
+      expect.objectContaining({
+        id: "plot-1",
+        kind: "shape",
+        title: "Buy",
+        style: "labelup",
+        location: "belowbar",
+        color: "#009988CC",
+        palette: ["#009988CC"],
+      }),
+    ]);
+    expect(meta.barColorConfig).toEqual([
+      expect.objectContaining({ id: "visual-0", kind: "barcolor", title: "Bar color", palette: ["#CC331180"] }),
+    ]);
+    expect(meta.outputs?.map((o) => [o.kind, o.id])).toEqual([
+      ["plot", "plot-0"],
+      ["shape", "plot-1"],
+    ]);
+  });
+
   it("returns undefined when compilation failed", () => {
     expect(pineMetaToOakMeta({ success: false, diagnostics: [], meta: null })).toBeUndefined();
   });
@@ -138,7 +175,7 @@ describe("pineRunToIndicatorResult", () => {
         runtimeErrors: [],
         barsExecuted: 3,
         compile: null,
-        plots: [{ slot: 0, title: "SMA", style: style("Plot"), values: [null, 1.5, 2.5] }],
+        plots: [{ slot: 0, title: "SMA", style: style("plot"), values: [null, 1.5, 2.5] }],
       },
     };
     const mapped = pineRunToIndicatorResult(envelope, pineMetaToOakMeta(compiled), bars);
@@ -149,9 +186,9 @@ describe("pineRunToIndicatorResult", () => {
   });
 
   it("maps fills, bar colors and shapes", () => {
-    const shape = plot("Signal", "PlotChar");
+    const shape = plot("Signal", "plot_char");
     shape.style.markerShape = "triangle_up";
-    shape.style.markerLocation = "AboveBar";
+    shape.style.markerLocation = "above_bar";
     const envelope: PineRunEnvelopeWire = {
       fullRunReason: null,
       result: {
@@ -160,12 +197,12 @@ describe("pineRunToIndicatorResult", () => {
         barsExecuted: 3,
         compile: null,
         plots: [
-          { slot: 0, title: "A", style: style("Plot"), values: [1, 2, 3] },
-          { slot: 1, title: "B", style: style("Plot"), values: [2, 1, 0] },
+          { slot: 0, title: "A", style: style("plot"), values: [1, 2, 3] },
+          { slot: 1, title: "B", style: style("plot"), values: [2, 1, 0] },
           { slot: 2, title: "Signal", style: shape.style, values: [0, 1, 0], colors: [{ role: "color", values: [null, "#00ff00", null], paletteIndices: [null, null, null] }] },
         ],
-        fills: [{ slot: 0, plot1: 0, plot2: 1, title: "Band", style: style("Plot"), colors: [{ role: "color", values: ["#112233", null, null], paletteIndices: [null, null, null] }] }],
-        visuals: [{ slot: 0, title: "Bar color", style: style("Barcolor"), colors: [{ role: "color", values: ["#ff0000", null, null], paletteIndices: [null, null, null] }] }],
+        fills: [{ slot: 0, plot1: 0, plot2: 1, title: "Band", style: style("plot"), colors: [{ role: "color", values: ["#112233", null, null], paletteIndices: [null, null, null] }] }],
+        visuals: [{ slot: 0, title: "Bar color", style: style("barcolor"), colors: [{ role: "color", values: ["#ff0000", null, null], paletteIndices: [null, null, null] }] }],
       },
     };
     const mapped = pineRunToIndicatorResult(envelope, pineMetaToOakMeta(compiled), bars);
@@ -173,6 +210,34 @@ describe("pineRunToIndicatorResult", () => {
     expect(mapped.result.fills?.[0]?.colors).toEqual(["#112233", "transparent", "transparent"]);
     expect(mapped.result.barColors?.[0]).toEqual({ time: 100, color: "#ff0000", id: "visual-0" });
     expect(mapped.result.markers?.[0]).toMatchObject({ time: 200, position: "aboveBar", shape: "triangleUp", color: "#00ff00", id: "plot-2" });
+  });
+
+  it("maps plot shapes and bar colors from pine_wasm snake_case kinds", () => {
+    const buy = plot("Buy", "plot_shape");
+    buy.style.markerShape = "label_up";
+    buy.style.markerLocation = "below_bar";
+    buy.style.markerSize = "small";
+    const envelope: PineRunEnvelopeWire = {
+      fullRunReason: null,
+      result: {
+        diagnostics: [],
+        runtimeErrors: [],
+        barsExecuted: 3,
+        compile: null,
+        plots: [{ slot: 1, title: "Buy", style: buy.style, values: [null, 10.5, null], colors: [{ role: "color", values: ["#0099881A", "#009988E6", "#0099881A"], paletteIndices: [9, 1, 9] }] }],
+        visuals: [{ slot: 0, title: "Bar color", style: style("barcolor"), colors: [{ role: "color", values: ["#ff00001A", "#ff0000E6", "#ff00001A"], paletteIndices: [9, 1, 9] }] }],
+      },
+    };
+    const mapped = pineRunToIndicatorResult(envelope, pineMetaToOakMeta(compiled), bars);
+    expect(mapped.result.markers?.[0]).toMatchObject({
+      time: 200,
+      position: "belowBar",
+      shape: "labelUp",
+      size: "small",
+      color: "#009988E6",
+      id: "plot-1",
+    });
+    expect(mapped.result.barColors?.[1]).toEqual({ time: 200, color: "#ff0000E6", id: "visual-0" });
   });
 
   it("maps line and label drawings", () => {
@@ -288,7 +353,7 @@ describe("pineRunToIndicatorResult", () => {
     const candle = (field: string, values: number[]) => ({
       slot: 0,
       title: `plotcandle.${field}`,
-      style: style("PlotCandle"),
+      style: style("plot_candle"),
       values,
     });
     const envelope: PineRunEnvelopeWire = {

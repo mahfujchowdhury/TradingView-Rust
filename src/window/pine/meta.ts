@@ -10,7 +10,6 @@ import type {
   PineDisplayStyleWire,
   PineInputWire,
   PinePlotWire,
-  PineVisualWire,
 } from './pine-wire';
 
 export const PINE_DEFAULT_COLOR = '#2962FF';
@@ -135,9 +134,29 @@ function mapLineStyle(style: string): string | undefined {
   }
 }
 
+function colorSource(source: { kind?: string; r?: number; g?: number; b?: number; t?: number } | undefined): string | undefined {
+  if (!source || typeof source.r !== 'number' || typeof source.g !== 'number' || typeof source.b !== 'number') return undefined;
+  const hex = (n: number) => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, '0').toUpperCase();
+  const t = Math.max(0, Math.min(100, source.t ?? 0));
+  const alpha = Math.floor(((100 - t) * 255) / 100 + 0.5);
+  return `#${hex(source.r)}${hex(source.g)}${hex(source.b)}${alpha >= 255 ? '' : hex(alpha)}`;
+}
+
 function paletteColor(style: PineDisplayStyleWire, role = 'color'): string | undefined {
-  const entry = style.colorPalette?.find((e) => e.role === role && e.resolvedColor);
-  return entry?.resolvedColor ?? style.colorPalette?.find((e) => e.resolvedColor)?.resolvedColor;
+  const all = style.colorPalette ?? [];
+  const entry =
+    all.find((e) => e.role === role && e.resolvedColor) ??
+    all.find((e) => e.resolvedColor) ??
+    all.find((e) => e.role === role) ??
+    all[0];
+  return entry ? (entry.resolvedColor ?? colorSource(entry.source)) : undefined;
+}
+
+function paletteColors(style: PineDisplayStyleWire): string[] | undefined {
+  const colors = (style.colorPalette ?? [])
+    .map((e) => e.resolvedColor ?? colorSource(e.source))
+    .filter((c): c is string => !!c);
+  return colors.length ? colors : undefined;
 }
 
 export const pineMarkerShape = (shape: string | null): string => {
@@ -171,22 +190,40 @@ export const pineMarkerShape = (shape: string | null): string => {
   }
 };
 
+const locationToken = (location: string | null): string =>
+  (location ?? '').replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase();
+
 export const pineMarkerPosition = (location: string | null): string => {
-  switch (location) {
-    case 'AboveBar':
+  switch (locationToken(location)) {
+    case 'above_bar':
       return 'aboveBar';
-    case 'BelowBar':
+    case 'below_bar':
       return 'belowBar';
-    case 'InBar':
+    case 'in_bar':
       return 'inBar';
-    case 'Top':
+    case 'top':
       return 'top';
-    case 'Bottom':
+    case 'bottom':
       return 'bottom';
-    case 'Absolute':
+    case 'absolute':
       return 'atPriceMiddle';
     default:
       return 'aboveBar';
+  }
+};
+
+const pineShapeLocation = (location: string | null): string => {
+  switch (locationToken(location)) {
+    case 'below_bar':
+      return 'belowbar';
+    case 'top':
+      return 'top';
+    case 'bottom':
+      return 'bottom';
+    case 'absolute':
+      return 'absolute';
+    default:
+      return 'abovebar';
   }
 };
 
@@ -207,18 +244,22 @@ function plotConfigOf(plot: PinePlotWire, slot: number) {
   };
 }
 
-function shapeConfigOf(visual: PineVisualWire, slot: number) {
-  const style = visual.style;
+function shapeConfigOf(plot: PinePlotWire, slot: number) {
+  const style = plot.style;
+  const palette = paletteColors(style);
   return {
-    id: pineVisualId(slot),
-    title: visual.title ?? pineVisualId(slot),
-    style: pineMarkerShape(style.markerShape),
-    location: pineMarkerPosition(style.markerLocation),
-    size: style.markerSize ?? 'auto',
+    id: pinePlotId(slot),
+    kind: style.kind === 'plot_char' ? 'char' : 'shape',
+    title: plot.title ?? pinePlotId(slot),
+    style: pineMarkerShape(style.markerShape).toLowerCase(),
+    location: pineShapeLocation(style.markerLocation),
     char: style.character ?? undefined,
     text: style.text ?? undefined,
     color: paletteColor(style) ?? PINE_DEFAULT_COLOR,
-    forceOverlay: style.forceOverlay || undefined,
+    palette,
+    offset: style.offset || undefined,
+    editable: style.editable,
+    display: style.display,
   };
 }
 
@@ -267,7 +308,7 @@ export function pineMetaToOakMeta(wire: PineCompileWire): ScriptCompiledMeta | u
 
   const plotConfig = plots
     .map((plot, slot) => ({ plot, slot }))
-    .filter(({ plot }) => plot.style.kind === 'Plot')
+    .filter(({ plot }) => plot.style.kind === 'plot')
     .map(({ plot, slot }) => plotConfigOf(plot, slot));
 
   const fillConfig = fills.map((fill, slot) => ({
@@ -279,23 +320,29 @@ export function pineMetaToOakMeta(wire: PineCompileWire): ScriptCompiledMeta | u
     transp: undefined,
   }));
 
-  const shapeConfig = visuals
-    .map((visual, slot) => ({ visual, slot }))
-    .filter(({ visual }) => visual.style.kind === 'PlotShape' || visual.style.kind === 'PlotChar')
-    .map(({ visual, slot }) => shapeConfigOf(visual, slot));
+  const shapeConfig = plots
+    .map((plot, slot) => ({ plot, slot }))
+    .filter(({ plot }) => plot.style.kind === 'plot_shape' || plot.style.kind === 'plot_char')
+    .map(({ plot, slot }) => shapeConfigOf(plot, slot));
 
   const barColorConfig = visuals
     .map((visual, slot) => ({ visual, slot }))
-    .filter(({ visual }) => visual.style.kind === 'Barcolor')
-    .map(({ visual, slot }) => ({ id: pineVisualId(slot), title: visual.title ?? pineVisualId(slot) }));
+    .filter(({ visual }) => visual.style.kind === 'bgcolor' || visual.style.kind === 'barcolor')
+    .map(({ visual, slot }) => ({
+      id: pineVisualId(slot),
+      kind: visual.style.kind === 'bgcolor' ? ('bgcolor' as const) : ('barcolor' as const),
+      title: visual.title ?? pineVisualId(slot),
+      palette: paletteColors(visual.style),
+      editable: visual.style.editable,
+    }));
 
   const candleConfig = plots
     .map((plot, slot) => ({ plot, slot }))
-    .filter(({ plot }) => plot.style.kind === 'PlotCandle' || plot.style.kind === 'PlotBar')
+    .filter(({ plot }) => plot.style.kind === 'plot_candle' || plot.style.kind === 'plot_bar')
     .map(({ plot, slot }) => ({ plot, slot }))
     .reduce<{ id: string; title: string; style: string }[]>((rows, { plot, slot }) => {
       const base = (plot.title ?? '').replace(/\.(open|high|low|close)$/, '');
-      const kind = plot.style.kind === 'PlotBar' ? 'bar' : 'candle';
+      const kind = plot.style.kind === 'plot_bar' ? 'bar' : 'candle';
       if (!rows.some((row) => row.title === base)) {
         rows.push({ id: kind === 'bar' ? pineBarId(base) : pineCandleId(base), title: base, style: kind });
       }
@@ -310,13 +357,13 @@ export function pineMetaToOakMeta(wire: PineCompileWire): ScriptCompiledMeta | u
     .sort((a, b) => (a.plot.style.sourceOrder ?? a.slot) - (b.plot.style.sourceOrder ?? b.slot))
     .map(({ plot, slot }) => {
       const kind = plot.style.kind;
-      if (kind === 'Plot') return { kind: 'plot' as const, id: pinePlotId(slot), title: plot.title ?? undefined };
-      if (kind === 'PlotShape' || kind === 'PlotChar') {
-        return { kind: kind === 'PlotChar' ? ('char' as const) : ('shape' as const), id: pineVisualId(slot), title: plot.title ?? undefined };
+      if (kind === 'plot') return { kind: 'plot' as const, id: pinePlotId(slot), title: plot.title ?? undefined };
+      if (kind === 'plot_shape' || kind === 'plot_char') {
+        return { kind: kind === 'plot_char' ? ('char' as const) : ('shape' as const), id: pinePlotId(slot), title: plot.title ?? undefined };
       }
-      if (kind === 'PlotArrow') return { kind: 'arrow' as const, id: pinePlotId(slot), title: plot.title ?? undefined };
-      if (kind === 'PlotCandle') return { kind: 'candle' as const, id: pineCandleId((plot.title ?? '').replace(/\.[^.]+$/, '')), title: plot.title ?? undefined };
-      if (kind === 'PlotBar') return { kind: 'bar' as const, id: pineBarId((plot.title ?? '').replace(/\.[^.]+$/, '')), title: plot.title ?? undefined };
+      if (kind === 'plot_arrow') return { kind: 'arrow' as const, id: pinePlotId(slot), title: plot.title ?? undefined };
+      if (kind === 'plot_candle') return { kind: 'candle' as const, id: pineCandleId((plot.title ?? '').replace(/\.[^.]+$/, '')), title: plot.title ?? undefined };
+      if (kind === 'plot_bar') return { kind: 'bar' as const, id: pineBarId((plot.title ?? '').replace(/\.[^.]+$/, '')), title: plot.title ?? undefined };
       return undefined;
     })
     .filter((output): output is NonNullable<typeof output> => output !== undefined);
