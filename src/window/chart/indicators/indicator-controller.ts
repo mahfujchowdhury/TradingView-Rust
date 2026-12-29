@@ -47,6 +47,7 @@ import { type ScaleKey, type ScaleUse } from "../scales/scale-layout";
 import { PaneAllocator } from './pane-allocator';
 import { StudyScales } from './study-scales';
 import { alignToBars, parentsOf, parseSourceRef, sourceInputIds, SOURCES_KEY, VISIBLE_RANGE_KEY, type SourceSpec } from "./study-sources";
+import { pineValue } from "../../pine/meta";
 
 /** Quiet time after a scroll or zoom before the studies that read the visible range calculate again. */
 const VISIBLE_RANGE_DELAY_MS = 120;
@@ -804,7 +805,10 @@ export class IndicatorController {
    *  what it is given, which must never be the registry's defaults (every chart's next study would take them). */
   private effectiveInputs(id: string, entry: IndicatorRegistryEntry): Record<string, unknown> {
     const override = this.inputs.get(id);
-    return override ? { ...entry.defaultInputs, ...override } : { ...entry.defaultInputs };
+    const merged: Record<string, unknown> = override ? { ...entry.defaultInputs, ...override } : { ...entry.defaultInputs };
+    // A saved layout from before Pine inputs were unwrapped can hold serde-tagged values; read them as scalars.
+    for (const key in merged) merged[key] = pineValue(merged[key]);
+    return merged;
   }
 
   /** A study's current per-plot style overrides (empty = registry defaults),

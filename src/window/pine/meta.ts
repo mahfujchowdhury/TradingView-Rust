@@ -8,7 +8,6 @@ import type { ScriptCompiledMeta } from '../pine-editor/engine-types';
 import type {
   PineCompileWire,
   PineDisplayStyleWire,
-  PineInputValueWire,
   PineInputWire,
   PinePlotWire,
   PineVisualWire,
@@ -34,7 +33,7 @@ function inputColor(color: Record<string, unknown>): string {
  *  settings controls read. Exact integers become numbers (inputs and plot
  *  values are within the safe range in practice); callers that need exact
  *  64-bit values read them from the typed command instead. */
-export function pineValue(value: PineInputValueWire | undefined): unknown {
+export function pineValue(value: unknown): unknown {
   if (typeof value === 'bigint') return Number(value);
   if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
   const entries = Object.entries(value);
