@@ -6,9 +6,10 @@
 //! here rather than in the shared `candlecraft-core` crate.
 
 pub use pinewasm_compiler::{
-    compile, compile_and_run, run_program, CompileOptions, CompileResult, Diagnostic,
-    IncrementalSession, InputDecl, InputValue, Label, LogEntry, MarketData, Program, RunOptions,
-    RunResult, RuntimeError, RuntimeErrorKind, Severity, Span, StrategyOutcome, Tick, Value,
+    compile, compile_and_run, compile_and_run_with_libraries, compile_with_libraries, run_program,
+    CompileOptions, CompileResult, Diagnostic, IncrementalSession, InputDecl, InputValue, Label,
+    LogEntry, MarketData, Program, RunOptions, RunResult, RuntimeError, RuntimeErrorKind, Severity,
+    Span, StrategyOutcome, Tick, Value,
 };
 
 pub use pinewasm_compiler::{
@@ -16,6 +17,33 @@ pub use pinewasm_compiler::{
     CompileResult as PineCompileResult, MarketData as PineMarketData, RunOptions as PineRunOptions,
     RunResult as PineRunResult, Severity as PineSeverity,
 };
+
+/// Importable Pine libraries bundled with the engine, keyed by the import path
+/// a script writes (`Publisher/Library/Version`). PineWASM never fetches a
+/// library from the network, so only these paths resolve.
+const BUNDLED_LIBRARIES: &[(&str, &str)] = &[
+    (
+        "jdehorty/MLExtensions/2",
+        include_str!("../libraries/MLExtensions.pine"),
+    ),
+    (
+        "jdehorty/KernelFunctions/2",
+        include_str!("../libraries/KernelFunctions.pine"),
+    ),
+];
+
+/// The bundled libraries as the owned pairs PineWASM's compile API takes.
+pub fn bundled_libraries() -> Vec<(String, String)> {
+    BUNDLED_LIBRARIES
+        .iter()
+        .map(|(path, source)| ((*path).to_string(), (*source).to_string()))
+        .collect()
+}
+
+/// Compile a script with the bundled importable libraries available.
+pub fn compile_script(source: &str) -> CompileResult {
+    compile_with_libraries(source, &bundled_libraries(), CompileOptions::default())
+}
 
 /// One OHLCV bar as CandleCraft keeps it: `time` is the bar open in UNIX
 /// seconds, while Pine reads milliseconds.
@@ -64,13 +92,14 @@ pub fn run_options() -> RunOptions {
 /// Compile Pine source. Diagnostics are returned as data; a failed compile has
 /// `program == None`.
 pub fn compile_source(source: &str) -> CompileResult {
-    compile(source, CompileOptions::default())
+    compile_script(source)
 }
 
 /// Compile and run Pine source over `bars`.
 pub fn run_source(source: &str, bars: &[PineBar]) -> RunResult {
-    compile_and_run(
+    compile_and_run_with_libraries(
         source,
+        &bundled_libraries(),
         &market_data(bars),
         CompileOptions::default(),
         &run_options(),
@@ -112,6 +141,18 @@ mod tests {
         assert!(result.runtime_errors.is_empty(), "{:?}", result.runtime_errors);
         assert_eq!(result.plots.len(), 1);
         assert_eq!(result.plots[0].values.len(), 4);
+    }
+
+    #[test]
+    fn bundled_libraries_resolve_imports() {
+        let source = "//@version=6\nindicator(\"Libs\")\n\
+            import jdehorty/MLExtensions/2 as ml\n\
+            import jdehorty/KernelFunctions/2 as kernels\n\
+            plot(ml.n_rsi(close, 14, 20))\n\
+            plot(kernels.gaussian(close, 4, 0))";
+        let result = compile_source(source);
+        assert!(!has_compile_errors(&result), "{:?}", result.diagnostics);
+        assert!(result.program.is_some());
     }
 
     #[test]

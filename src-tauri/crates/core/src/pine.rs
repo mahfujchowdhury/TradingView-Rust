@@ -13,8 +13,8 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use candlecraft_pine::{
-    compile, run_program, CompileOptions, Diagnostic, IncrementalSession, InputValue, MarketData,
-    Program, RunOptions, RunResult, Severity, Tick, Value,
+    compile_script, run_program, Diagnostic, IncrementalSession, InputValue, MarketData, Program,
+    RunOptions, RunResult, Severity, Tick, Value,
 };
 use serde::{Deserialize, Serialize};
 
@@ -391,7 +391,7 @@ impl PineEngine {
                 diagnostics,
             };
         }
-        let result = compile(source, CompileOptions::default());
+        let result = compile_script(source);
         let diagnostics = diagnostics_of(&result.diagnostics, source);
         let meta = result.program.as_ref().map(meta_of);
         if let Some(program) = result.program {
@@ -416,7 +416,7 @@ impl PineEngine {
             })
             .to_string();
         }
-        let result = compile(source, CompileOptions::default());
+        let result = compile_script(source);
         let meta = result.program.as_ref().map(|program| {
             serde_json::json!({
                 "metadata": &program.metadata,
@@ -456,7 +456,7 @@ impl PineEngine {
         if let Err(diagnostics) = check_source(source) {
             return diagnostics;
         }
-        diagnostics_of(&compile(source, CompileOptions::default()).diagnostics, source)
+        diagnostics_of(&compile_script(source).diagnostics, source)
     }
 
     /// Run a cached script (or compile `source` first) over `bars`.
@@ -1544,6 +1544,20 @@ mod tests {
     }
 
     #[test]
+    fn a_script_importing_a_bundled_library_compiles_and_runs() {
+        let engine = PineEngine::default();
+        let source = "//@version=6\nindicator(\"Libs\")\n\
+            import jdehorty/MLExtensions/2 as ml\n\
+            plot(ml.n_rsi(close, 14, 20))";
+        let compiled = engine.compile_json("libs", source);
+        let value: serde_json::Value = serde_json::from_str(&compiled).expect("a JSON envelope");
+        assert_eq!(value["success"], true, "{compiled}");
+        let run = engine.run(None, Some(source), &bars(&[1.0; 40]), Vec::new());
+        assert!(run.runtime_errors.is_empty(), "{:?}", run.runtime_errors);
+        assert_eq!(run.plots.len(), 1);
+    }
+
+    #[test]
     fn a_chart_context_reaches_the_vm() {
         let engine = PineEngine::default();
         let source = "//@version=6\nindicator(\"Context\")\n\
@@ -1647,7 +1661,7 @@ mod tests {
     #[test]
     fn a_script_over_a_small_budget_returns_a_runtime_error() {
         let source = "//@version=6\nindicator(\"Close\")\nplot(close)";
-        let program = compile(source, CompileOptions::default())
+        let program = compile_script(source)
             .program
             .expect("the script compiles");
         let budget = RunBudget {
