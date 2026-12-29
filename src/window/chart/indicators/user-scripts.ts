@@ -176,7 +176,7 @@ async function runInWorker(
       const out = chart
         ? await engine.update(scriptId, runSource, bars, inputs, chart)
         : await engine.update(scriptId, runSource, bars, inputs);
-      if (out.runtimeErrors.length) throw new Error(out.runtimeErrors.map((error) => error.message).join("\n"));
+      if (out.runtimeErrors?.length) throw new Error(out.runtimeErrors.map((error) => error.message).join("\n"));
       run.result = out.result;
       run.resultSeries = seriesOf(chart);
       run.fullRunReason = out.fullRunReason;
