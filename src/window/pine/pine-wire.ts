@@ -6,6 +6,8 @@
  */
 
 export type PineValue = null | boolean | number | bigint | string;
+/** A PineWASM `InputValue`: a scalar, or a serde-tagged object such as `{"String":"Normal"}`. */
+export type PineInputValueWire = PineValue | { [tag: string]: unknown };
 
 export type PineSourceSpan = { source: number; start: number; end: number };
 
@@ -29,12 +31,12 @@ export type PineInputWire = {
   group: string | null;
   confirm: boolean;
   display: string;
-  defval: PineValue;
+  defval: PineInputValueWire;
   constraints: {
-    min: PineValue;
-    max: PineValue;
-    step: PineValue;
-    options: PineValue[];
+    min: PineInputValueWire | null;
+    max: PineInputValueWire | null;
+    step: PineInputValueWire | null;
+    options: PineInputValueWire[];
   };
   span: PineSourceSpan;
 };

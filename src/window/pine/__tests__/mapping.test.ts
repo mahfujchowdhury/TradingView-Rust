@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PineCompileWire, PineDisplayStyleWire, PinePlotWire, PineRunEnvelopeWire } from "../pine-wire";
+import type { PineCompileWire, PineDisplayStyleWire, PineInputWire, PinePlotWire, PineRunEnvelopeWire } from "../pine-wire";
 import { pineMetaToOakMeta } from "../meta";
 import { pineRunToIndicatorResult } from "../result";
 
@@ -70,6 +70,56 @@ describe("pineMetaToOakMeta", () => {
     expect(meta.plotConfig?.[0]).toMatchObject({ id: "plot-0", title: "SMA" });
     expect(meta.inputConfig?.[0]).toMatchObject({ id: "0", type: "int", title: "Length", defval: 20 });
     expect(meta.defaultInputs).toEqual({ "0": 20 });
+  });
+
+  it("unwraps serde-tagged input defaults and options", () => {
+    const input = (id: number, kind: string, defval: unknown, constraints: Record<string, unknown> = {}) =>
+      ({
+        id,
+        kind,
+        widget: "standard",
+        title: `Input ${id}`,
+        tooltip: null,
+        inline: null,
+        group: null,
+        confirm: false,
+        display: "all",
+        defval,
+        constraints: { min: null, max: null, step: null, options: [], ...constraints },
+        span: { source: 0, start: 0, end: 0 },
+      }) as unknown as PineInputWire;
+    const wire: PineCompileWire = {
+      success: true,
+      diagnostics: [],
+      meta: {
+        ...compiled.meta!,
+        inputs: [
+          input(0, "String", { String: "Top right" }, { options: [{ String: "Top right" }, { String: "Bottom right" }] }),
+          input(1, "Int", { Int: 20 }, { min: { Int: 3 }, step: { Int: 1 } }),
+          input(2, "Float", { Float: 1.5 }),
+          input(3, "Bool", { Bool: true }),
+          input(4, "Color", { Color: { r: 76, g: 175, b: 79, t: 50 } }),
+          input(5, "Source", { Source: "Close" }),
+          input(6, "Enum", { Enum: { name: "Mode", index: 1, member: "bands", title: "Bands" } }, {
+            options: [
+              { Enum: { name: "Mode", index: 0, member: "line", title: null } },
+              { Enum: { name: "Mode", index: 1, member: "bands", title: "Bands" } },
+            ],
+          }),
+        ],
+      },
+    };
+    const meta = pineMetaToOakMeta(wire)!;
+    expect(meta.inputConfig).toEqual([
+      expect.objectContaining({ id: "0", defval: "Top right", options: ["Top right", "Bottom right"] }),
+      expect.objectContaining({ id: "1", defval: 20, minval: 3, step: 1 }),
+      expect.objectContaining({ id: "2", defval: 1.5 }),
+      expect.objectContaining({ id: "3", defval: true }),
+      expect.objectContaining({ id: "4", defval: "rgba(76, 175, 79, 0.5)" }),
+      expect.objectContaining({ id: "5", defval: "close" }),
+      expect.objectContaining({ id: "6", defval: "Bands", options: ["line", "Bands"] }),
+    ]);
+    expect(meta.defaultInputs).toMatchObject({ "0": "Top right", "1": 20, "3": true, "5": "close" });
   });
 
   it("returns undefined when compilation failed", () => {

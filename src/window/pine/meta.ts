@@ -8,9 +8,9 @@ import type { ScriptCompiledMeta } from '../pine-editor/engine-types';
 import type {
   PineCompileWire,
   PineDisplayStyleWire,
+  PineInputValueWire,
   PineInputWire,
   PinePlotWire,
-  PineValue,
   PineVisualWire,
 } from './pine-wire';
 
@@ -22,12 +22,45 @@ export const pineVisualId = (slot: number) => `visual-${slot}`;
 export const pineCandleId = (base: string) => `candle-${base}`;
 export const pineBarId = (base: string) => `bar-${base}`;
 
-/** A Pine scalar as a JavaScript value. Exact integers become numbers (inputs
- *  and plot values are within the safe range in practice); callers that need
- *  exact 64-bit values read them from the typed command instead. */
-export function pineValue(value: PineValue | undefined): unknown {
+function inputColor(color: Record<string, unknown>): string {
+  const channel = (v: unknown) => Math.max(0, Math.min(255, Math.round(Number(v) || 0)));
+  const transparency = Number(color.t) || 0;
+  const alpha = Math.max(0, Math.min(1, 1 - transparency / 100));
+  return `rgba(${channel(color.r)}, ${channel(color.g)}, ${channel(color.b)}, ${Number(alpha.toFixed(3))})`;
+}
+
+/** A Pine scalar as a JavaScript value. `InputValue` arrives serde-tagged
+ *  (`{"String":"Normal"}`, `{"Int":20}`, ...), so unwrap it to the scalar the
+ *  settings controls read. Exact integers become numbers (inputs and plot
+ *  values are within the safe range in practice); callers that need exact
+ *  64-bit values read them from the typed command instead. */
+export function pineValue(value: PineInputValueWire | undefined): unknown {
   if (typeof value === 'bigint') return Number(value);
-  return value;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const entries = Object.entries(value);
+  if (entries.length !== 1) return value;
+  const [tag, payload] = entries[0];
+  switch (tag) {
+    case 'Int':
+    case 'Float':
+      return Number(payload);
+    case 'Bool':
+      return Boolean(payload);
+    case 'String':
+      return String(payload);
+    case 'Source':
+      return String(payload).toLowerCase();
+    case 'Color':
+      return payload && typeof payload === 'object' && !Array.isArray(payload)
+        ? inputColor(payload as Record<string, unknown>)
+        : value;
+    case 'Enum':
+      return payload && typeof payload === 'object' && !Array.isArray(payload)
+        ? ((payload as Record<string, unknown>).title ?? (payload as Record<string, unknown>).member ?? '')
+        : value;
+    default:
+      return value;
+  }
 }
 
 function inputType(input: PineInputWire): string {
